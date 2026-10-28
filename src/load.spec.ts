@@ -41,6 +41,37 @@ describe('.load', () => {
     expect($('body')).toHaveLength(1);
   });
 
+  it('uses the loaded document for selections derived from another root', () => {
+    const $ = load('<main/>');
+    const selection = $('<item/>', null, load('<other/>').root());
+    const derived = selection.eq(0);
+
+    expect(derived._root?.toArray()).toStrictEqual([$.root()[0]]);
+    expect(derived.end()).toBe(selection);
+  });
+
+  it('keeps selection options when the supplied root has different options', () => {
+    const $ = load('<main/>');
+    const initial = $('main').eq(0);
+    const selection = $('<item/>', null, $.root(), { xml: true });
+    const derived = selection.eq(0);
+
+    expect(derived.toString()).toBe('<item/>');
+    expect(initial._root?.options).toBe(initial.options);
+    expect(derived._root?.options).toBe(selection.options);
+    expect(derived.end()).toBe(selection);
+  });
+
+  it('keeps derived roots separate from rendered stack selections', () => {
+    const $ = load('<main><item/></main>');
+    const selection = $('item');
+    const derived = selection.eq(0);
+    selection.end().toString();
+
+    expect(derived._root?.toArray()).toStrictEqual([$.root()[0]]);
+    expect(derived.end()).toBe(selection);
+  });
+
   it('(html) : should handle lowercase tag options', () => {
     const $ = load('<BODY><ul id="fruits"></ul></BODY>', {
       xml: { lowerCaseTags: true },
