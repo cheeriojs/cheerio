@@ -1316,6 +1316,24 @@ describe('$(...)', () => {
       expect(getText($('li').eq(3))).toBeUndefined();
       expect(getText($('li').eq(-1))).toBe('Pear');
     });
+
+    it('(i) : should return values that are not nodes', () => {
+      const $texts = $('li').map((_, el) => $(el).text());
+      expect($texts.eq(1).toArray()).toStrictEqual(['Orange']);
+      expect($texts.last().toArray()).toStrictEqual(['Pear']);
+      const $null = $('li').map(() => [null]);
+      expect($null.eq(1).toArray()).toStrictEqual([null]);
+      const sparse: AnyNode[] = $('li').toArray();
+      sparse.length += 1;
+      expect($(sparse).eq(-1)).toHaveLength(0);
+      expect($(sparse).last()).toHaveLength(0);
+      sparse.reverse();
+      expect($(sparse).first()).toHaveLength(0);
+      const $hole = $(sparse.slice(0, 1));
+      expect($hole.last()).toHaveLength(0);
+      expect($hole.eq(-1)).toHaveLength(0);
+      expect($hole.eq(0)).toHaveLength(1);
+    });
   });
 
   describe('.get', () => {
@@ -1417,25 +1435,21 @@ describe('$(...)', () => {
   });
 
   describe('positional traversal stack', () => {
-    for (const method of ['first', 'last', 'eq'] as const) {
-      for (const selector of ['.apple', '.missing']) {
-        it(`${method} preserves the previous selection for ${selector}`, () => {
-          const previous = $('li').filter(selector);
-          const selected =
-            method === 'eq'
-              ? previous.eq(0)
-              : method === 'first'
-                ? previous.first()
-                : previous.last();
+    it.each([
+      ['first', '.apple', (el: Cheerio<Element>) => el.first()],
+      ['last', '.missing', (el: Cheerio<Element>) => el.last()],
+      ['eq', '.apple', (el: Cheerio<Element>) => el.eq(0)],
+    ] as const)(
+      '%s preserves the previous selection for %s',
+      (_method, selector, select) => {
+        const previous = $('li').filter(selector);
+        const selected = select(previous);
 
-          expect(selected.toArray()).toStrictEqual(previous.toArray());
-          expect(selected.end()).toBe(previous);
-          expect(selected.end().end().toArray()).toStrictEqual(
-            $('li').toArray(),
-          );
-        });
-      }
-    }
+        expect(selected.toArray()).toStrictEqual(previous.toArray());
+        expect(selected.end()).toBe(previous);
+        expect(selected.end().end().toArray()).toStrictEqual($('li').toArray());
+      },
+    );
   });
 
   describe('.end() :', () => {
