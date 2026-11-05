@@ -15,7 +15,6 @@ import {
   Text,
 } from 'domhandler';
 import { removeElement } from 'domutils';
-import { ElementType } from 'htmlparser2';
 import type { Cheerio } from '../cheerio.js';
 import { update as updateDOM } from '../parse.js';
 import { text as staticText } from '../static.js';
@@ -130,58 +129,40 @@ function uniqueSplice(
   newElems: AnyNode[],
   parent: ParentNode,
 ): AnyNode[] {
-  const spliceArgs: Parameters<AnyNode[]['splice']> = [
-    spliceIdx,
-    spliceCount,
-    ...newElems,
-  ];
+  /*
+   * Before splicing in new elements, ensure they do not already appear in the
+   * current array.
+   */
+  for (const node of newElems) {
+    if (node.parent === parent) {
+      const prevIdx = array.indexOf(node);
+      if (prevIdx !== -1 && spliceIdx > prevIdx) {
+        spliceIdx--;
+      }
+    }
+    removeElement(node);
+  }
+
   const prev = spliceIdx === 0 ? null : array[spliceIdx - 1];
   const next =
     spliceIdx + spliceCount >= array.length
       ? null
       : array[spliceIdx + spliceCount];
 
-  /*
-   * Before splicing in new elements, ensure they do not already appear in the
-   * current array.
-   */
   for (let idx = 0; idx < newElems.length; ++idx) {
     const node = newElems[idx];
-    const oldParent = node.parent;
-
-    if (oldParent) {
-      const oldSiblings: AnyNode[] = oldParent.children;
-      const prevIdx = oldSiblings.indexOf(node);
-
-      if (prevIdx !== -1) {
-        oldParent.children.splice(prevIdx, 1);
-        if (parent === oldParent && spliceIdx > prevIdx) {
-          spliceArgs[0]--;
-        }
-      }
-    }
-
     node.parent = parent;
-
-    if (node.prev) {
-      node.prev.next = node.next ?? null;
-    }
-
-    if (node.next) {
-      node.next.prev = node.prev ?? null;
-    }
-
     node.prev = idx === 0 ? prev : newElems[idx - 1];
     node.next = idx === newElems.length - 1 ? next : newElems[idx + 1];
   }
 
   if (prev) {
-    prev.next = newElems[0];
+    prev.next = newElems[0] ?? next;
   }
   if (next) {
-    next.prev = newElems[newElems.length - 1];
+    next.prev = newElems[newElems.length - 1] ?? prev;
   }
-  return array.splice(...spliceArgs);
+  return array.splice(spliceIdx, spliceCount, ...newElems);
 }
 
 /**
@@ -589,7 +570,7 @@ export function wrapAll<T extends AnyNode>(
     let elInsertLocation: Element | undefined;
 
     for (let i = 0; i < wrap.length; i++) {
-      if (wrap[i].type === ElementType.Tag) {
+      if (isTag(wrap[i])) {
         elInsertLocation = wrap[i] as Element;
       }
     }
@@ -602,7 +583,7 @@ export function wrapAll<T extends AnyNode>(
      */
     while (elInsertLocation && j < elInsertLocation.children.length) {
       const child = elInsertLocation.children[j];
-      if (child.type === ElementType.Tag) {
+      if (isTag(child)) {
         elInsertLocation = child;
         j = 0;
       } else {
@@ -920,8 +901,8 @@ export function replaceWith<T extends AnyNode>(
 }
 
 /**
- * Removes all children from each item in the selection. Text nodes and comment
- * nodes are left as is.
+ * Removes all children from each item in the selection. Items that cannot have
+ * children, such as text and comment nodes, are left as is.
  *
  * @category Manipulation
  * @example

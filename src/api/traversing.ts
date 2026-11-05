@@ -131,6 +131,7 @@ function _getMatcher<P>(
           selector,
           this.options.xmlMode,
           this._root?.[0],
+          this.options,
         );
       }
 
@@ -182,9 +183,10 @@ function _matchUntil(
       const matched: Element[] = [];
 
       domEach(elems, (elem) => {
-        for (let next; (next = nextElem(elem)); elem = next) {
-          // FIXME: `matched` might contain duplicates here and the index is too large.
-          if (matches?.(next, matched.length)) break;
+        let i = 0;
+        for (let next; (next = nextElem(elem)); elem = next, i++) {
+          // FIXME: `matched` might still contain duplicates across starting elements.
+          if (matches?.(next, i)) break;
           matched.push(next);
         }
       });
@@ -344,7 +346,7 @@ export function closest<T extends AnyNode>(
   }
 
   const selectOpts = {
-    xmlMode: this.options.xmlMode,
+    ...this.options,
     root: this._root?.[0],
   };
 
@@ -793,7 +795,13 @@ export function filter<T>(
   match: AcceptedFilters<T>,
 ): Cheerio<unknown> {
   return this._make<unknown>(
-    filterArray(this.toArray(), match, this.options.xmlMode, this._root?.[0]),
+    filterArray(
+      this.toArray(),
+      match,
+      this.options.xmlMode,
+      this._root?.[0],
+      this.options,
+    ),
   );
 }
 
@@ -804,15 +812,21 @@ export function filter<T>(
  * @param match - Selector or predicate used to keep nodes.
  * @param xmlMode - Whether selector matching should use XML mode.
  * @param root - Optional document root used for selector matching.
+ * @param options - Options used for selector matching.
  */
 export function filterArray<T>(
   nodes: T[],
   match: AcceptedFilters<T>,
   xmlMode?: boolean,
   root?: Document,
+  options?: select.Options,
 ): Element[] | T[] {
   return typeof match === 'string'
-    ? select.filter(match, nodes as unknown as AnyNode[], { xmlMode, root })
+    ? select.filter(match, nodes as unknown as AnyNode[], {
+        ...options,
+        xmlMode: xmlMode ?? options?.xmlMode,
+        root: root ?? options?.root,
+      })
     : nodes.filter(getFilterFn<T>(match));
 }
 
