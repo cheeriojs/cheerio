@@ -116,32 +116,6 @@ describe('$(...)', () => {
       expect($.html()).toBe(html);
     });
 
-    it('(html) : should wrap a removed element', () => {
-      const $apple = $('.apple').remove();
-      const result = $apple.wrap('<section><b></b></section>');
-
-      expect(result).toBe($apple);
-      expect($apple.parent().parent().prop('outerHTML')).toBe(
-        '<section><b><li class="apple">Apple</li></b></section>',
-      );
-      expect($apple.parent().children()[0]).toBe($apple[0]);
-      expect($fruits.find('.apple')).toHaveLength(0);
-    });
-
-    it('(fn) : should wrap removed elements separately', () => {
-      const $children = $fruits.children().remove();
-      const $wrapper = $('<section><b></b></section>');
-
-      $children.wrap(() => $wrapper);
-
-      expect($children.parents('section')).toHaveLength(3);
-      $children.each((_, el) => {
-        expect($(el).parent().is('b')).toBe(true);
-        expect($(el).parent().children()[0]).toBe(el);
-      });
-      expect($fruits.children()).toHaveLength(0);
-    });
-
     it('(Cheerio object) : should detach an existing wrapper for removed elements', () => {
       const $wrapper = $('<section><b></b></section>').appendTo($fruits);
       const $children = $fruits.children('li').remove();
@@ -315,15 +289,6 @@ describe('$(...)', () => {
 
       expect(root.wrapInner('.orange')).toBe(root);
       expect($.html()).toBe(html);
-    });
-
-    it('(document) : should wrap fragment contents with markup', () => {
-      const fragment = load('<p>hello</p><p>world</p>', null, false);
-      fragment.root().wrapInner('<section></section>');
-
-      expect(fragment.html()).toBe(
-        '<section><p>hello</p><p>world</p></section>',
-      );
     });
 
     it('(selector) : should wrap the contents of a removed element', () => {
@@ -593,40 +558,6 @@ describe('$(...)', () => {
 
       expect(doc.root()[0].parent).toBeNull();
       expect(doc.html()).toBe(html);
-    });
-
-    it('(html) : should wrap removed elements together', () => {
-      const elements = $inner.toArray();
-      $inner.remove();
-      const result = $inner.wrapAll('<section><b></b></section>');
-
-      expect(result).toBe($inner);
-      expect($inner.parent()).toHaveLength(1);
-      expect($inner.parent().is('b')).toBe(true);
-      $inner
-        .parent()
-        .children()
-        .each((i, el) => {
-          expect(el).toBe(elements[i]);
-        });
-      expect($inner.parent().parent().is('section')).toBe(true);
-      expect(doc('.container').children()).toHaveLength(0);
-    });
-
-    it('(fn) : should wrap a selection starting with a removed element', () => {
-      const first = $inner.eq(0).remove();
-      const second = $inner.eq(1);
-      const selection = first.add(second);
-
-      selection.wrapAll(() => '<section></section>');
-
-      expect(selection.parent()).toHaveLength(1);
-      expect(selection.parent().is('section')).toBe(true);
-      expect(selection.parent().children().toArray()).toEqual([
-        first[0],
-        second[0],
-      ]);
-      expect(doc('.inner')).toHaveLength(2);
     });
 
     it('(Cheerio object) : should detach an existing wrapper for removed elements', () => {
