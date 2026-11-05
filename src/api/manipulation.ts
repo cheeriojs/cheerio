@@ -110,23 +110,86 @@ function _insert(
 }
 
 /**
- * Check whether inserting `node` under `parent` would create a cycle, because
- * `node` is `parent` itself or one of its ancestors.
+ * Check whether `node` is `target` itself or one of its ancestors.
+ *
+ * The walk up from `target` stops at `node`'s parent, and after as many steps
+ * as `node` has descendants, so it is bounded by the smaller of the two.
  *
  * @private
- * @param node - The node to be inserted.
- * @param parent - The parent the node would be inserted under.
- * @returns Whether the insertion would create a cycle.
+ * @param node - The potential ancestor.
+ * @param target - The node to start from.
+ * @returns Whether `node` is `target` or one of its ancestors.
  */
-function createsCycle(node: AnyNode, parent: ParentNode): boolean {
+function isInclusiveAncestor(node: AnyNode, target: AnyNode): boolean {
+  if (!('children' in node)) return node === target;
+
+  // Steps through `node`'s descendants in document order, once per step up.
+  let descendant: AnyNode | null = node.children[0] ?? null;
+
   for (
-    let current: ParentNode | null = parent;
-    current !== null;
+    let current: AnyNode | null = target;
+    current !== null && current !== node.parent;
     current = current.parent
   ) {
     if (current === node) return true;
+    if (descendant === null) return false;
+
+    if ('children' in descendant && descendant.children.length > 0) {
+      descendant = descendant.children[0];
+    } else {
+      // Children passed to domhandler's constructors have no `parent`.
+      while (
+        descendant.next === null &&
+        descendant.parent !== node &&
+        descendant.parent !== null
+      ) {
+        descendant = descendant.parent;
+      }
+      descendant = descendant.next;
+    }
   }
+
   return false;
+}
+
+/**
+ * Make a check whether one of `nodes` is a target or one of its ancestors.
+ * Nodes without children can contain only themselves, so they are compared by
+ * identity. Otherwise the first target takes the bounded walk of
+ * `isInclusiveAncestor` for each node, and later targets walk up to the nearest
+ * node with a known answer, so each node above them is walked once per call,
+ * not once per target. The answers hold while `nodes` move only with their
+ * subtrees.
+ *
+ * @private
+ * @param nodes - The nodes that may contain the targets.
+ * @returns Whether one of `nodes` is `target` or one of its ancestors.
+ */
+function containsCheck(nodes: AnyNode[]): (target: AnyNode) => boolean {
+  if (
+    nodes.every((node) => !('children' in node) || node.children.length === 0)
+  ) {
+    return (target) => nodes.includes(target);
+  }
+  let isFirst = true;
+  // Whether one of `nodes` is each walked node or one of its ancestors.
+  let known: Map<AnyNode, boolean> | undefined;
+  return (target) => {
+    if (isFirst) {
+      isFirst = false;
+      return nodes.some((node) => isInclusiveAncestor(node, target));
+    }
+    known ??= new Map(nodes.map((node) => [node, true]));
+    const walked: AnyNode[] = [];
+    let current: AnyNode | null = target;
+    while (current && !known.has(current)) {
+      walked.push(current);
+      current = current.parent;
+    }
+    const isInside = current !== null && known.get(current) === true;
+    for (const node of walked) known.set(node, isInside);
+    return isInside;
+  };
 }
 
 /**
@@ -140,6 +203,8 @@ function createsCycle(node: AnyNode, parent: ParentNode): boolean {
  * @param spliceCount - Number of elements to remove from the array.
  * @param newElems - Elements to insert into the array.
  * @param parent - The parent of the node.
+ * @param isChecked - Whether the caller has checked that no new element
+ *   contains `parent`.
  * @returns The spliced array.
  */
 function uniqueSplice(
@@ -148,15 +213,12 @@ function uniqueSplice(
   spliceCount: number,
   newElems: AnyNode[],
   parent: ParentNode,
+  isChecked = false,
 ): AnyNode[] {
-  /*
-   * A node cannot be inserted into itself or one of its own descendants, as
-   * that would create a cycle. Browsers reject such insertions with a
-   * `HierarchyRequestError` and leave the document unchanged. Skip cyclic
-   * nodes here as well, so a failed insertion never destroys existing
-   * content.
-   */
-  newElems = newElems.filter((node) => !createsCycle(node, parent));
+  // Skip nodes that contain `parent`: detaching them would detach `parent`.
+  for (let i = newElems.length - 1; !isChecked && i >= 0; i--) {
+    if (isInclusiveAncestor(newElems[i], parent)) newElems.splice(i, 1);
+  }
 
   /*
    * Before splicing in new elements, ensure they do not already appear in the
@@ -729,8 +791,11 @@ export function insertAfter<T extends AnyNode>(
     /* istanbul ignore next */
     if (index === -1) continue;
 
-    // Add cloned `this` element(s) after target element
-    uniqueSplice(siblings, index + 1, 0, clonedSelf, parent);
+    /*
+     * Add cloned `this` element(s) after target element. Fresh clones cannot
+     * contain `parent`.
+     */
+    uniqueSplice(siblings, index + 1, 0, clonedSelf, parent, true);
     clones.push(...clonedSelf);
   }
 
@@ -838,8 +903,11 @@ export function insertBefore<T extends AnyNode>(
     /* istanbul ignore next */
     if (index === -1) return;
 
-    // Add cloned `this` element(s) after target element
-    uniqueSplice(siblings, index, 0, clonedSelf, parent);
+    /*
+     * Add cloned `this` element(s) after target element. Fresh clones cannot
+     * contain `parent`.
+     */
+    uniqueSplice(siblings, index, 0, clonedSelf, parent, true);
     clones.push(...clonedSelf);
   });
 
@@ -906,6 +974,9 @@ export function replaceWith<T extends AnyNode>(
   this: Cheerio<T>,
   content: AcceptedElems<AnyNode>,
 ): Cheerio<T> {
+  // Content that stays the same nodes keeps its check across targets.
+  let last: AnyNode[] = [];
+  let contains = containsCheck(last);
   return domEach(this, (el, i) => {
     const { parent } = el;
     if (!parent) {
@@ -917,13 +988,12 @@ export function replaceWith<T extends AnyNode>(
       typeof content === 'function' ? content.call(el, i, el) : content;
     const dom = this._makeDomArray(cont);
 
-    /*
-     * Content that is the target itself or one of its ancestors cannot be
-     * inserted here; detaching it would destroy the target's subtree.
-     * Browsers reject this with a `HierarchyRequestError` and leave the
-     * document unchanged, so skip the replacement instead.
-     */
-    if (dom.some((node) => node === el || createsCycle(node, parent))) return;
+    if (dom.length !== last.length || dom.some((node, j) => node !== last[j])) {
+      last = dom;
+      contains = containsCheck(dom);
+    }
+    // Skip content that contains `el`: detaching it would detach `el`.
+    if (contains(el)) return;
 
     /*
      * In the case that `dom` contains nodes that already exist in other
@@ -934,7 +1004,7 @@ export function replaceWith<T extends AnyNode>(
     const index = siblings.indexOf(el);
 
     // Completely remove old element
-    uniqueSplice(siblings, index, 1, dom, parent);
+    uniqueSplice(siblings, index, 1, dom, parent, true);
 
     if (!dom.includes(el)) {
       el.parent = el.prev = el.next = null;
