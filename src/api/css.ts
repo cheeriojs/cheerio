@@ -216,6 +216,12 @@ const rUrlToken = new RegExp(
 );
 
 /**
+ * What can hide a semicolon: quotes, escapes, comments, and parentheses that
+ * contain a semicolon or nested parentheses.
+ */
+const rHidesSemicolon = /["'\\]|\/\*|\([^();]*[;(]/;
+
+/**
  * Split a `style` attribute into individual declarations. Semicolons inside
  * quoted strings, comments, or parentheses (as in
  * `url("data:image/svg+xml;utf8,...")`) do not terminate a declaration.
@@ -224,6 +230,11 @@ const rUrlToken = new RegExp(
  * @returns The individual declarations.
  */
 function splitDeclarations(styles: string): string[] {
+  // Short styles are faster through the loop than through the check and `split`.
+  if (styles.length > 64 && !rHidesSemicolon.test(styles)) {
+    return styles.split(';');
+  }
+
   const declarations: string[] = [];
 
   let quote: string | undefined;

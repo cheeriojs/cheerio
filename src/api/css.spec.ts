@@ -216,6 +216,17 @@ describe('$(...)', () => {
           style: String.raw`content: \;; width: 1px`,
           expected: { content: String.raw`\;`, width: '1px' },
         },
+        // Over 64 characters, so the check before `split(';')` decides.
+        {
+          name: 'inside parentheses of long styles',
+          style: `${'a: b; '.repeat(11)}x: f(a; b: c); color: red`,
+          expected: { x: 'f(a; b: c)', color: 'red' },
+        },
+        {
+          name: 'inside nested parentheses of long styles',
+          style: `${'a: b; '.repeat(11)}x: f(g(a); b: c); color: red`,
+          expected: { x: 'f(g(a); b: c)', color: 'red' },
+        },
       ])('should not split declarations $name', ({ style, expected }) => {
         const el = cheerio('<div></div>').attr('style', style);
         expect(el.css(Object.keys(expected))).toStrictEqual(expected);
