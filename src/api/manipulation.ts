@@ -770,7 +770,9 @@ export function insertAfter<T extends AnyNode>(
     target = this._make<AnyNode>(target);
   }
 
-  const targets = this._makeDomArray(target);
+  // Skip targets inside the selection: they would be removed with it.
+  const contains = containsCheck(this.toArray());
+  const targets = this._makeDomArray(target).filter((el) => !contains(el));
   if (targets.length === 0) return this._make([]);
 
   this.remove();
@@ -881,8 +883,11 @@ export function insertBefore<T extends AnyNode>(
   this: Cheerio<T>,
   target: BasicAcceptedElems<AnyNode>,
 ): Cheerio<T> {
-  const targetArr = this._make<AnyNode>(target);
-
+  // Skip targets inside the selection: they would be removed with it.
+  const contains = containsCheck(this.toArray());
+  const targetArr = this._make<AnyNode>(target).filter(
+    (_, el) => !contains(el),
+  );
   if (targetArr.length === 0) return this._make([]);
 
   this.remove();

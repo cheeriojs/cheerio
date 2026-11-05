@@ -119,6 +119,16 @@ describe('$(...)', () => {
         html: '<i id="a"></i><i id="b"></i><i id="c"></i>',
         move: (doc: CheerioAPI) => doc('#b').replaceWith(doc('#b')),
       },
+      {
+        name: 'insertAfter',
+        html: '<ul><li>1</li><li>2</li></ul>',
+        move: (doc: CheerioAPI) => doc('li').insertAfter('li'),
+      },
+      {
+        name: 'insertBefore',
+        html: '<div><p>x</p></div>',
+        move: (doc: CheerioAPI) => doc('div').insertBefore('p'),
+      },
     ])(
       '$name should skip moving a node into itself',
       ({ html, move, expected = html }) => {
@@ -155,6 +165,23 @@ describe('$(...)', () => {
         name: 'replacing nested elements with an ancestor',
         move: (doc: CheerioAPI) => doc('span').replaceWith(doc('div').first()),
       },
+      {
+        name: 'moving an ancestor after the elements',
+        move: (doc: CheerioAPI) => doc('div').first().insertAfter('div'),
+      },
+      {
+        name: 'moving the elements after themselves',
+        move: (doc: CheerioAPI) => doc('div').insertAfter('div'),
+      },
+      {
+        name: 'inserting nodes after the innermost element',
+        move: (doc: CheerioAPI) => {
+          const inner = doc('div').last();
+          for (let i = 0; i < 1000; i++) {
+            doc('<b><i></i></b>').insertAfter(inner);
+          }
+        },
+      },
     ])('should stay linear when $name of a deep chain', ({ move }) => {
       const length = 1000;
       const doc = load(
@@ -188,6 +215,11 @@ describe('$(...)', () => {
         name: 'replacing them with one node without children',
         move: (doc: CheerioAPI) => doc('p').replaceWith(doc('<b></b>')),
         expected: '<b></b>',
+      },
+      {
+        name: 'moving one node without children after them',
+        move: (doc: CheerioAPI) => doc('<b></b>').insertAfter('p'),
+        expected: '<p>1</p><b></b><p>2</p><b></b>',
       },
     ])('should not read above the targets when $name', ({ move, expected }) => {
       const doc = load('<main><p>1</p><p>2</p></main>');
