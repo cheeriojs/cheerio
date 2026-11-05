@@ -129,6 +129,16 @@ describe('$(...)', () => {
         html: '<div><p>x</p></div>',
         move: (doc: CheerioAPI) => doc('div').insertBefore('p'),
       },
+      {
+        name: 'wrap',
+        html: '<div><p>x</p></div>',
+        move: (doc: CheerioAPI) => doc('p').wrap(doc('div')),
+      },
+      {
+        name: 'html',
+        html: '<div><p>x</p></div>',
+        move: (doc: CheerioAPI) => doc('p').html(doc('div')),
+      },
     ])(
       '$name should skip moving a node into itself',
       ({ html, move, expected = html }) => {
@@ -182,6 +192,10 @@ describe('$(...)', () => {
           }
         },
       },
+      {
+        name: 'setting an ancestor as the content of the elements',
+        move: (doc: CheerioAPI) => doc('div').html(doc('div').first()),
+      },
     ])('should stay linear when $name of a deep chain', ({ move }) => {
       const length = 1000;
       const doc = load(
@@ -205,6 +219,30 @@ describe('$(...)', () => {
 
       expect(reads).toBeLessThan(10 * length);
     });
+    it('should check each wrapper once when wrapping nested elements', () => {
+      const length = 1000;
+      const doc = load(`${'<div>'.repeat(length)}<i></i>`);
+      let reads = 0;
+      for (const div of doc('div').toArray()) {
+        let { children } = div;
+        Object.defineProperty(div, 'children', {
+          get() {
+            reads++;
+            return children;
+          },
+          set(value: AnyNode[]) {
+            children = value;
+          },
+        });
+      }
+
+      doc('div').wrap('<s></s>');
+
+      // The cycle check walks the wrapper's descendants through `children`.
+      expect(reads).toBeLessThan(10 * length);
+      expect(doc('s > div')).toHaveLength(length);
+    });
+
     it.each([
       {
         name: 'replacing them with nothing',
@@ -220,6 +258,11 @@ describe('$(...)', () => {
         name: 'moving one node without children after them',
         move: (doc: CheerioAPI) => doc('<b></b>').insertAfter('p'),
         expected: '<p>1</p><b></b><p>2</p><b></b>',
+      },
+      {
+        name: 'setting their content to one node without children',
+        move: (doc: CheerioAPI) => doc('p').html(doc('<b></b>')),
+        expected: '<p></p><p><b></b></p>',
       },
     ])('should not read above the targets when $name', ({ move, expected }) => {
       const doc = load('<main><p>1</p><p>2</p></main>');

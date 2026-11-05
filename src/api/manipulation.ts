@@ -404,6 +404,8 @@ function _wrap(
       const [wrapperDom] = this._makeDomArray(wrap, i < lastIdx);
 
       if (!(wrapperDom && hasChildren(wrapperDom))) continue;
+      // A wrapper that contains `el` cannot be moved next to or into it.
+      if (isInclusiveAncestor(wrapperDom, el)) continue;
 
       let elInsertLocation = wrapperDom;
 
@@ -490,7 +492,8 @@ export const wrap: <T extends AnyNode>(
    * array, so the `dom` array can be inserted without removing any
    * additional elements.
    */
-  uniqueSplice(siblings, index, 0, wrapperDom, parent);
+  // `_wrap` checked the wrapper before `el` moved into it.
+  uniqueSplice(siblings, index, 0, wrapperDom, parent, true);
 });
 
 /**
@@ -1091,8 +1094,12 @@ export function html<T extends AnyNode>(
     return this._render(el.children);
   }
 
+  // Only Cheerio content can contain a target; strings are parsed per target.
+  const contains = isCheerio(str) ? containsCheck(str.toArray()) : null;
   return domEach(this, (el) => {
     if (!hasChildren(el)) return;
+    // Skip content that contains `el`: it cannot be moved into `el`.
+    if (contains?.(el)) return;
     for (const child of el.children) {
       child.next = child.prev = child.parent = null;
     }
