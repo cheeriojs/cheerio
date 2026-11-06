@@ -974,7 +974,11 @@ export function html<T extends AnyNode>(
     return this._render(el.children);
   }
 
-  const lastIdx = this.length - 1;
+  const isCheerioContent = isCheerio(str);
+  let lastIdx = this.length - 1;
+  if (isCheerioContent) {
+    while (lastIdx > 0 && !hasChildren(this[lastIdx])) lastIdx--;
+  }
 
   return domEach(this, (el, i) => {
     if (!hasChildren(el)) return;
@@ -982,12 +986,11 @@ export function html<T extends AnyNode>(
       child.next = child.prev = child.parent = null;
     }
 
-    /*
-     * Nodes passed in a Cheerio instance are moved, so clone them for all
-     * targets but the last to give each target its own copy.
-     */
-    const content = isCheerio(str)
-      ? this._makeDomArray(str, i < lastIdx)
+    // Keep the original nodes for the last target that can hold children.
+    const content = isCheerioContent
+      ? i < lastIdx
+        ? this._makeDomArray(str, true)
+        : str.toArray()
       : this._parse(`${str}`, this.options, false, el).children;
 
     updateDOM(content, el);

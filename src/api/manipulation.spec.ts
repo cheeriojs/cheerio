@@ -1848,6 +1848,16 @@ describe('$(...)', () => {
       expect($fruits.last().children()[0]).toBe($durian[0]);
     });
 
+    it('(Cheerio object) : should move the content into the last target with children', () => {
+      const $text = load('<div></div>TEXT<p><b>moved</b></p>');
+      const $b = $text('b');
+
+      $text('body').contents().slice(0, 2).html($b);
+
+      expect($text('div').children()[0]).toBe($b[0]);
+      expect($text('p').children()).toHaveLength(0);
+    });
+
     it('(html) : should skip text nodes', () => {
       const $text = load(mixedText);
       const $body = $text($text('body')[0].children);
