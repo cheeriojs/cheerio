@@ -10,6 +10,7 @@ import {
   script,
   vegetables,
 } from '../__fixtures__/fixtures.js';
+import { htmlUri } from '../constants.js';
 import { type Cheerio, type CheerioAPI, load } from '../index.js';
 
 function withClass(attr: string) {
@@ -225,6 +226,9 @@ describe('$(...)', () => {
       expect(html('mi').prop('tagName')).toBe('mi');
       expect(html('div').prop('tagName')).toBe('DIV');
       expect(html('div').prop('nodeName')).toBe('DIV');
+      const xmlDiv = html(html('div')[0], null, undefined, { xml: true });
+      expect(xmlDiv.prop('tagName')).toBe('DIV');
+      expect(xmlDiv.prop('nodeName')).toBe('DIV');
 
       const xml = load('<feed><Entry/><div/></feed>', { xml: true });
       expect(xml('Entry').prop('tagName')).toBe('Entry');
@@ -275,9 +279,8 @@ describe('$(...)', () => {
 
     it('(key, value) : should update namespace', () => {
       const imgs = $('<img>\n\n<img>\n\n<img>');
-      const nsHtml = 'http://www.w3.org/1999/xhtml';
-      imgs.prop('src', '#').prop('namespace', nsHtml);
-      expect(imgs.prop('namespace')).toBe(nsHtml);
+      imgs.prop('src', '#').prop('namespace', htmlUri);
+      expect(imgs.prop('namespace')).toBe(htmlUri);
       imgs.prop('attribs', null);
       expect(imgs.prop('src')).toBeUndefined();
       expect(imgs.prop('data-foo')).toBeUndefined();
