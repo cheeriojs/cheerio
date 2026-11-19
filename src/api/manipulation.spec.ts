@@ -554,8 +554,13 @@ describe('$(...)', () => {
 
     it('(document) : should ignore document node', () => {
       const html = doc.html();
-      doc.root().wrapAll('<section></section>');
+      let calls = 0;
+      doc.root().wrapAll(() => {
+        calls++;
+        return '<section></section>';
+      });
 
+      expect(calls).toBe(1);
       expect(doc.root()[0].parent).toBeNull();
       expect(doc.html()).toBe(html);
     });

@@ -565,10 +565,12 @@ export function wrapAll<T extends AnyNode>(
   wrapper: AcceptedElems<T>,
 ): Cheerio<T> {
   const el = this[0];
-  if (el && !isDocument(el)) {
-    let wrap: Cheerio<AnyNode> = this._make(
-      typeof wrapper === 'function' ? wrapper.call(el, 0, el) : wrapper,
-    );
+  if (el) {
+    const wrapped =
+      typeof wrapper === 'function' ? wrapper.call(el, 0, el) : wrapper;
+    // A document is not wrapped, but a wrapper function is still called.
+    if (isDocument(el)) return this;
+    let wrap: Cheerio<AnyNode> = this._make(wrapped);
 
     wrap = el.parent ? wrap.insertBefore(el) : wrap.remove();
 
