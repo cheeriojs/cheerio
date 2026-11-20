@@ -1,5 +1,5 @@
 import { Element } from 'domhandler';
-import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import {
   cheerio,
@@ -1331,6 +1331,7 @@ describe('$(...)', () => {
     it('(invalid class) : should not remove anything', () => {
       $('.pear').removeClass('fruit');
       expect($('.pear').hasClass('pear')).toBe(true);
+      expect(withClass('a  b').removeClass('c').attr('class')).toBe('a  b');
     });
 
     it('(no class attribute) : should not throw an exception', () => {
@@ -1395,6 +1396,35 @@ describe('$(...)', () => {
     it('(class) : should remove all occurrences of a class name', () => {
       const $div = cheerio('<div class="x x y x z"></div>');
       expect($div.removeClass('x').hasClass('x')).toBe(false);
+    });
+
+    it('(class) : should remove many occurrences in linear time', () => {
+      const n = 2000;
+      const $div = cheerio(`<div class="${'a b '.repeat(n)}"></div>`);
+      const proto = Array.prototype as unknown as Record<
+        'filter' | 'includes' | 'indexOf' | 'splice',
+        (...args: unknown[]) => unknown
+      >;
+      // Elements that array scans and splices pass over.
+      let work = 0;
+      const keys = ['filter', 'includes', 'indexOf', 'splice'] as const;
+      const spies = keys.map((key) => {
+        const original = proto[key];
+        return vi.spyOn(proto, key).mockImplementation(function (
+          this: unknown[],
+          ...args
+        ) {
+          work += this.length;
+          return original.apply(this, args);
+        });
+      });
+      try {
+        $div.removeClass('b');
+      } finally {
+        for (const spy of spies) spy.mockRestore();
+      }
+      expect($div.attr('class')).toBe('a '.repeat(n).trim());
+      expect(work).toBeLessThan(n * 10);
     });
 
     it('(fn) : should remove classes returned from the function', () => {
