@@ -510,22 +510,35 @@ function _wrap(
     this: Cheerio<T>,
     wrapper: AcceptedElems<AnyNode>,
   ) {
+    // An empty selection does not parse the selector, so it cannot throw.
+    if (this.length === 0) return this;
+
     const lastIdx = this.length - 1;
     const lastParent = this.parents().last();
+    const isSelector = typeof wrapper === 'string' && !isHtml(wrapper);
+    // Removed elements use the loaded document. A document target has no fallback.
+    const context: Cheerio<AnyNode> | null =
+      isSelector &&
+      lastParent.length === 0 &&
+      this.is((_, el) => !isDocument(el))
+        ? this._root
+        : lastParent;
+    const template = isSelector ? context?.find(wrapper).first() : undefined;
+    if (isSelector && !template?.length) return this;
 
     for (let i = 0; i < this.length; i++) {
       const el = this[i];
-      const wrapperContext: Cheerio<AnyNode> | null =
-        lastParent.length > 0 || isDocument(el) ? lastParent : this._root;
+      if (template && lastParent.length === 0 && isDocument(el)) continue;
 
       const wrap =
         typeof wrapper === 'function'
           ? wrapper.call(el, i, el)
-          : typeof wrapper === 'string' && !isHtml(wrapper)
-            ? wrapperContext?.find(wrapper).clone()
-            : wrapper;
+          : (template ?? wrapper);
 
-      const [wrapperDom] = this._makeDomArray(wrap, i < lastIdx);
+      const [wrapperDom] = this._makeDomArray(
+        wrap,
+        template !== undefined || i < lastIdx,
+      );
 
       if (!(wrapperDom && hasChildren(wrapperDom))) continue;
       // A wrapper that contains `el` cannot be moved next to or into it.
