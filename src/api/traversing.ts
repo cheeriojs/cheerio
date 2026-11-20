@@ -22,7 +22,6 @@ import {
 } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
-import { contains } from '../static.js';
 import type { AcceptedFilters, FilterFunction } from '../types.js';
 import { domEach, isCheerio } from '../utils.js';
 
@@ -55,14 +54,33 @@ export function find<T extends AnyNode>(
   }
 
   if (typeof selectorOrHaystack !== 'string') {
+    if (this.length === 0) return this._make([]);
     const haystack = isCheerio(selectorOrHaystack)
       ? selectorOrHaystack.toArray()
       : [selectorOrHaystack];
 
-    const context = this.toArray();
+    // Whether a node or one of its ancestors is in the context.
+    const inside = new Map<AnyNode, boolean>();
+    for (let i = 0; i < this.length; i++) inside.set(this[i], true);
+    // A lone context node is not inside itself; with several, another can contain it.
+    const lone = inside.size === 1 ? this[0] : undefined;
 
     return this._make(
-      haystack.filter((elem) => context.some((node) => contains(node, elem))),
+      haystack.filter((elem) => {
+        // A selection built from a sparse array has vacant entries.
+        if (!elem || elem === lone) return false;
+        let node = elem.parent;
+        while (node && !inside.has(node)) node = node.parent;
+        const found = node !== null && inside.get(node) === true;
+        for (
+          let above = elem.parent;
+          above && above !== node;
+          above = above.parent
+        ) {
+          inside.set(above, found);
+        }
+        return found;
+      }),
     );
   }
 
