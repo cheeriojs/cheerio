@@ -1455,6 +1455,12 @@ describe('$(...)', () => {
   });
 
   describe('.empty', () => {
+    it('() : should render an emptied template', () => {
+      const $ = load('<body><template><p>x</p></template>');
+      $('template').empty();
+      expect($('body').html()).toBe('<template></template>');
+    });
+
     it('() : should remove all children from selected elements', () => {
       expect($fruits.children()).toHaveLength(3);
 
@@ -1502,9 +1508,14 @@ describe('$(...)', () => {
       const contents = '<b>first</b><!--between--><i>last</i>';
       const markup = `<template>${contents}</template>`;
       const doc = load(markup, {}, false);
+      const template = doc('template')[0];
+      const [content] = template.children;
 
       expect(doc('template').html()).toBe(contents);
       expect(doc.html()).toBe(markup);
+      expect(template.children).toHaveLength(1);
+      expect(template.children[0]).toBe(content);
+      expect(content.parent).toBe(template);
     });
 
     it('() : should get the innerHTML for an element', () => {
@@ -1659,6 +1670,14 @@ describe('$(...)', () => {
       expect($script[0].children).toHaveLength(1);
       expect($script[0].children[0].type).toBe('text');
       expect($script[0].children[0]).toHaveProperty('data', $data);
+    });
+
+    it('(str) : should render the new contents of a template', () => {
+      const $ = load('<body><template><p>x</p></template>');
+      $('template').html('<style><b>y</b></style>');
+      expect($('body').html()).toBe(
+        '<template><style><b>y</b></style></template>',
+      );
     });
   });
 

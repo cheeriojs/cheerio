@@ -1,6 +1,6 @@
 import {
   type AnyNode,
-  type Document,
+  Document,
   isDocument,
   type ParentNode,
 } from 'domhandler';
@@ -35,7 +35,20 @@ export function parseWithParse5(
     : parseFragment(context, content, options);
 }
 
-const renderOpts = { treeAdapter: htmlparser2Adapter };
+/*
+ * A template's content is its first child, a document, as parse5 built it.
+ * Setters can replace that child: then the template's children are its content.
+ */
+const renderAdapter: typeof htmlparser2Adapter = {
+  ...htmlparser2Adapter,
+  getTemplateContent(template) {
+    const [content] = template.children;
+    return content && isDocument(content)
+      ? content
+      : new Document(template.children);
+  },
+};
+const renderOpts = { treeAdapter: renderAdapter };
 
 /**
  * Renders the given DOM tree with `parse5` and returns the result as a string.
