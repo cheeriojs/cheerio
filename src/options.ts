@@ -61,7 +61,9 @@ export interface CheerioOptions
    *
    * - A string value is a selector that the element must match to be selected.
    * - A function is called with the element as its first argument, and optional
-   *   parameters second. If it returns true, the element is selected.
+   *   parameters second. If it returns true, the element is selected. It must
+   *   have no side effects and return the same answer for the same element and
+   *   parameters: Cheerio may skip calls whose answer it already knows.
    *
    * @example
    *
