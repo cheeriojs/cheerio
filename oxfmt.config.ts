@@ -5,7 +5,7 @@ const config: OxfmtConfig = defineConfig({
   tabWidth: 2,
   singleQuote: true,
   trailingComma: 'all',
-  sortImports: false,
+  sortImports: true,
   sortPackageJson: true,
   ignorePatterns: ['benchmark/documents/'],
   astro: true,
