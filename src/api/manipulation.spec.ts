@@ -236,12 +236,12 @@ describe('$(...)', () => {
       const doc = load(
         `${'<div>'.repeat(length)}<p></p><section>${'<span>'.repeat(length)}${'</span>'.repeat(length)}</section>${'</div>'.repeat(length)}`,
       );
-      let reads = 0;
+      const counts = { reads: 0 };
       for (const div of doc('div').toArray()) {
         let { parent } = div;
         Object.defineProperty(div, 'parent', {
           get() {
-            reads++;
+            counts.reads++;
             return parent;
           },
           set(value: ParentNode | null) {
@@ -252,7 +252,7 @@ describe('$(...)', () => {
 
       move(doc);
 
-      expect(reads).toBeLessThan(10 * length);
+      expect(counts.reads).toBeLessThan(10 * length);
     });
 
     it.each([
@@ -274,12 +274,12 @@ describe('$(...)', () => {
           `<main>${'<div>'.repeat(length)}${'</div>'.repeat(length)}</main>${'<section>'.repeat(length)}<p></p>${'</section>'.repeat(length)}`,
         );
         const divs = doc('div').toArray();
-        let reads = 0;
+        const counts = { reads: 0 };
         for (const section of doc('section').toArray()) {
           let { parent } = section;
           Object.defineProperty(section, 'parent', {
             get() {
-              reads++;
+              counts.reads++;
               return parent;
             },
             set(value: ParentNode | null) {
@@ -290,7 +290,7 @@ describe('$(...)', () => {
 
         move(doc);
 
-        expect(reads).toBeLessThanOrEqual(length);
+        expect(counts.reads).toBeLessThanOrEqual(length);
         const nodes = doc(inserted).toArray();
         expect(nodes).toHaveLength(length);
         expect(nodes.every((node, i) => node === divs[i])).toBe(true);
@@ -322,12 +322,12 @@ describe('$(...)', () => {
         const length = 1000;
         const doc = load('<div><p></p><p></p>'.repeat(length));
         const divs = doc('div').toArray();
-        let reads = 0;
+        const counts = { reads: 0 };
         for (const div of divs) {
           let { parent } = div;
           Object.defineProperty(div, 'parent', {
             get() {
-              reads++;
+              counts.reads++;
               return parent;
             },
             set(value: ParentNode | null) {
@@ -338,7 +338,7 @@ describe('$(...)', () => {
 
         for (const div of divs) move(doc, doc(div).children('p'));
 
-        expect(reads).toBeLessThanOrEqual(length);
+        expect(counts.reads).toBeLessThanOrEqual(length);
         expect(doc('b')).toHaveLength(inserted * length);
       },
     );
@@ -349,12 +349,12 @@ describe('$(...)', () => {
       const doc = load(
         `<a><b><i><i><i><i></i></i></i></i></b></a><u></u><section>${'<span>'.repeat(length)}${'</span>'.repeat(length)}</section>${'<w>'.repeat(length)}<t></t>${'</w>'.repeat(length)}`,
       );
-      let reads = 0;
+      const counts = { reads: 0 };
       for (const w of doc('w').toArray()) {
         let { parent } = w;
         Object.defineProperty(w, 'parent', {
           get() {
-            reads++;
+            counts.reads++;
             return parent;
           },
           set(value: ParentNode | null) {
@@ -365,19 +365,19 @@ describe('$(...)', () => {
 
       doc('i:empty, u, t').replaceWith(doc('a, b'));
 
-      expect(reads).toBeLessThan(10);
+      expect(counts.reads).toBeLessThan(10);
       expect(doc('t')).toHaveLength(0);
     });
 
     it('should check the wrappers of nested elements in linear work', () => {
       const length = 1000;
       const doc = load(`${'<div>'.repeat(length)}<i></i>`);
-      let reads = 0;
+      const counts = { reads: 0 };
       for (const div of doc('div').toArray()) {
         let { children } = div;
         Object.defineProperty(div, 'children', {
           get() {
-            reads++;
+            counts.reads++;
             return children;
           },
           set(value: AnyNode[]) {
@@ -389,7 +389,7 @@ describe('$(...)', () => {
       doc('div').wrap('<s></s>');
 
       // The cycle check walks the wrapper's descendants through `children`.
-      expect(reads).toBeLessThan(10 * length);
+      expect(counts.reads).toBeLessThan(10 * length);
       expect(doc('s > div')).toHaveLength(length);
     });
 

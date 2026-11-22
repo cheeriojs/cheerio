@@ -4,11 +4,6 @@
  *   Adapted from
  *   https://github.com/eslint/website/blob/230e73457dcdc2353ad7934e876a5a222a17b1d7/_tools/fetch-sponsors.js.
  */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment,
-                  @typescript-eslint/no-unsafe-return,
-                  @typescript-eslint/no-unsafe-call,
-                  @typescript-eslint/no-unsafe-argument,
-                  @typescript-eslint/prefer-nullish-coalescing */
 import * as fs from 'node:fs/promises';
 import ImgixClient from '@imgix/js-core';
 import { graphql as githubGraphQL } from '@octokit/graphql';
@@ -393,6 +388,7 @@ async function fetchGitHubSponsors(): Promise<Sponsor[]> {
   }
 
   // Return an array in the same format as Open Collective
+  // oxlint-disable-next-line oxc/no-map-spread -- The overrides replace fields of each sponsor object built here.
   return nodes.map(({ sponsor, tier, createdAt }: any): Sponsor => {
     const monthlyPrice = tier?.monthlyPriceInDollars ?? 0;
 
@@ -529,7 +525,11 @@ for (const tier of Object.values(tierSponsors)) {
 }
 
 // Write sponsors.json
-await fs.writeFile(JSON_PATH, JSON.stringify(tierSponsors, null, 2), 'utf8');
+await fs.writeFile(
+  JSON_PATH,
+  `${JSON.stringify(tierSponsors, null, 2)}\n`,
+  'utf8',
+);
 
 // Prepend professionals to backers for now
 tierSponsors.backer.unshift(...tierSponsors.professional);
@@ -543,7 +543,7 @@ const TIER_IMAGE_SIZES: Record<Tier, number> = {
   backer: 48,
 };
 
-for (let sectionStartIndex = 0; ; ) {
+for (let sectionStartIndex = 0; ;) {
   sectionStartIndex = readme.indexOf(
     SECTION_START_BEGINNING,
     sectionStartIndex,
@@ -565,6 +565,8 @@ for (let sectionStartIndex = 0; ; ) {
 
   const sectionEndIndex = readme.indexOf(SECTION_END, sectionContentStart);
 
+  const afterSponsors = tierSponsors[sectionName].length > 0 ? '\n\n' : '';
+
   readme = `${readme.slice(0, sectionContentStart)}\n\n${tierSponsors[
     sectionName
   ]
@@ -584,7 +586,7 @@ for (let sectionStartIndex = 0; ; ) {
             )}" title="${s.name}" alt="${s.name}"></img>
           </a>`;
     })
-    .join('\n')}\n\n${readme.slice(sectionEndIndex)}`;
+    .join('\n')}${afterSponsors}${readme.slice(sectionEndIndex)}`;
 }
 
 await fs.writeFile(README_PATH, readme, {

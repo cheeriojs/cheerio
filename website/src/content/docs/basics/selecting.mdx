@@ -70,10 +70,12 @@ Cheerio selection. Wrap it with `$()` before calling selection methods:
 ```js live
 const $ = cheerio.load('<ul><li>Apple</li><li>Banana</li></ul>');
 
-$('ul').find('li').each((index, element) => {
-  const $item = $(element);
-  console.log(index, $item.text());
-});
+$('ul')
+  .find('li')
+  .each((index, element) => {
+    const $item = $(element);
+    console.log(index, $item.text());
+  });
 ```
 
 :::tip[XML namespaces]
