@@ -4,6 +4,7 @@
  *   Adapted from
  *   https://github.com/eslint/website/blob/230e73457dcdc2353ad7934e876a5a222a17b1d7/_tools/fetch-sponsors.js.
  */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-return, typescript/no-unsafe-call, typescript/no-unsafe-argument, typescript/no-unsafe-member-access, typescript/no-explicit-any, typescript/prefer-nullish-coalescing, oxc/no-map-spread -- The Open Collective and GitHub responses are untyped JSON. */
 import * as fs from 'node:fs/promises';
 
 import ImgixClient from '@imgix/js-core';
@@ -389,7 +390,6 @@ async function fetchGitHubSponsors(): Promise<Sponsor[]> {
   }
 
   // Return an array in the same format as Open Collective
-  // oxlint-disable-next-line oxc/no-map-spread -- The overrides replace fields of each sponsor object built here.
   return nodes.map(({ sponsor, tier, createdAt }: any): Sponsor => {
     const monthlyPrice = tier?.monthlyPriceInDollars ?? 0;
 
