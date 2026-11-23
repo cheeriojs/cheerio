@@ -137,8 +137,8 @@ const currentPath = Astro.url.pathname;
   }
 
   initMobileMenu();
-  if (!(window as any).__cheerio_mobile_menu_swap) {
-    (window as any).__cheerio_mobile_menu_swap = true;
+  if (!window.__cheerio_mobile_menu_swap) {
+    window.__cheerio_mobile_menu_swap = true;
     document.addEventListener('astro:after-swap', initMobileMenu);
   }
 </script>
@@ -165,8 +165,8 @@ const currentPath = Astro.url.pathname;
   }
 
   initDocSearch();
-  if (!(window as any).__cheerio_docsearch_swap) {
-    (window as any).__cheerio_docsearch_swap = true;
+  if (!window.__cheerio_docsearch_swap) {
+    window.__cheerio_docsearch_swap = true;
     document.addEventListener('astro:after-swap', initDocSearch);
   }
 </script>
