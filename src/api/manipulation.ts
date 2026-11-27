@@ -596,17 +596,6 @@ export function wrapAll<T extends AnyNode>(
   return this;
 }
 
-function isSelfOrAncestor(target: AnyNode, candidate: AnyNode): boolean {
-  for (
-    let ancestor: AnyNode | null = target;
-    ancestor;
-    ancestor = ancestor.parent
-  ) {
-    if (ancestor === candidate) return true;
-  }
-  return false;
-}
-
 type SiblingInsertCallback<T extends AnyNode> = (
   this: AnyNode,
   i: number,
@@ -649,14 +638,7 @@ function _insertSibling<T extends AnyNode>(
 
     const dom = selection._makeDomArray(domSrc, i < lastIdx);
 
-    /*
-     * Drop the target and its ancestors so inserting cannot create a cycle,
-     * while preserving valid siblings passed in the same call.
-     */
-    const insertable = dom.filter((node) => !isSelfOrAncestor(el, node));
-    if (insertable.length === 0) return;
-
-    uniqueSplice(siblings, index + offset, 0, insertable, el.parent);
+    uniqueSplice(siblings, index + offset, 0, dom, el.parent);
   });
 }
 

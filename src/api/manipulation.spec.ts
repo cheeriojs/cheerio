@@ -1053,23 +1053,6 @@ describe('$(...)', () => {
       }
     });
 
-    it('(elem) : should not insert a node into itself or its descendant', () => {
-      const $ = load('<div><p>1</p></div>');
-      $('p').contents().after($('div'));
-      $('div').after($('div'));
-      expect($.html()).toBe(
-        '<html><head></head><body><div><p>1</p></div></body></html>',
-      );
-    });
-
-    it('(elem) : should preserve valid siblings when mixed with self or ancestor', () => {
-      const $ = load('<div><p>1</p></div>');
-      const $p = $('p');
-      $p.after($p, '<i>+</i>');
-      $p.contents().after($('div'), '<b>!</b>');
-      expect($('div').html()).toBe('<p>1<b>!</b></p><i>+</i>');
-    });
-
     it('(html) : should add element as next sibling', () => {
       const grape = '<li class="grape">Grape</li>';
       $('.apple').after(grape);
@@ -1396,23 +1379,6 @@ describe('$(...)', () => {
         expect(children[i].prev).toBe(children[i - 1]);
         expect(children[i - 1].next).toBe(children[i]);
       }
-    });
-
-    it('(elem) : should not insert a node into itself or its descendant', () => {
-      const $ = load('<div><p>1</p></div>');
-      $('p').contents().before($('div'));
-      $('div').before($('div'));
-      expect($.html()).toBe(
-        '<html><head></head><body><div><p>1</p></div></body></html>',
-      );
-    });
-
-    it('(elem) : should preserve valid siblings when mixed with self or ancestor', () => {
-      const $ = load('<div><p>1</p></div>');
-      const $p = $('p');
-      $p.before('<i>+</i>', $p);
-      $p.contents().before($('div'), '<b>!</b>');
-      expect($('div').html()).toBe('<i>+</i><p><b>!</b>1</p>');
     });
 
     it('(html) : should add element as previous sibling', () => {
