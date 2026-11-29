@@ -159,13 +159,12 @@ function getCss(
     return styles[prop];
   }
   if (Array.isArray(prop)) {
-    const newStyles: Record<string, string> = {};
-    for (const item of prop) {
-      if (styles[item] != null) {
-        newStyles[item] = styles[item];
-      }
-    }
-    return newStyles;
+    // `Object.fromEntries` makes own keys, so `__proto__` is kept too.
+    return Object.fromEntries(
+      prop
+        .filter((item) => styles[item] != null)
+        .map((item) => [item, styles[item]]),
+    );
   }
   return { ...styles };
 }
