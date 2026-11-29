@@ -1,0 +1,29 @@
+src/api/manipulation.spec.ts
+  s_ab7915cfbb7cb7::t_59bb14376deae2 2131-2223
+src/parse.ts
+  s_6f1808e3e6813d::t_f8870dedde4815 154-173,175,177-195,197-257,259-263,265-266
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1c8edace13be233c56ead2da8fc2ab013ed30d33",
+  "prompts": {},
+  "sessions": {
+    "s_6f1808e3e6813d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ed81c9cc-ee01-481d-bb63-46232e29c936",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_ab7915cfbb7cb7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "53a235d2-7a85-4f83-9e87-f32048486111",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
