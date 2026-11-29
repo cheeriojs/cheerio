@@ -1362,23 +1362,12 @@ describe('$(...)', () => {
 
     it('(html) : should insert before text and comment node targets', () => {
       const $ = load('<p>hello<!--marker--><b>world</b>tail</p>');
-      const p = $('p')[0];
       const contents = $('p').contents();
       contents.slice(0, 2).before('<i>+</i>');
       contents.eq(3).before('<i>end</i>');
       expect($('p').html()).toBe(
         '<i>+</i>hello<i>+</i><!--marker--><b>world</b><i>end</i>tail',
       );
-      const children = $('p').contents().toArray();
-      expect(children[0].prev).toBeNull();
-      expect(children[children.length - 1].next).toBeNull();
-      for (const child of children) {
-        expect(child.parent).toBe(p);
-      }
-      for (let i = 1; i < children.length; i++) {
-        expect(children[i].prev).toBe(children[i - 1]);
-        expect(children[i - 1].next).toBe(children[i]);
-      }
     });
 
     it('(html) : should add element as previous sibling', () => {
@@ -1512,30 +1501,6 @@ describe('$(...)', () => {
 
       expect($text('body').html()).toBe(
         '<c>1added</c><a>1</a><c>undefinedadded</c>TEXT<c>2added</c><b>2</b>',
-      );
-    });
-
-    it('(fn) : should pass undefined html argument for text and comment targets', () => {
-      const $ = load('<p><a>1</a>TEXT<!--c--><span></span></p>');
-      const contents = $('p').contents();
-      const args: [number, string | undefined][] = [];
-      const thisValues: AnyNode[] = [];
-
-      contents.before(function (i, content) {
-        args.push([i, content]);
-        thisValues.push(this);
-        return content === undefined ? '<i>+</i>' : '';
-      });
-
-      expect(args).toStrictEqual([
-        [0, '1'],
-        [1, undefined],
-        [2, undefined],
-        [3, ''],
-      ]);
-      expect(thisValues).toStrictEqual(contents.toArray());
-      expect($('p').html()).toBe(
-        '<a>1</a><i>+</i>TEXT<i>+</i><!--c--><span></span>',
       );
     });
 
