@@ -1,0 +1,21 @@
+src/api/traversing.spec.ts
+  s_4269084c002a88::t_dd2addf6517d01 2,927-1058
+src/api/traversing.ts
+  s_4269084c002a88::t_6711ffd1b6f2a7 577,629
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d2ef35cefe838cc8e0f6334253990b033a0b508e",
+  "prompts": {},
+  "sessions": {
+    "s_4269084c002a88": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "08fd37dc-5ca9-4ac0-87ad-984506bc8633",
+        "model": "claude-mythos-5-2"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
