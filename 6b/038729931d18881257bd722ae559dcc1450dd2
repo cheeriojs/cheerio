@@ -1,7 +1,7 @@
 src/api/manipulation.ts
   s_21536029f47967::t_20739a8efaa5e4 302,311
 src/api/manipulation.spec.ts
-  s_21536029f47967::t_69ad97532b90f7 186-208
+  s_21536029f47967::t_69ad97532b90f7 186-208,186-188,194-202,205-208
 ---
 {
   "schema_version": "authorship/3.0.0",
