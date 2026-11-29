@@ -185,24 +185,35 @@ function stringify(obj: Record<string, string>): string {
   );
 }
 
+const cssEscapeWhitespace = String.raw`(?:\r\n|[\t\n\f\r ])`;
+
+// Backslash pairs leave the final backslash free to start an escape.
+const precedingCssEscape = String.raw`(?<!\\)(?:\\\\)*\\(?:[^\n\f\r]|[\da-f]{1,6}${cssEscapeWhitespace})`;
+
+// NUL becomes a name character. # and @ start hash and at-keyword tokens.
+const urlTokenBoundary = String.raw`(?<![-\w\\\0#@\u{80}-\u{10FFFF}]|${precedingCssEscape})`;
+
 /**
- * Whether a code point can be part of a CSS identifier.
+ * Match an ASCII letter literally or as a CSS escape.
  *
- * @param char - The character to check.
- * @returns Whether the character is an identifier code point.
+ * @param letter - The lowercase ASCII letter.
+ * @param hex - The two-digit escape pattern for either case.
+ * @returns A regex fragment matching the letter.
  */
-function isIdentChar(char: string): boolean {
-  const code = char.charCodeAt(0);
-  return (
-    code >= 0x80 || // Non-ASCII is always an identifier code point in CSS.
-    (code >= 0x30 && code <= 0x39) ||
-    (code >= 0x41 && code <= 0x5a) ||
-    (code >= 0x61 && code <= 0x7a) ||
-    char === '-' ||
-    char === '_' ||
-    char === '\\'
-  );
+function cssEscapedLetter(letter: string, hex: string): string {
+  return String.raw`(?:${letter}|\\(?:0{0,4}${hex}${cssEscapeWhitespace}?|${letter}))`;
 }
+
+const urlName =
+  cssEscapedLetter('u', '[57]5') +
+  cssEscapedLetter('r', '[57]2') +
+  cssEscapedLetter('l', '[46]c');
+
+/** The opening parenthesis of an unquoted URL token. */
+const rUrlToken = new RegExp(
+  String.raw`(?<=${urlTokenBoundary}${urlName})\((?![\t\n\f\r ]*["'])`,
+  'iuy',
+);
 
 /**
  * Split a `style` attribute into individual declarations. Semicolons inside
@@ -217,6 +228,7 @@ function splitDeclarations(styles: string): string[] {
 
   let quote: string | undefined;
   let url = false;
+  let hasEscape = false;
   let depth = 0;
   let start = 0;
 
@@ -224,10 +236,7 @@ function splitDeclarations(styles: string): string[] {
     const char = styles[i];
 
     if (url) {
-      /*
-       * Inside an unquoted url() token, content is consumed raw until the
-       * closing parenthesis; comments and quotes are not recognized there.
-       */
+      // Unquoted URL tokens consume comment and quote characters as raw text.
       if (char === '\\') {
         i++; // Skip the escaped character.
       } else if (char === ')') {
@@ -240,13 +249,15 @@ function splitDeclarations(styles: string): string[] {
     if (quote !== undefined) {
       if (char === '\\') {
         i++; // Skip the escaped character.
+        if (styles[i] === '\r' && styles[i + 1] === '\n') i++; // CRLF is one.
       } else if (
+        // Direct comparisons, as this runs for every character of a quoted value.
+        // eslint-disable-next-line unicorn/prefer-includes-over-repeated-comparisons
         char === quote ||
-        /*
-         * An unescaped newline ends a (bad) string per CSS Syntax; later
-         * declarations must not be swallowed into it.
-         */
-        ['\n', '\r', '\f'].includes(char)
+        // An unescaped newline ends a bad string.
+        char === '\n' ||
+        char === '\r' ||
+        char === '\f'
       ) {
         quote = undefined;
       }
@@ -255,6 +266,7 @@ function splitDeclarations(styles: string): string[] {
     }
 
     if (char === '\\') {
+      hasEscape = true;
       i++; // Skip escaped characters outside of quotes, such as `\\;`.
       continue;
     }
@@ -272,30 +284,13 @@ function splitDeclarations(styles: string): string[] {
     }
 
     if (char === '(') {
-      /*
-       * `url(` directly after the identifier `url` starts an unquoted URL
-       * token unless its argument is quoted.
-       */
-      if (
-        i >= 3 &&
-        ['u', 'U'].includes(styles[i - 3]) &&
-        ['r', 'R'].includes(styles[i - 2]) &&
-        ['l', 'L'].includes(styles[i - 1]) &&
-        (i === 3 || !isIdentChar(styles[i - 4]))
-      ) {
-        let j = i + 1;
-
-        while (j < styles.length && [' ', '\t', '\n', '\r', '\f'].includes(styles[j])) {
-          j++;
-        }
-
-        if (styles[j] !== '"' && styles[j] !== "'") {
-          url = true;
-          continue;
-        }
+      // Unless it is escaped, the identifier `url` ends in `l` or `L`.
+      const last = styles[i - 1];
+      if (hasEscape || last === 'l' || last === 'L') {
+        rUrlToken.lastIndex = i;
+        url = rUrlToken.test(styles);
       }
-
-      depth++;
+      if (!url) depth++;
       continue;
     }
 

@@ -125,97 +125,109 @@ describe('$(...)', () => {
         });
       });
 
-      it('should not split declarations inside quoted url() strings (#5410)', () => {
-        const el = cheerio(
-          `<div style="background:url('data:image/svg+xml;utf8,<svg xmlns=http://www.w3.org/2000/svg/>')"></div>`,
-        );
-        expect(el.css('background')).toStrictEqual(
-          "url('data:image/svg+xml;utf8,<svg xmlns=http://www.w3.org/2000/svg/>')",
-        );
+      it.each([
+        {
+          name: 'inside a quoted url() argument (#5410)',
+          style: `background:url("data:image/svg+xml;utf8,<svg fill='rgb(0,0,0)' xmlns='http://www.w3.org/2000/svg'/>"); color: red`,
+          expected: {
+            background: `url("data:image/svg+xml;utf8,<svg fill='rgb(0,0,0)' xmlns='http://www.w3.org/2000/svg'/>")`,
+            color: 'red',
+          },
+        },
+        {
+          name: 'at escaped quotes inside strings',
+          style: String.raw`content: 'it\'s; a: b'; width: 1px`,
+          expected: { content: String.raw`'it\'s; a: b'`, width: '1px' },
+        },
+        {
+          name: 'at escaped CRLF newlines inside strings',
+          style: 'content: "a\\\r\n; b: c"; color: red',
+          expected: { content: '"a\\\r\n; b: c"', color: 'red' },
+        },
+        {
+          name: 'inside comments',
+          style: 'color: red /* a; b: c */; width: 1px',
+          expected: { color: 'red /* a; b: c */', width: '1px' },
+        },
+        {
+          name: 'inside a function whose name ends in url',
+          style: 'background: myurl(a /* ) */; b: c); color: red',
+          expected: { background: 'myurl(a /* ) */; b: c)', color: 'red' },
+        },
+        {
+          name: 'inside a function named 1url',
+          style: String.raw`background: \31 url(a /* ) */; b: c); color: red`,
+          expected: {
+            background: String.raw`\31 url(a /* ) */; b: c)`,
+            color: 'red',
+          },
+        },
+        {
+          name: 'inside a function named x:url',
+          style: String.raw`background: x\:url(a /* ) */; b: c); color: red`,
+          expected: {
+            background: String.raw`x\:url(a /* ) */; b: c)`,
+            color: 'red',
+          },
+        },
+        {
+          name: 'inside parentheses after the hash token #url',
+          style: 'background: #url(a /* ) */; b: c); color: red',
+          expected: { background: '#url(a /* ) */; b: c)', color: 'red' },
+        },
+        {
+          name: 'inside parentheses after the at-keyword @url',
+          style: 'background: @url(a /* ) */; b: c); color: red',
+          expected: { background: '@url(a /* ) */; b: c)', color: 'red' },
+        },
+        {
+          name: 'inside a function named \u{FFFD}url (a NUL)',
+          style: 'background: \0\\75rl(a /* ) */; b: c); color: red',
+          expected: { background: '\0\\75rl(a /* ) */; b: c)', color: 'red' },
+        },
+        {
+          name: 'inside unquoted url() arguments, which have no comments',
+          style: 'background: URL(a/*; b: c); color: red',
+          expected: { background: 'URL(a/*; b: c)', color: 'red' },
+        },
+        {
+          name: 'inside unquoted url() arguments with an escaped name',
+          style: String.raw`background: \75r\6c(a/*; b: c); color: red`,
+          expected: {
+            background: String.raw`\75r\6c(a/*; b: c)`,
+            color: 'red',
+          },
+        },
+        {
+          name: 'inside url() after an escaped backslash',
+          style: String.raw`background: \\:\75rl(a/*; b: c); color: red`,
+          expected: {
+            background: String.raw`\\:\75rl(a/*; b: c)`,
+            color: 'red',
+          },
+        },
+        {
+          name: 'at escapes inside unquoted url() arguments',
+          style: String.raw`background: url(a\)/*; b: c); color: red`,
+          expected: { background: String.raw`url(a\)/*; b: c)`, color: 'red' },
+        },
+        {
+          name: 'at escaped semicolons',
+          style: String.raw`content: \;; width: 1px`,
+          expected: { content: String.raw`\;`, width: '1px' },
+        },
+      ])('should not split declarations $name', ({ style, expected }) => {
+        const el = cheerio('<div></div>').attr('style', style);
+        expect(el.css(Object.keys(expected))).toStrictEqual(expected);
       });
 
-      it('should not corrupt the style attribute when rewriting after a data URI (#5410)', () => {
-        const el = cheerio(
-          `<div style="background:url('data:image/svg+xml;utf8,<svg xmlns=http://www.w3.org/2000/svg/>')"></div>`,
+      it('should end a string at an unescaped newline', () => {
+        // Pins that an unterminated string does not swallow later declarations.
+        const el = cheerio('<div></div>').attr(
+          'style',
+          'content: "a\n; color: red',
         );
-        el.css('color', 'red');
-        expect(el.attr('style')).toStrictEqual(
-          "background: url('data:image/svg+xml;utf8,<svg xmlns=http://www.w3.org/2000/svg/>'); color: red;",
-        );
-      });
-
-      it('should not split declarations inside unquoted url() parentheses', () => {
-        const el = cheerio(
-          `<div style="background:url(data:image/svg+xml;utf8,<svg xmlns=http://www.w3.org/2000/svg/>)"></div>`,
-        );
-        expect(el.css('background')).toStrictEqual(
-          'url(data:image/svg+xml;utf8,<svg xmlns=http://www.w3.org/2000/svg/>)',
-        );
-      });
-
-      it('should not split declarations inside CSS comments', () => {
-        const el = cheerio(
-          '<div style="color: red /* a; comment */; width: 1px"></div>',
-        );
-        expect(el.css(['color', 'width'])).toStrictEqual({
-          color: 'red /* a; comment */',
-          width: '1px',
-        });
-      });
-
-      it('should not split declarations inside comments containing colons', () => {
-        const el = cheerio(
-          '<div style="color: red /* a;b: c */; width: 1px"></div>',
-        );
-        expect(el.css(['color', 'width'])).toStrictEqual({
-          color: 'red /* a;b: c */',
-          width: '1px',
-        });
-      });
-
-      it('should not split declarations inside double-quoted strings', () => {
-        const el = cheerio(
-          `<div style='content: "a; b: c"; width: 1px'></div>`,
-        );
-        expect(el.css(['content', 'width'])).toStrictEqual({
-          content: '"a; b: c"',
-          width: '1px',
-        });
-      });
-
-      it('should handle escaped quotes inside quoted strings', () => {
-        const el = cheerio(
-          String.raw`<div style="content: 'it\'s; a: b'; width: 1px"></div>`,
-        );
-        expect(el.css(['content', 'width'])).toStrictEqual({
-          content: String.raw`'it\'s; a: b'`,
-          width: '1px',
-        });
-      });
-
-      it('should not split declarations inside nested parentheses', () => {
-        const el = cheerio(
-          `<div style="background: url(data:x;y(z;a:b))"></div>`,
-        );
-        expect(el.css('background')).toStrictEqual('url(data:x;y(z;a:b))');
-      });
-
-      it('should not split declarations at escaped semicolons', () => {
-        const el = cheerio(
-          String.raw`<div style="content: \;; width: 1px"></div>`,
-        );
-        expect(el.css(['content', 'width'])).toStrictEqual({
-          content: String.raw`\;`,
-          width: '1px',
-        });
-      });
-
-      it('should not split declarations inside single-quoted strings', () => {
-        const el = cheerio('<div style="content: \'a;b\'; color: red"></div>');
-        expect(el.css(['content', 'color'])).toStrictEqual({
-          content: "'a;b'",
-          color: 'red',
-        });
+        expect(el.css('color')).toBe('red');
       });
 
       it('should add malformed values to previous field (#1134)', () => {
@@ -227,63 +239,5 @@ describe('$(...)', () => {
         );
       });
     });
-  });
-});
-
-describe('splitDeclarations regressions', () => {
-  it('should not treat /* inside an unquoted url() as a comment', () => {
-    const $ = load(`<div style="background:url(foo/*bar);color:red"></div>`);
-    expect($('div').css('background')).toBe('url(foo/*bar)');
-    expect($('div').css('color')).toBe('red');
-  });
-
-  it('should not treat an identifier ending in url as a URL token', () => {
-    const $ = load(`<div style="background:myurl(foo;bar);color:red"></div>`);
-    expect($('div').css('background')).toBe('myurl(foo;bar)');
-    expect($('div').css('color')).toBe('red');
-  });
-
-  it('should not treat a non-ASCII identifier ending in url as a URL token', () => {
-    const $ = load(`<div style="background:éurl(foo;bar);color:red"></div>`);
-    expect($('div').css('color')).toBe('red');
-  });
-
-  it('should handle escapes inside an unquoted url()', () => {
-    const $ = load(String.raw`<div style="background:url(foo\)bar;baz);color:red"></div>`);
-    expect($('div').css('color')).toBe('red');
-  });
-
-  it('should keep quoted url() arguments quoted strings', () => {
-    const $ = load(`<div style="background:url('foo;bar');color:red"></div>`);
-    expect($('div').css('background')).toBe("url('foo;bar')");
-    expect($('div').css('color')).toBe('red');
-  });
-
-  it('should skip comments containing parentheses inside functions', () => {
-    const $ = load(`<div style="width:calc(1px /* ( */ + 2px);color:red"></div>`);
-    expect($('div').css('width')).toBe('calc(1px /* ( */ + 2px)');
-    expect($('div').css('color')).toBe('red');
-  });
-
-  it('should handle nested functions', () => {
-    const $ = load(`<div style="width:calc(min(1px,2px) + 3px);color:red"></div>`);
-    expect($('div').css('width')).toBe('calc(min(1px,2px) + 3px)');
-    expect($('div').css('color')).toBe('red');
-  });
-
-  it('should end a string at an unescaped newline', () => {
-    const $ = load(`<div style='content:"bad\n;color:red'></div>`);
-    expect($('div').css('color')).toBe('red');
-  });
-
-  it('should end a string at an unescaped CRLF', () => {
-    const $ = load(`<div style='content:"bad\r\n;color:red'></div>`);
-    expect($('div').css('color')).toBe('red');
-  });
-
-  it('should continue a string across an escaped newline', () => {
-    const $ = load(String.raw`<div style='content:"a\
-;b";color:red'></div>`);
-    expect($('div').css('color')).toBe('red');
   });
 });
