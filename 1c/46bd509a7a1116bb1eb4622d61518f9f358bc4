@@ -1,0 +1,23 @@
+src/api/forms.spec.ts
+  s_2dbfb645b501de::t_dc218e8ea2f140 29,34-36,38,43-44,76,79-85,91-92,95,147-149,151-152,154-155,157-160
+src/api/forms.ts
+  s_2dbfb645b501de::t_ea282978e39a54 14-15,20-23,26-27,29-30,32-35,37-38,42-47,52-57,62-65,67,120-121,126,128,130-131,133-137,139,141
+src/parsers/parse5-adapter.ts
+  s_2dbfb645b501de::t_6c345d99a1d4f5 26,32-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1c46bd509a7a1116bb1eb4622d61518f9f358bc4",
+  "prompts": {},
+  "sessions": {
+    "s_2dbfb645b501de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c600d5f2-359c-44ac-a505-b863437cb1a3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
