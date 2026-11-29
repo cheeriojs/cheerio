@@ -1,0 +1,16 @@
+src/api/forms.spec.ts
+  h_c09f8bd1046292 103-123
+src/api/forms.ts
+  h_c09f8bd1046292 10,14-25,29,38,47,133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b79608dc1ba3096005ebe55ffd1c036f0ffb3980",
+  "prompts": {},
+  "humans": {
+    "h_c09f8bd1046292": {
+      "author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
