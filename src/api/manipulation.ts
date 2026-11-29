@@ -602,46 +602,6 @@ type SiblingInsertCallback<T extends AnyNode> = (
   html: T extends ParentNode ? string : string | undefined,
 ) => BasicAcceptedElems<AnyNode>;
 
-function _insertSibling<T extends AnyNode>(
-  selection: Cheerio<T>,
-  elems: [SiblingInsertCallback<T>] | BasicAcceptedElems<AnyNode>[],
-  offset: 0 | 1,
-): Cheerio<T> {
-  const lastIdx = selection.length - 1;
-
-  return domEach(selection, (el, i) => {
-    if (!el.parent) {
-      return;
-    }
-
-    const siblings: AnyNode[] = el.parent.children;
-    const index = siblings.indexOf(el);
-
-    // If not found, move on
-    /* istanbul ignore next */
-    if (index === -1) return;
-
-    const domSrc =
-      typeof elems[0] === 'function'
-        ? (
-            elems[0] as (
-              this: AnyNode,
-              i: number,
-              html: string | undefined,
-            ) => BasicAcceptedElems<AnyNode>
-          ).call(
-            el,
-            i,
-            hasChildren(el) ? selection._render(el.children) : undefined,
-          )
-        : (elems as BasicAcceptedElems<AnyNode>[]);
-
-    const dom = selection._makeDomArray(domSrc, i < lastIdx);
-
-    uniqueSplice(siblings, index + offset, 0, dom, el.parent);
-  });
-}
-
 /**
  * Insert content next to each element in the set of matched elements.
  *
@@ -668,7 +628,34 @@ export function after<T extends AnyNode>(
   this: Cheerio<T>,
   ...elems: [SiblingInsertCallback<T>] | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
-  return _insertSibling(this, elems, 1);
+  const lastIdx = this.length - 1;
+
+  return domEach(this, (el, i) => {
+    if (!el.parent) {
+      return;
+    }
+
+    const siblings: AnyNode[] = el.parent.children;
+    const index = siblings.indexOf(el);
+
+    // If not found, move on
+    /* istanbul ignore next */
+    if (index === -1) return;
+
+    const domSrc =
+      typeof elems[0] === 'function'
+        ? (elems[0] as SiblingInsertCallback<AnyNode>).call(
+            el,
+            i,
+            hasChildren(el) ? this._render(el.children) : undefined,
+          )
+        : (elems as BasicAcceptedElems<AnyNode>[]);
+
+    const dom = this._makeDomArray(domSrc, i < lastIdx);
+
+    // Add element after `this` element
+    uniqueSplice(siblings, index + 1, 0, dom, el.parent);
+  });
 }
 
 /**
@@ -755,7 +742,34 @@ export function before<T extends AnyNode>(
   this: Cheerio<T>,
   ...elems: [SiblingInsertCallback<T>] | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
-  return _insertSibling(this, elems, 0);
+  const lastIdx = this.length - 1;
+
+  return domEach(this, (el, i) => {
+    if (!el.parent) {
+      return;
+    }
+
+    const siblings: AnyNode[] = el.parent.children;
+    const index = siblings.indexOf(el);
+
+    // If not found, move on
+    /* istanbul ignore next */
+    if (index === -1) return;
+
+    const domSrc =
+      typeof elems[0] === 'function'
+        ? (elems[0] as SiblingInsertCallback<AnyNode>).call(
+            el,
+            i,
+            hasChildren(el) ? this._render(el.children) : undefined,
+          )
+        : (elems as BasicAcceptedElems<AnyNode>[]);
+
+    const dom = this._makeDomArray(domSrc, i < lastIdx);
+
+    // Add element before `el` element
+    uniqueSplice(siblings, index, 0, dom, el.parent);
+  });
 }
 
 /**
