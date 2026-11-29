@@ -1,7 +1,12 @@
 src/api/css.spec.ts
   s_2dbfb645b501de::t_aa395f8ddc818a 128-228,230
+  s_5dbed17b14c1ed::t_2d6da62a8bca76 131,134
+  s_5dbed17b14c1ed::t_e81b14221702e5 154-155
+  s_5dbed17b14c1ed::t_103d5e8f0fa6c4 128-130,132-133,135-141,147-153,156,188-189,208-210,213-228,230
 src/api/css.ts
   s_2dbfb645b501de::t_372a441a2253b0 189-191,193-194,209,217,230,232-233,235-238,247,265-269,271
+  s_5dbed17b14c1ed::t_7c53c5ead0b7d4 236-238
+  s_5dbed17b14c1ed::t_56bedb98366e45 232-233
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -14,6 +19,14 @@ src/api/css.ts
         "tool": "claude",
         "id": "c600d5f2-359c-44ac-a505-b863437cb1a3",
         "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_5dbed17b14c1ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e37be200-2745-4f3a-abe8-612fcadc811e",
+        "model": "unknown"
       },
       "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
     }
