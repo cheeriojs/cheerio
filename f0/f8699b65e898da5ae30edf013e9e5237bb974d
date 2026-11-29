@@ -1,0 +1,16 @@
+src/api/css.spec.ts
+  h_c09f8bd1046292 219-229
+src/api/css.ts
+  h_c09f8bd1046292 210-215,225-229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f0f8699b65e898da5ae30edf013e9e5237bb974d",
+  "prompts": {},
+  "humans": {
+    "h_c09f8bd1046292": {
+      "author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
