@@ -2,6 +2,7 @@ src/api/manipulation.spec.ts
   s_6f1808e3e6813d::t_94f547883a2ae7 132-141,191-194,218-241
 src/api/manipulation.ts
   s_2dbfb645b501de::t_2272a62829bd27 417-418,505-506,1121-1123,1126-1127
+  s_40c02a66a6c9e1::t_863aa122511ac5 194
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -13,6 +14,14 @@ src/api/manipulation.ts
       "agent_id": {
         "tool": "claude",
         "id": "c600d5f2-359c-44ac-a505-b863437cb1a3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_40c02a66a6c9e1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "923625f7-b6cc-4012-8398-10156660f32a",
         "model": "claude-opus-5-5"
       },
       "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
