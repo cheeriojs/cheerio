@@ -1,5 +1,5 @@
 src/api/manipulation.ts
-  s_6394590090d635::t_18357e13fd9bba 978-981
+  s_6394590090d635::t_18357e13fd9bba 978-981,978,980-981
   s_107bb0a07c5aec::t_68c250f2ba8bd3 989
   s_2dbfb645b501de::t_dac217a61e485c 977,990-993
 src/api/manipulation.spec.ts
