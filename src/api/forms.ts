@@ -1,69 +1,63 @@
-import {
-  type AnyNode,
-  type Element,
-  hasChildren,
-  isDocument,
-  isTag,
-} from 'domhandler';
+import { type AnyNode, type Element, isTag } from 'domhandler';
 import type { Cheerio } from '../cheerio.js';
-import { parse5FragmentRoots } from '../parse.js';
 
 /*
  * https://github.com/jquery/jquery/blob/2.1.3/src/manipulation/var/rcheckableType.js
  * https://github.com/jquery/jquery/blob/2.1.3/src/serialize.js
  */
-const submittableSelector = 'input,select,textarea,keygen';
+const submittableTags = new Set(['input', 'select', 'textarea', 'keygen']);
+const submittableSelector = [...submittableTags].join(',');
 const r20 = /%20/g;
 const rCRLF = /\r?\n/g;
 
 /**
- * Group controls by their owner with one traversal of the current HTML tree.
+ * Get the controls inside a form that the form owns, in tree order. A control
+ * with a `form` attribute belongs to the form if the attribute names the
+ * form's ID; other controls belong to their nearest form ancestor.
  *
  * @private
- * @param root - Root of the forms' current tree.
- * @param connected - Whether this tree is an HTML document.
- * @returns Controls in tree order, grouped by form.
+ * @param form - The form.
+ * @returns The controls of the form.
  */
-function getFormControls(
-  root: AnyNode,
-  connected: boolean,
-): Map<Element, Element[]> {
-  const firstById = new Map<string, Element>();
-  const controls: [Element, Element | undefined][] = [];
-  const pending: [AnyNode, Element | undefined][] = [[root, undefined]];
+function getFormControls(form: Element): Element[] {
+  const { id } = form.attribs;
+  const controls: Element[] = [];
+  // A null entry restores ownership after an outermost nested form.
+  const stack: (Element | null)[] = [form];
+  let isOwned = true;
 
-  while (pending.length > 0) {
-    const [node, ancestor] = pending.pop()!;
-    // Parse5 stores template contents as a separate Document child.
-    if (node !== root && isDocument(node)) continue;
-    let owner = ancestor;
-    if (isTag(node)) {
-      const { id } = node.attribs;
-      if (id && !firstById.has(id)) firstById.set(id, node);
-      if (node.name === 'form') owner = node;
-      else if (['input', 'select', 'textarea', 'keygen'].includes(node.name)) {
-        controls.push([node, owner]);
+  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+    if (node === null) {
+      isOwned = true;
+      continue;
+    }
+    if (node !== form) {
+      const { name } = node;
+      if (name === 'form') {
+        if (isOwned) {
+          isOwned = false;
+          stack.push(null);
+        }
+      } else if (submittableTags.has(name)) {
+        const owner = node.attribs['form'];
+        if (owner === undefined ? isOwned : owner !== '' && owner === id) {
+          controls.push(node);
+        }
       }
     }
-    if (hasChildren(node)) {
-      for (let i = node.children.length - 1; i >= 0; i--) {
-        pending.push([node.children[i], owner]);
+    const { children } = node;
+    for (let i = children.length - 1; i >= 0; i--) {
+      const child = children[i];
+      // Elements only, which also skips parse5's template Document.
+      if (
+        isTag(child) &&
+        (child.children.length > 0 || submittableTags.has(child.name))
+      ) {
+        stack.push(child);
       }
     }
   }
-
-  const byOwner = new Map<Element, Element[]>();
-  for (const [control, ancestor] of controls) {
-    const { form: formId } = control.attribs;
-    const owner =
-      connected && formId !== undefined ? firstById.get(formId) : ancestor;
-    if (owner?.name === 'form') {
-      const owned = byOwner.get(owner);
-      if (owned) owned.push(control);
-      else byOwner.set(owner, [control]);
-    }
-  }
-  return byOwner;
+  return controls;
 }
 
 /**
@@ -96,8 +90,8 @@ export function serialize<T extends AnyNode>(this: Cheerio<T>): string {
 
 /**
  * Encode a set of form elements as an array of names and values.
- * When a form is selected, controls in its document can be associated with it
- * using the `form` attribute instead of being descendants of the form.
+ * When a form is selected, a control inside it that names another form with
+ * the `form` attribute is not serialized with it.
  *
  * @category Forms
  * @example
@@ -116,30 +110,16 @@ export function serializeArray<T extends AnyNode>(
   name: string;
   value: string;
 }[] {
-  // Cache only within this call so later DOM mutations are reflected.
-  const controlsByRoot = new Map<AnyNode, Map<Element, Element[]>>();
-
   // Resolve all form elements from either forms or collections of form elements
   return this.map((_, elem) => {
-    const $elem = this._make(elem);
     if (isTag(elem) && elem.name === 'form') {
+      // XML has no form owners: a form's controls are its descendants.
       if (this.options.xmlMode) {
-        return $elem.find(submittableSelector).toArray();
+        return this._make(elem).find(submittableSelector).toArray();
       }
-      let root: AnyNode = elem;
-      while (root.parent && !isDocument(root)) root = root.parent;
-      let controls = controlsByRoot.get(root);
-      if (!controls) {
-        const connected =
-          isDocument(root) &&
-          root.parent === null &&
-          !parse5FragmentRoots.has(root);
-        controls = getFormControls(root, connected);
-        controlsByRoot.set(root, controls);
-      }
-      return controls.get(elem) ?? [];
+      return getFormControls(elem);
     }
-    return $elem.filter(submittableSelector).toArray();
+    return this._make(elem).filter(submittableSelector).toArray();
   })
     .filter(
       // Verify elements have a name (`attr.name`) and are not disabled (`:enabled`)
