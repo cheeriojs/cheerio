@@ -1,0 +1,40 @@
+src/api/manipulation.spec.ts
+  s_ebff8ab049684d::t_2a6771b8ed733f 2186-2223
+  s_3fbb77d47a4386::t_b1e0b5539390a3 2140-2159
+src/parse.ts
+  s_3fbb77d47a4386::t_a9fb070c8a9f83 154,176-178,194-198,202-212,215-228,230-231,233-257,259-263
+  s_6bbbbbc7cea8e7::t_ae272d5fd3de69 103,119-121,134
+  s_3fbb77d47a4386::t_7c7082780b517b 160,179,182,185-191,193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "041491017b44526dd3e98a42092f04a2ae024eb8",
+  "prompts": {},
+  "sessions": {
+    "s_3fbb77d47a4386": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a10615-81ce-7bb2-a095-ae8e9f990f13",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_6bbbbbc7cea8e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "477ae3a9-56cd-4535-bf0f-8d24ed1686d9",
+        "model": "claude-opus-4-8"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_ebff8ab049684d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a10616-819d-7a30-8413-c0df83161957",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
