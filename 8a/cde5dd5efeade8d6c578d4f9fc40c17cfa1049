@@ -5,6 +5,7 @@ package.json
 src/api/traversing.spec.ts
   s_a4733a8b1241d6::t_ae515559274689 1894-1964
   s_a4733a8b1241d6::t_d4d8ed6ea553f0 407-417
+  s_6c327d228ba2da::t_d0c7039bdcbe37 407,409-413,416-417
 src/api/traversing.ts
   s_a4733a8b1241d6::t_79f18f08cd759f 8,30-81,83-98,779-803,946-953
   s_a4733a8b1241d6::t_097ce26843c75f 277-278
@@ -15,6 +16,22 @@ src/api/traversing.ts
   "base_commit_sha": "8acde5dd5efeade8d6c578d4f9fc40c17cfa1049",
   "prompts": {},
   "sessions": {
+    "s_1e164ed712020f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a181ec-eb1f-7320-97a4-1f5027b1d351",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_6c327d228ba2da": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a181ec-8bab-7561-87fb-ac92cff65019",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
     "s_a4733a8b1241d6": {
       "agent_id": {
         "tool": "claude",
