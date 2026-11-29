@@ -1,0 +1,25 @@
+package-lock.json
+  s_4269084c002a88::t_377884b3660d11 13
+package.json
+  s_4269084c002a88::t_a120329baedcf3 114
+src/api/traversing.spec.ts
+  s_4269084c002a88::t_47d5c886237c64 1164-1181
+src/api/traversing.ts
+  s_4269084c002a88::t_a8b46950cc39d9 8,24-46,303,614
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e51bac9946879107116b1527c751d7c81ee54566",
+  "prompts": {},
+  "sessions": {
+    "s_4269084c002a88": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "08fd37dc-5ca9-4ac0-87ad-984506bc8633",
+        "model": "claude-mythos-5-2"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
