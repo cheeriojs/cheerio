@@ -1,13 +1,13 @@
 src/api/attributes.ts
   s_a48b2c2f1027bd::t_1a6835811192e6 21-22,265,300-302,304
-  s_b7ebb4d3c266ca::t_f0f52a4209abde 259-260,269,271-272,295
+  s_b7ebb4d3c266ca::t_f0f52a4209abde 259-260,260,269,271-272,295
   s_193d18ba9d37b0::t_4b7133f72b6ca3 261-262
   s_2f62ac9916d024::t_e94ab7e3972d48 296
-  s_7fb3bdb62999d1::t_608b8c023dd5dd 16,18,71-77,270
+  s_7fb3bdb62999d1::t_608b8c023dd5dd 16,18,71-77,270,312
 src/api/attributes.spec.ts
-  s_b7ebb4d3c266ca::t_2e4ac7210ac507 282-283,311-313
+  s_b7ebb4d3c266ca::t_2e4ac7210ac507 282-283,310-313,311-313
   s_7fb3bdb62999d1::t_4cadc99945f544 47,49,53-57,295-296,306
-  s_a48b2c2f1027bd::t_a394edff15c9f7 274,281,302-305,308-309,537
+  s_a48b2c2f1027bd::t_a394edff15c9f7 274,281,302-305,302-303,305,307-309,308-309,537
   s_193d18ba9d37b0::t_50abdd173651e1 543
   s_44313e19242c21::t_8efdeea415b2be 310
 ---
@@ -21,6 +21,14 @@ src/api/attributes.spec.ts
       "agent_id": {
         "tool": "claude",
         "id": "e323ecfc-1017-45fc-9ce7-c749a41650c7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_2dbfb645b501de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c600d5f2-359c-44ac-a505-b863437cb1a3",
         "model": "claude-opus-5-5"
       },
       "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
