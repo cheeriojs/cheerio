@@ -159,12 +159,23 @@ function getCss(
     return styles[prop];
   }
   if (Array.isArray(prop)) {
-    // `Object.fromEntries` makes own keys, so `__proto__` is kept too.
-    return Object.fromEntries(
-      prop
-        .filter((item) => styles[item] != null)
-        .map((item) => [item, styles[item]]),
-    );
+    const newStyles: Record<string, string> = {};
+    for (const item of prop) {
+      if (styles[item] != null) {
+        if (item === '__proto__') {
+          // A plain write to `__proto__` would set the prototype.
+          Object.defineProperty(newStyles, item, {
+            value: styles[item],
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
+        } else {
+          newStyles[item] = styles[item];
+        }
+      }
+    }
+    return newStyles;
   }
   return { ...styles };
 }
