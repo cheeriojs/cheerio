@@ -1,0 +1,25 @@
+package-lock.json
+  s_ab7915cfbb7cb7::t_1d9fdc2d0ead56 13
+package.json
+  s_ab7915cfbb7cb7::t_a6356283e391cb 114
+src/api/traversing.spec.ts
+  s_ab7915cfbb7cb7::t_7f9a40ede93f24 1164-1181
+src/api/traversing.ts
+  s_ab7915cfbb7cb7::t_e1f72e771c24c5 8,24-46,303,614
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4f276c2d92175a0b2c667bfeb520377daa76b94a",
+  "prompts": {},
+  "sessions": {
+    "s_ab7915cfbb7cb7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "53a235d2-7a85-4f83-9e87-f32048486111",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
