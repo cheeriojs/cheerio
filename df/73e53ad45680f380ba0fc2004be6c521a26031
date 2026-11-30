@@ -9,6 +9,14 @@ src/api/css.spec.ts
   "base_commit_sha": "df73e53ad45680f380ba0fc2004be6c521a26031",
   "prompts": {},
   "sessions": {
+    "s_0cb2c93c2e07a2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5a7b01eb-b555-4ed7-993d-f1736aa61cdc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    },
     "s_5dbed17b14c1ed": {
       "agent_id": {
         "tool": "claude",
