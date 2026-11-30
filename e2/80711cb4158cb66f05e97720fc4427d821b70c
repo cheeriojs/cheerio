@@ -1,0 +1,30 @@
+src/api/traversing.spec.ts
+  s_02ea5a82da503e::t_efe3e5f3021cd4 1319-1336,1438-1452
+src/api/traversing.ts
+  s_02ea5a82da503e::t_4134acfa0f58bf 958-968,984,1002,1025
+  s_5611f059d7c029::t_f85467a4874070 946-957
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e280711cb4158cb66f05e97720fc4427d821b70c",
+  "prompts": {},
+  "sessions": {
+    "s_02ea5a82da503e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cff73818-548d-406a-840e-252f4662f945",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_5611f059d7c029": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22e36-ecb0-77c1-a91d-7e38ec06e71f",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
