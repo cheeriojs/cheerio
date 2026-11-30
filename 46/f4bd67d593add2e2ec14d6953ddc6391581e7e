@@ -1,0 +1,19 @@
+src/api/manipulation.ts
+  s_92c154c060bfc3::t_b3e8154f328105 32,39,51,54-55,78,82-162,183-185,195,284-336,491,519,533,537-547,551-569,571-574,892,915,918,1012,1035,1038
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "46f4bd67d593add2e2ec14d6953ddc6391581e7e",
+  "prompts": {},
+  "sessions": {
+    "s_92c154c060bfc3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22e34-90d9-7f51-9810-6116233be719",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
