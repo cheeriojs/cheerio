@@ -1,5 +1,10 @@
 src/api/manipulation.ts
   s_5611f059d7c029::t_78c857cb896792 115-117,151-172,180-182,189-217
+  s_6f1808e3e6813d::t_997c45316cd4be 151-172,152-160,164-172,180-182,189-217,189,191-193,195-197,200,213-217
+src/api/manipulation.spec.ts
+  s_b5535bc3a9becc::t_bbdbebf5fc2bb2 1
+  s_6f1808e3e6813d::t_780cca258b81e8 387,405,407-441,407-441,407-426,442-446,442-446,442-446,450-451,450-451
+  s_546f7bf2d44a08::t_72da94047a8c6f 383-386,388-404,406
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -7,6 +12,14 @@ src/api/manipulation.ts
   "base_commit_sha": "a056ccc1ada14f66d69297dec498f73d55cea1af",
   "prompts": {},
   "sessions": {
+    "s_546f7bf2d44a08": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3eb82b0a-e2da-49cf-891c-cdbf27e11658",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
     "s_5611f059d7c029": {
       "agent_id": {
         "tool": "codex",
@@ -14,6 +27,22 @@ src/api/manipulation.ts
         "model": "gpt-6.2-sol"
       },
       "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_6f1808e3e6813d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ed81c9cc-ee01-481d-bb63-46232e29c936",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_b5535bc3a9becc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d34220b-fe72-478e-9863-aac2e8281d6b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
     }
   }
 }
