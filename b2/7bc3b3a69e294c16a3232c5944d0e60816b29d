@@ -1,5 +1,7 @@
 src/api/traversing.spec.ts
   h_c09f8bd1046292 933-989
+  s_a4733a8b1241d6::t_140390aaef7e25 979,988-989
+  s_173ca9ea90a33e::t_302ce5efb76318 988-989
 src/api/traversing.ts
   h_c09f8bd1046292 61-63,66-67,69,71,76-91,93,95,401-402,435-439
 ---
@@ -11,6 +13,24 @@ src/api/traversing.ts
   "humans": {
     "h_c09f8bd1046292": {
       "author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_173ca9ea90a33e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "707c2ba5-c81c-46be-ad9b-127e1a683e6c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_a4733a8b1241d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "030cb5ff-b13b-4805-93f8-6c3a88c2970b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
     }
   }
 }
