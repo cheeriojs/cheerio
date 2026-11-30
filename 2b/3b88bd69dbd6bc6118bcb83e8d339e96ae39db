@@ -1,0 +1,16 @@
+src/api/traversing.spec.ts
+  h_c09f8bd1046292 976-1153
+src/api/traversing.ts
+  h_c09f8bd1046292 16,109-110,112,143-168,170-176,178,181,190-264,268-269,274,279-284,287-290,292,296-297,299-304,317,319,326,332,386-387,389-390,392-393,529-531,554,577,598-600,624,647,671-687
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2b3b88bd69dbd6bc6118bcb83e8d339e96ae39db",
+  "prompts": {},
+  "humans": {
+    "h_c09f8bd1046292": {
+      "author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
