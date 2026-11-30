@@ -13,12 +13,22 @@ src/api/manipulation.ts
   s_92c154c060bfc3::t_14882d11611af3 370
   s_5611f059d7c029::t_78c857cb896792 115-117,151-172,180-182,189-217
   h_c09f8bd1046292 19,489-492,503-505,509,511-512,514-518,520,1301-1305
+  s_095ed41ef0b287::t_34e9ac450d872a 517,522,524-528,530-532,543
+  s_98abc3499f7493::t_df728d36184b5f 19,489-490,492-493,493,493,493,502,502,503-506,503-506,503-506,503-506,511-513,511-512,511-513,511-513,1301-1305
+  s_422f80ac4e9fea::t_22771bec49c58a 514-516,518,518-520,520
+  s_272d2bf64c54b4::t_584e84b2aafd04 524,526-528,543
+  s_6bbbbbc7cea8e7::t_80255a7eb1d349 538,541
 src/api/manipulation.spec.ts
   h_c09f8bd1046292 2600-2761
+  s_b90afac2630986::t_801b778afd3239 2600,2659,2680-2683
+  s_095ed41ef0b287::t_823b700b3d2220 2601-2658,2601-2688,2601,2649-2685,2660-2679,2684-2688,2690-2693,2690-2693,2695,2695,2699-2702,2699-2702,2705-2760,2705-2760,2739-2752,2754-2760,2761,2761,2761
+  s_66b7d60b8e8b22::t_f575d0579147f4 89-92
 src/parse.spec.ts
   h_c09f8bd1046292 446-487
+  s_422f80ac4e9fea::t_898b5109ccd7c6 446-487
 src/parse.ts
   h_c09f8bd1046292 85-98,107-110,114-116,129-132,135-183
+  s_6bbbbbc7cea8e7::t_5479e2e76b9fea 85-98,85,96-97,107-110,107-108,114-116,129-132,135-183,135-149,157,168-171,172-183
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -31,6 +41,14 @@ src/parse.ts
     }
   },
   "sessions": {
+    "s_095ed41ef0b287": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a103bb-3f62-7a10-89c3-d919fc5e30b6",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
     "s_124bde4fae3e8b": {
       "agent_id": {
         "tool": "claude",
@@ -39,10 +57,34 @@ src/parse.ts
       },
       "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
     },
+    "s_21820a57926dc0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9e13104c-dde2-47d5-9537-f7a19be4d115",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_272d2bf64c54b4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a85e58c5e554157e1",
+        "model": "unknown"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
     "s_2dbfb645b501de": {
       "agent_id": {
         "tool": "claude",
         "id": "c600d5f2-359c-44ac-a505-b863437cb1a3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_422f80ac4e9fea": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cbaa6a74-82d4-432e-aa50-47c9cac5dd75",
         "model": "claude-opus-5-5"
       },
       "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
@@ -55,11 +97,43 @@ src/parse.ts
       },
       "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
     },
+    "s_66b7d60b8e8b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "188d5148-0077-486a-9103-0686e61d8ce0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_6bbbbbc7cea8e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "477ae3a9-56cd-4535-bf0f-8d24ed1686d9",
+        "model": "claude-fable-5-1"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
     "s_92c154c060bfc3": {
       "agent_id": {
         "tool": "codex",
         "id": "01a22e34-90d9-7f51-9810-6116233be719",
         "model": "gpt-6.2-sol"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_98abc3499f7493": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a103bb-669a-74b3-b59e-3acc3bc180fe",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_b90afac2630986": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a103bb-1829-7fd2-97d3-1c9b180b9982",
+        "model": "gpt-6-astra"
       },
       "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
     },
