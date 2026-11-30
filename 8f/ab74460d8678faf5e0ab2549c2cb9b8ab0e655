@@ -1,0 +1,21 @@
+src/api/traversing.spec.ts
+  s_152b436874b486::t_781ae29fdc1fda 2,927-1058
+src/api/traversing.ts
+  s_152b436874b486::t_1e69fc6fafd8b3 608,660
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8fab74460d8678faf5e0ab2549c2cb9b8ab0e655",
+  "prompts": {},
+  "sessions": {
+    "s_152b436874b486": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b3021fcd-f31c-4202-a2a4-15a93cf90e48",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
