@@ -1,0 +1,17 @@
+src/api/manipulation.ts
+  h_c09f8bd1046292 91,98,108,117-120,124,130,144-153,155-157,242,287,575-597,625-626,659-660,689,715,1020-1021,1023-1025,1171-1174,1187,1189,1301-1303,1316,1318
+  h_c09f8bd1046292 260-265,285-286
+src/api/manipulation.spec.ts
+  h_c09f8bd1046292 137-141,265-269,2779-2834
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "082a0f24c191bda1b11b439b07a00e3a68205751",
+  "prompts": {},
+  "humans": {
+    "h_c09f8bd1046292": {
+      "author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
