@@ -1,0 +1,35 @@
+src/api/forms.spec.ts
+  s_cbd61e46c5bc70::t_bfa569c9d3d417 109,112,119-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1fe912f57751fab79b6921d765163055d7dd8eb5",
+  "prompts": {},
+  "sessions": {
+    "s_21536029f47967": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f7d5dfcc-7b1f-44f2-8bce-664031f7ce7a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_a4733a8b1241d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "030cb5ff-b13b-4805-93f8-6c3a88c2970b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    },
+    "s_cbd61e46c5bc70": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b4f3238a-de54-42a7-92aa-fb543b83d898",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
