@@ -984,7 +984,7 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
   // Return if no value or not a string or function
   if (!value || typeof value !== 'string') return this;
 
-  const classNames = value.split(rspace);
+  const classNames = splitNames(value);
   const numElements = this.length;
 
   for (let i = 0; i < numElements; i++) {
@@ -1132,7 +1132,7 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
   // Return if no value or not a string or function
   if (!value || typeof value !== 'string') return this;
 
-  const classNames = value.split(rspace);
+  const classNames = splitNames(value);
   const numClasses = classNames.length;
   const state = typeof stateVal === 'boolean' ? (stateVal ? 1 : -1) : 0;
   const numElements = this.length;

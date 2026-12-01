@@ -947,6 +947,11 @@ describe('$(...)', () => {
       expect(cls).toBe(true);
     });
 
+    it('(class) : should ignore surrounding whitespace', () => {
+      $('.apple').addClass(' fruit  red ');
+      expect($('.apple').attr('class')).toBe('apple fruit red');
+    });
+
     it('(class): adds classes to many selected items', () => {
       $('li').addClass('fruit');
       expect($('.apple').hasClass('fruit')).toBe(true);
@@ -1144,6 +1149,11 @@ describe('$(...)', () => {
 
     beforeEach(() => {
       $ = load(fruits);
+    });
+
+    it('(class) : should ignore surrounding whitespace', () => {
+      $('.apple').toggleClass(' apple fruit');
+      expect($('li').eq(0).attr('class')).toBe('fruit');
     });
 
     it('(class class) : should toggle multiple classes from the element', () => {
