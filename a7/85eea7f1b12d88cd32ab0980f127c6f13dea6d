@@ -1,0 +1,80 @@
+src/api/forms.ts
+  s_3dda054d80b209::t_75a8280596d4c0 38,144,171,174-177
+  s_60b37b62c6db50::t_0026b9dd26c55b 34,36-37,39,41,49-50,117,119,142-143,145-146,156,305,307-317,320-331
+  s_7fb3bdb62999d1::t_aef9b04499e01d 100,118,124,140,147,159,348
+  s_749e34db13078f::t_afabbba5355974 17,173
+  s_bf203c86d3ca24::t_35b511e182f989 1-8
+  s_30536619a3cc54::t_f23809fed60217 168-170,318
+  s_3dda054d80b209::t_13061cc2c86b06 35,40,42-48,52-59,62-65,67-86,89-93,96-99,101-102,104-116,120-123,125,129-139,141,149,172,178-231,282,306,319
+  s_bf39f5dd484e57::t_6919688d3fce3c 157-158
+  s_bf39f5dd484e57::t_878a85bdb844a9 148,160,283-287,289,291-300,302,356,361,363-364,367-369
+src/api/forms.spec.ts
+  s_30536619a3cc54::t_540a5da7c0b18a 1,181-185,187-193,195-196,198,201-204
+  s_3dda054d80b209::t_ac1a35c4ea0597 122-158,162,199
+  s_60b37b62c6db50::t_4d72b16429d81b 180,194,205-206
+  s_749e34db13078f::t_0cc8bf73459976 159-161,163-179,186,197,200
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a785eea7f1b12d88cd32ab0980f127c6f13dea6d",
+  "prompts": {},
+  "sessions": {
+    "s_30536619a3cc54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5bf8f9a1-1ccf-46ba-977b-4be514ca1c74",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_3dda054d80b209": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c0017539-d151-4bcf-a118-30fa4c924aa0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_60b37b62c6db50": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ab3280fc-5a55-4fdc-b2ab-d2458904ca0d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_749e34db13078f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "271e27a8-f6ec-435e-a15d-a9056fcfe81b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_7fb3bdb62999d1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e15f9cff-a808-4eb8-8003-c435f369bed9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_bf203c86d3ca24": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "68633cb8-1965-4988-bb49-704fc01627d3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_bf39f5dd484e57": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdb6045c-ad79-494f-8592-c6c4b0dd9f7a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
