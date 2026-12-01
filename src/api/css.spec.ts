@@ -20,6 +20,17 @@ describe('$(...)', () => {
       });
     });
 
+    it('(prop): should match property names case-insensitively', () => {
+      const el = cheerio('<li style="Color: blue; --Main-Color: red">');
+      expect(el.css('color')).toBe('blue');
+      expect(el.css('COLOR')).toBe('blue');
+      expect(el.css(['color'])).toStrictEqual({ color: 'blue' });
+      expect(el.css('--Main-Color')).toBe('red');
+      expect(el.css('--main-color')).toBeUndefined();
+      el.css('COLOR', 'green');
+      expect(el.attr('style')).toBe('color: green; --Main-Color: red;');
+    });
+
     it('(prop, val): should set a css property', () => {
       const el = cheerio('<li style="margin: 0;"></li><li></li>');
       el.css('color', 'red');

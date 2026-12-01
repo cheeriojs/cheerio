@@ -108,6 +108,7 @@ function setCss(
 ) {
   if (typeof prop === 'string') {
     const styles = getCss(el);
+    prop = normalizeName(prop);
 
     const val =
       typeof value === 'function' ? value.call(el, idx, styles[prop]) : value;
@@ -156,13 +157,14 @@ function getCss(
 
   const styles = parse(el.attribs['style']);
   if (typeof prop === 'string') {
-    return styles[prop];
+    return styles[normalizeName(prop)];
   }
   if (Array.isArray(prop)) {
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
-      if (styles[item] != null) {
-        newStyles[item] = styles[item];
+      const name = normalizeName(item);
+      if (styles[name] != null) {
+        newStyles[item] = styles[name];
       }
     }
     return newStyles;
@@ -183,6 +185,10 @@ function stringify(obj: Record<string, string>): string {
     (str, prop) => `${str}${str ? ' ' : ''}${prop}: ${obj[prop]};`,
     '',
   );
+}
+
+function normalizeName(name: string): string {
+  return name.startsWith('--') ? name : name.toLowerCase();
 }
 
 /**
@@ -211,7 +217,7 @@ function parse(styles: string): Record<string, string> {
         obj[key] += `;${trimmed}`;
       }
     } else {
-      key = str.slice(0, n).trim();
+      key = normalizeName(str.slice(0, n).trim());
       obj[key] = str.slice(n + 1).trim();
     }
   }
