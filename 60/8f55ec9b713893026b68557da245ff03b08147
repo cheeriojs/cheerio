@@ -15,6 +15,14 @@ src/api/forms.ts
   "base_commit_sha": "608f55ec9b713893026b68557da245ff03b08147",
   "prompts": {},
   "sessions": {
+    "s_6b95aedd28e28e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20085-0f18-7b43-8333-4eba5ad10368",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
     "s_7fb3bdb62999d1": {
       "agent_id": {
         "tool": "claude",
