@@ -1,0 +1,23 @@
+scripts/fetch-sponsors.mts
+  s_f787e9cc897ab2::t_8ea3775f107692 376-388,390,399,401,403
+  s_f787e9cc897ab2::t_7df4d3e887b78f 453-460
+  s_f787e9cc897ab2::t_4b4f35b16be699 452
+.github/workflows/sponsors.yml
+  s_f787e9cc897ab2::t_ebf5bcb02f170e 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dd8e193d19406822fdf249bb1e9e0c762ad3f037",
+  "prompts": {},
+  "sessions": {
+    "s_f787e9cc897ab2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5cd143c7-c260-435b-9922-eae53bf5598f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
