@@ -373,8 +373,21 @@ async function fetchGitHubSponsors(): Promise<Sponsor[]> {
     },
   );
 
+  const { nodes } = organization.sponsorshipsAsMaintainer;
+
+  /*
+   * GitHub only reveals a sponsorship's tier to an admin of the sponsored
+   * organization. Any other token (such as the workflow's `GITHUB_TOKEN`) gets
+   * `null` for every tier, which would silently drop all GitHub sponsors.
+   */
+  if (nodes.some(({ tier }: any) => !tier)) {
+    throw new Error(
+      'GitHub returned sponsorships without a tier. CHEERIO_SPONSORS_GITHUB_TOKEN must belong to a cheeriojs admin and have the read:org scope.',
+    );
+  }
+
   // Return an array in the same format as Open Collective
-  return organization.sponsorshipsAsMaintainer.nodes.map(
+  return nodes.map(
     ({ sponsor, tier, createdAt }: any): Sponsor => ({
       createdAt,
       name: sponsor.name,
@@ -383,11 +396,11 @@ async function fetchGitHubSponsors(): Promise<Sponsor[]> {
       type:
         // Workaround to get the type — fetch a field that only exists on users.
         sponsor.isViewer === undefined ? 'ORGANIZATION' : 'INDIVIDUAL',
-      monthlyDonation: (tier?.monthlyPriceInDollars ?? 0) * 100,
+      monthlyDonation: tier.monthlyPriceInDollars * 100,
       totalDonations:
-        getMonthsActive(createdAt) * tier?.monthlyPriceInDollars * 100,
+        getMonthsActive(createdAt) * tier.monthlyPriceInDollars * 100,
       source: 'github',
-      tier: getTierSlug(tier?.monthlyPriceInDollars ?? 0),
+      tier: getTierSlug(tier.monthlyPriceInDollars),
     }),
   );
 }
@@ -434,6 +447,15 @@ const sponsorOverrides = new Map<string, Partial<Sponsor>>([
     'ScrapingBee',
     {
       url: 'https://www.scrapingbee.com/?utm_source=sponsorships&utm_medium=backlinks&utm_campaign=cheerio_js_org',
+    },
+  ],
+  [
+    // Sponsors through a staff member's GitHub account.
+    'Alex-Byteful',
+    {
+      name: 'Byteful',
+      url: 'https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=cheerio_github_sponsor',
+      image: 'https://byteful.com/apple-touch-icon.png',
     },
   ],
   [
