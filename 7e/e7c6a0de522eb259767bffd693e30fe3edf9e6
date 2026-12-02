@@ -1,0 +1,19 @@
+website/src/content/docs/advanced/security.md
+  s_0e81cc289e5368::t_faa6b011907f7c 64-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7ee7c6a0de522eb259767bffd693e30fe3edf9e6",
+  "prompts": {},
+  "sessions": {
+    "s_0e81cc289e5368": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e3e1a827-539a-4599-83e9-45ca9309ab10",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
