@@ -783,6 +783,12 @@ describe('$(...)', () => {
       const val = $('select#multi-valueless').val();
       expect(val).toStrictEqual(['2', '3']);
     });
+    it('(): on multiple select should return option values, falling back to text', () => {
+      const $select = load(
+        '<select multiple><option value="a" selected>Alpha</option><option selected>Label</option></select>',
+      )('select');
+      expect($select.val()).toStrictEqual(['a', 'Label']);
+    });
     it('(): with no selector matches should return nothing', () => {
       const val = $('.nasty').val();
       expect(val).toBeUndefined();
