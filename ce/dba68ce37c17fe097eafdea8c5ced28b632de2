@@ -1,0 +1,44 @@
+scripts/fetch-sponsors.mts
+  s_d31a4962c6cdf9::t_d75c7e6787fd09 17-21,28-29,33,35-38,42,46-49,51-54,58-59,63,67-74,76-81,88,90,201-204,209-212,227,229,298-307,311-312,317-322,327,331,346,375-376,385,395,412,415,477-479,499-503,506,521-522,608-610,619-620,625-627,685-687,691,699,701
+  s_d31a4962c6cdf9::t_d3209b0ba0c76c 30,32,34,39-41,43-45,55-57,60-62,64-66,82-86,89,91-92,130-132,194-196,198,296,341-344,393,434
+  s_d31a4962c6cdf9::t_edac66b7ee033e 400-402
+  s_d31a4962c6cdf9::t_010844b93784c1 50,325,386,394,399,403-404,407-410
+  s_d31a4962c6cdf9::t_51bd2fa66f811a 688-689
+  s_d31a4962c6cdf9::t_a46c5b6d21114d 31,323
+oxlint.config.ts
+  s_d31a4962c6cdf9::t_035eae61846a0d 284-285
+  s_d31a4962c6cdf9::t_010844b93784c1 283
+website/src/components/Sidebar.astro
+  s_d31a4962c6cdf9::t_12d55bc4d2d96e 279
+website/src/env.d.ts
+  s_d31a4962c6cdf9::t_72297b3530b34b 1
+src/cheerio.spec.ts
+  s_d31a4962c6cdf9::t_12d55bc4d2d96e 226,228-230
+  s_d31a4962c6cdf9::t_72297b3530b34b 220,224
+  s_d31a4962c6cdf9::t_e39d1794db4d9f 221-223
+website/src/components/Hero.astro
+  s_d31a4962c6cdf9::t_12d55bc4d2d96e 9,11
+src/slim.ts
+  s_d31a4962c6cdf9::t_12d55bc4d2d96e 6
+src/api/traversing.ts
+  s_d31a4962c6cdf9::t_fce70d4de2a7d5 275-282
+  s_d31a4962c6cdf9::t_12d55bc4d2d96e 225-229,308,1105
+src/cheerio.ts
+  s_d31a4962c6cdf9::t_12d55bc4d2d96e 38,52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cedba68ce37c17fe097eafdea8c5ced28b632de2",
+  "prompts": {},
+  "sessions": {
+    "s_d31a4962c6cdf9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20627-1455-7c43-936b-59d2d5b973b2",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": null
+    }
+  }
+}
