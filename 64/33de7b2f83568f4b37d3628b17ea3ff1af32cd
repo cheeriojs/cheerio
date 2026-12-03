@@ -1,0 +1,14 @@
+src/api/manipulation.spec.ts
+  h_c09f8bd1046292 2033
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6433de7b2f83568f4b37d3628b17ea3ff1af32cd",
+  "prompts": {},
+  "humans": {
+    "h_c09f8bd1046292": {
+      "author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
