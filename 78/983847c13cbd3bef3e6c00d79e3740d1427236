@@ -1,0 +1,105 @@
+benchmark/benchmark.ts
+  s_e6b579178760c5::t_2301bd9e25004c 3,7,10
+oxfmt.config.ts
+  s_e6b579178760c5::t_9261195c8c41a8 8
+oxlint.config.ts
+  s_cace4cd5d16867::t_781eca0fa9940e 2,174,196-198
+oxlint.staged.config.mjs
+  s_e6b579178760c5::t_28a5dcf50b5248 2
+scripts/fetch-sponsors.mts
+  s_cace4cd5d16867::t_defa2333c116de 8
+src/__fixtures__/fixtures.ts
+  s_e6b579178760c5::t_0bac474928660a 2
+src/__tests__/deprecated.spec.ts
+  s_e6b579178760c5::t_12186d0d3c390d 7,172
+src/__tests__/xml.spec.ts
+  s_e6b579178760c5::t_83912d4ec9bd95 2
+src/api/attributes.spec.ts
+  s_e6b579178760c5::t_03b1071b236080 3,67,620-621,627-629,674,799,872
+src/api/attributes.ts
+  s_cace4cd5d16867::t_0db1a250c45f8a 9
+src/api/css.spec.ts
+  s_e6b579178760c5::t_92d3205680d7fb 3,133
+src/api/css.ts
+  s_e6b579178760c5::t_efdbeaccf61ac1 2
+src/api/extract.spec.ts
+  s_e6b579178760c5::t_57adb50a3c424e 2
+src/api/extract.ts
+  s_e6b579178760c5::t_935f007848fdaa 2
+src/api/forms.spec.ts
+  s_e6b579178760c5::t_ca3782240f9adb 2
+src/api/forms.ts
+  s_e6b579178760c5::t_e05de4b8ec7009 2
+src/api/manipulation.spec.ts
+  s_e6b579178760c5::t_188b9d6d48883c 3,677,864,870,1289-1290,1307,1309,1324-1326,1334-1336,1345-1347,1356-1358,1364-1366,1374-1376,1572-1573,1590,1592,1608-1610,1618-1620,1629-1631,1640-1642,1648-1650,1658-1660,1692,1725,1750,1766,1773,2173,2185
+src/api/manipulation.ts
+  s_e6b579178760c5::t_274ee88ea2c605 19
+src/api/traversing.spec.ts
+  s_e6b579178760c5::t_c08f37cb4fd91a 3,1143,1161-1163,1165,1315,1322,1333,1340,1350,1352,1474-1476
+src/api/traversing.ts
+  s_cace4cd5d16867::t_3bece38d38bf81 23,817
+src/cheerio.spec.ts
+  s_cace4cd5d16867::t_4f299475d1016d 4,22
+src/cheerio.ts
+  s_cace4cd5d16867::t_c9db552aaa3413 2
+src/index.spec.ts
+  s_e6b579178760c5::t_e3e358005573d8 3,5
+src/index.ts
+  s_e6b579178760c5::t_7be3006ec9026d 21,36,38
+src/load-parse.ts
+  s_e6b579178760c5::t_ebe95bd1295012 4
+src/load.spec.ts
+  s_e6b579178760c5::t_3b2f2b02ef8ae1 2,17
+src/load.ts
+  s_e6b579178760c5::t_b675d5d5631293 3,115
+src/parse.spec.ts
+  s_e6b579178760c5::t_701132a2405481 4,54-56,102,262,266-267,274-275,279,282-283,339,353,367,409,423
+src/parse.ts
+  s_e6b579178760c5::t_b8e96c35abec12 8
+src/parsers/parse5-adapter.ts
+  s_e6b579178760c5::t_ebafbf32429ef9 9
+src/slim.ts
+  s_cace4cd5d16867::t_190c42be50ac50 9
+src/static.spec.ts
+  s_e6b579178760c5::t_7bbbc62b464ded 2,115,119,123,130,178,255-258,260-263
+src/static.ts
+  s_cace4cd5d16867::t_c2c9d08b7178d9 3
+src/types.ts
+  s_e6b579178760c5::t_ffbd8b09837d0e 46
+src/utils.spec.ts
+  s_e6b579178760c5::t_d28fc60845617d 11
+src/utils.ts
+  s_e6b579178760c5::t_46b216d6aae686 12
+website/astro.config.mjs
+  s_e6b579178760c5::t_0de0ecb7d3a0f4 2,10
+website/scripts/sync-algolia-crawler.mjs
+  s_e6b579178760c5::t_fb9de5b25dbfcb 14
+website/src/content.config.ts
+  s_e6b579178760c5::t_d289e36b85aa9e 3
+website/src/pages/blog/rss.xml.ts
+  s_e6b579178760c5::t_5ec42203de67ed 3,5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "78983847c13cbd3bef3e6c00d79e3740d1427236",
+  "prompts": {},
+  "sessions": {
+    "s_cace4cd5d16867": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b6b8990-a2ee-4707-8ce1-a78c1346731f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_e6b579178760c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23c8a-7601-7042-8993-7c7123943d0d",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}

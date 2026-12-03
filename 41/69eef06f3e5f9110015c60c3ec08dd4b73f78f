@@ -1,0 +1,35 @@
+oxlint.config.ts
+  s_e664a025616212::t_aac8b76d8fefb5 306-308
+scripts/fetch-sponsors.mts
+  s_e664a025616212::t_7cebad8374aed6 17-21,28-92,130-132,194-196,198,201-204,209-212,227,229,296,298-307,311-312,317-323,325,327,331,341-344,346,375-376,385-386,393-395,399-404,407-410,412,415,434,474-478,481,491-494,502-507,613-615,624-625,630-632,690-694,696,704,706
+src/api/traversing.ts
+  s_e664a025616212::t_c4dd0155ebd693 225-229,275-282,308,1105
+src/cheerio.spec.ts
+  s_e664a025616212::t_27d767683cc8b8 220-224,226,228-230
+src/cheerio.ts
+  s_e664a025616212::t_78a3915cc30feb 38,52
+src/slim.ts
+  s_e664a025616212::t_1fad5477160f1a 6
+website/src/components/Hero.astro
+  s_e664a025616212::t_545e613b4fac53 9,11
+website/src/components/Sidebar.astro
+  s_e664a025616212::t_2af302d5cb74f9 279
+website/src/env.d.ts
+  s_e664a025616212::t_e2944da25701e1 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4169eef06f3e5f9110015c60c3ec08dd4b73f78f",
+  "prompts": {},
+  "sessions": {
+    "s_e664a025616212": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cfe57b93-d646-4f9c-9837-67692e6a8f18",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
