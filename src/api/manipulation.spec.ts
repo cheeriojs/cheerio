@@ -219,7 +219,7 @@ describe('$(...)', () => {
 
       expect(reads).toBeLessThan(10 * length);
     });
-    it('should check each wrapper once when wrapping nested elements', () => {
+    it('should check the wrappers of nested elements in linear work', () => {
       const length = 1000;
       const doc = load(`${'<div>'.repeat(length)}<i></i>`);
       let reads = 0;
