@@ -1,0 +1,14 @@
+src/api/traversing.spec.ts
+  h_c09f8bd1046292 1262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3a4600bb07499f58cf3dba996e93b3f86c3d11eb",
+  "prompts": {},
+  "humans": {
+    "h_c09f8bd1046292": {
+      "author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
