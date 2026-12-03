@@ -338,6 +338,7 @@ async function fetchGitHubSponsors(): Promise<Sponsor[]> {
     `{
       organization(login: "cheeriojs") {
         sponsorshipsAsMaintainer(first: 100) {
+          totalCount
           nodes {
             sponsor: sponsorEntity {
               ... on User {
@@ -373,23 +374,45 @@ async function fetchGitHubSponsors(): Promise<Sponsor[]> {
     },
   );
 
+  const { nodes, totalCount } = organization.sponsorshipsAsMaintainer;
+
+  // Fail loudly instead of silently dropping sponsors once a page is not enough.
+  if (nodes.length < totalCount) {
+    throw new Error('GitHub sponsorships exceed one page; add pagination.');
+  }
+
+  /*
+   * GitHub only reveals a sponsorship's tier to an admin of the sponsored
+   * organization, and only via a classic or OAuth token. Any other token (such
+   * as the workflow's `GITHUB_TOKEN`, or a fine-grained token) gets `null` for
+   * every tier, which would silently drop all GitHub sponsors.
+   */
+  if (nodes.length > 0 && nodes.every(({ tier }: any) => !tier)) {
+    throw new Error(
+      'GitHub returned no sponsorship tiers. CHEERIO_SPONSORS_GITHUB_TOKEN must be a classic token from a cheeriojs admin with the read:org and read:user scopes.',
+    );
+  }
+
   // Return an array in the same format as Open Collective
-  return organization.sponsorshipsAsMaintainer.nodes.map(
-    ({ sponsor, tier, createdAt }: any): Sponsor => ({
+  return nodes.map(({ sponsor, tier, createdAt }: any): Sponsor => {
+    const monthlyPrice = tier?.monthlyPriceInDollars ?? 0;
+
+    return {
       createdAt,
-      name: sponsor.name,
+      name: sponsor.name || sponsor.login,
       image: `${sponsor.avatarUrl}&s=128`,
       url: sponsor.websiteUrl || sponsor.url,
       type:
         // Workaround to get the type — fetch a field that only exists on users.
         sponsor.isViewer === undefined ? 'ORGANIZATION' : 'INDIVIDUAL',
-      monthlyDonation: (tier?.monthlyPriceInDollars ?? 0) * 100,
-      totalDonations:
-        getMonthsActive(createdAt) * tier?.monthlyPriceInDollars * 100,
+      monthlyDonation: monthlyPrice * 100,
+      totalDonations: getMonthsActive(createdAt) * monthlyPrice * 100,
       source: 'github',
-      tier: getTierSlug(tier?.monthlyPriceInDollars ?? 0),
-    }),
-  );
+      tier: getTierSlug(monthlyPrice),
+      // Display names can change, so match GitHub overrides by login.
+      ...sponsorOverrides.get(sponsor.login),
+    };
+  });
 }
 
 async function fetchSponsors(): Promise<Sponsor[]> {
@@ -437,6 +460,15 @@ const sponsorOverrides = new Map<string, Partial<Sponsor>>([
     },
   ],
   [
+    // Sponsors through a staff member's GitHub account.
+    'Alex-Byteful',
+    {
+      name: 'Byteful',
+      url: 'https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=cheerio_github_sponsor',
+      image: 'https://byteful.com/apple-touch-icon.png',
+    },
+  ],
+  [
     'Rapidproxy',
     {
       url: 'https://www.rapidproxy.io/?ref=cheerio',
@@ -448,7 +480,11 @@ const sponsorOverrides = new Map<string, Partial<Sponsor>>([
 
 const sponsors = await fetchSponsors();
 
-console.log('Received sponsors:', sponsors);
+// Actions logs are public, so leave out what each sponsor pays.
+console.log(
+  'Received sponsors:',
+  sponsors.map(({ name, source, tier }) => ({ name, source, tier })),
+);
 
 // Remove sponsors that are already in the pre-populated headliners
 for (let i = 0; i < sponsors.length; i++) {
