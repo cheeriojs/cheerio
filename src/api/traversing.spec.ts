@@ -1395,6 +1395,13 @@ describe('$(...)', () => {
       it('returns -1 when the selection has no parent', () => {
         expect($('<div/>').index()).toBe(-1);
       });
+      it('counts element siblings of a top-level element in a fragment', () => {
+        const $fragment = load('<i></i>text<b></b>', null, false);
+        expect($fragment('b').index()).toBe(1);
+      });
+      it('counts element siblings of the root element of a document', () => {
+        expect(load('<!doctype html><html></html>')('html').index()).toBe(0);
+      });
     });
 
     describe('(selector) :', () => {
