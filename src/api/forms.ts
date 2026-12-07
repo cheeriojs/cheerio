@@ -84,8 +84,12 @@ export function serializeArray<T extends AnyNode>(
       const $elem = this._make(elem);
       const name = $elem.attr('name');
       if (!name) return [];
+      const rawValue = $elem.val();
+      if (isTag(elem) && elem.name === 'select' && rawValue === undefined) {
+        return [];
+      }
       // If there is no value set (e.g. `undefined`, `null`), then default value to empty
-      const value = $elem.val() ?? '';
+      const value = rawValue ?? '';
 
       // If we have an array of values (e.g. `<select multiple>`), return an array of key/value pairs
       if (Array.isArray(value)) {
