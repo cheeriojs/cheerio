@@ -625,13 +625,6 @@ function _insertSibling<T extends AnyNode>(
       return;
     }
 
-    const siblings: AnyNode[] = el.parent.children;
-    const index = siblings.indexOf(el);
-
-    // If not found, move on
-    /* istanbul ignore next */
-    if (index === -1) return;
-
     const domSrc =
       typeof elems[0] === 'function'
         ? (
@@ -647,6 +640,18 @@ function _insertSibling<T extends AnyNode>(
           )
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
+    const { parent } = el;
+    if (!parent) {
+      return;
+    }
+
+    const siblings: AnyNode[] = parent.children;
+    const index = siblings.indexOf(el);
+
+    // If not found, move on
+    /* istanbul ignore next */
+    if (index === -1) return;
+
     const dom = selection._makeDomArray(domSrc, i < lastIdx);
 
     /*
@@ -656,7 +661,7 @@ function _insertSibling<T extends AnyNode>(
     const insertable = dom.filter((node) => !isSelfOrAncestor(el, node));
     if (insertable.length === 0) return;
 
-    uniqueSplice(siblings, index + offset, 0, insertable, el.parent);
+    uniqueSplice(siblings, index + offset, 0, insertable, parent);
   });
 }
 

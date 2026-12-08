@@ -1228,6 +1228,24 @@ describe('$(...)', () => {
       );
     });
 
+    it('(fn) : should re-read target position if callback mutates or detaches it', () => {
+      const $ = load('<p>TEXT</p>');
+      const text = $('p').contents();
+      text.after(() => {
+        text.before('<b>x</b>');
+        return '<i>y</i>';
+      });
+      expect($('p').html()).toBe('<b>x</b>TEXT<i>y</i>');
+
+      const $detached = load('<p>TEXT</p>');
+      const target = $detached('p').contents();
+      target.after(() => {
+        target.remove();
+        return '<i>y</i>';
+      });
+      expect($detached('p').html()).toBe('');
+    });
+
     it('($(...)) : should remove from root element', () => {
       const $plum = $('<li class="plum">Plum</li>');
       const root = $plum[0].parent;
@@ -1571,6 +1589,24 @@ describe('$(...)', () => {
       expect($('p').html()).toBe(
         '<a>1</a><i>+</i>TEXT<i>+</i><!--c--><span></span>',
       );
+    });
+
+    it('(fn) : should re-read target position if callback mutates or detaches it', () => {
+      const $ = load('<p>TEXT</p>');
+      const text = $('p').contents();
+      text.before(() => {
+        text.before('<b>x</b>');
+        return '<i>y</i>';
+      });
+      expect($('p').html()).toBe('<b>x</b><i>y</i>TEXT');
+
+      const $detached = load('<p>TEXT</p>');
+      const target = $detached('p').contents();
+      target.before(() => {
+        target.remove();
+        return '<i>y</i>';
+      });
+      expect($detached('p').html()).toBe('');
     });
 
     it('($(...)) : should remove from root element', () => {
