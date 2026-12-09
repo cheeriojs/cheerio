@@ -16,9 +16,9 @@ The `pseudos` option maps pseudo-class names to either a string or a function:
 - A **string** is a selector the element must match to be selected.
 - A **function** is called with the element as its first argument and the
   pseudo-class's parameter as its second. Return `true` to select the element.
-  The function must have no side effects and return the same answer for the
-  same element and parameter: Cheerio may skip calls whose answer it already
-  knows.
+  The function must have no side effects and, during a query, return the same
+  answer for the same element and parameter: Cheerio may skip calls whose answer
+  it already knows.
 
 ```js
 const $ = cheerio.load('<div class="foo"></div><div data-bar="boo"></div>', {
