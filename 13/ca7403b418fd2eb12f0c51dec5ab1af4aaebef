@@ -1,0 +1,21 @@
+src/api/css.spec.ts
+  s_173ca9ea90a33e::t_e8ea5076b94359 13-41
+src/api/css.ts
+  s_173ca9ea90a33e::t_5c807414a9e981 110,165-175,180,209,211-212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13ca7403b418fd2eb12f0c51dec5ab1af4aaebef",
+  "prompts": {},
+  "sessions": {
+    "s_173ca9ea90a33e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "707c2ba5-c81c-46be-ad9b-127e1a683e6c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
