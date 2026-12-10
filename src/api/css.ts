@@ -215,6 +215,12 @@ const rUrlToken = new RegExp(
   'iuy',
 );
 
+/** The digits and optional whitespace of a hexadecimal escape. */
+const rHexEscape = new RegExp(
+  String.raw`[\da-f]{1,6}${cssEscapeWhitespace}?`,
+  'iy',
+);
+
 /**
  * What can hide a semicolon: quotes, escapes, comments, and parentheses that
  * contain a semicolon or nested parentheses.
@@ -259,8 +265,14 @@ function splitDeclarations(styles: string): string[] {
 
     if (quote !== undefined) {
       if (char === '\\') {
-        i++; // Skip the escaped character.
-        if (styles[i] === '\r' && styles[i + 1] === '\n') i++; // CRLF is one.
+        rHexEscape.lastIndex = i + 1;
+        if (rHexEscape.test(styles)) {
+          // The whitespace after the digits belongs to the escape.
+          i = rHexEscape.lastIndex - 1;
+        } else {
+          i++; // Skip the escaped character.
+          if (styles[i] === '\r' && styles[i + 1] === '\n') i++; // CRLF is one.
+        }
       } else if (
         // Direct comparisons, as this runs for every character of a quoted value.
         // eslint-disable-next-line unicorn/prefer-includes-over-repeated-comparisons

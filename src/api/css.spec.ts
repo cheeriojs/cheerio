@@ -145,6 +145,16 @@ describe('$(...)', () => {
           expected: { content: '"a\\\r\n; b: c"', color: 'red' },
         },
         {
+          name: 'after hex escapes ending in a newline inside strings',
+          style: 'content: "a\\41\n; b: c"; color: red',
+          expected: { content: '"a\\41\n; b: c"', color: 'red' },
+        },
+        {
+          name: 'after hex escapes ending in CRLF inside strings',
+          style: 'content: "a\\41\r\n; b: c"; color: red',
+          expected: { content: '"a\\41\r\n; b: c"', color: 'red' },
+        },
+        {
           name: 'inside comments',
           style: 'color: red /* a; b: c */; width: 1px',
           expected: { color: 'red /* a; b: c */', width: '1px' },
@@ -220,16 +230,23 @@ describe('$(...)', () => {
         {
           name: 'inside parentheses of long styles',
           style: `${'a: b; '.repeat(11)}x: f(a; b: c); color: red`,
-          expected: { x: 'f(a; b: c)', color: 'red' },
+          expected: { a: 'b', x: 'f(a; b: c)', color: 'red' },
         },
         {
           name: 'inside nested parentheses of long styles',
           style: `${'a: b; '.repeat(11)}x: f(g(a); b: c); color: red`,
-          expected: { x: 'f(g(a); b: c)', color: 'red' },
+          expected: { a: 'b', x: 'f(g(a); b: c)', color: 'red' },
         },
       ])('should not split declarations $name', ({ style, expected }) => {
         const el = cheerio('<div></div>').attr('style', style);
         expect(el.css(Object.keys(expected))).toStrictEqual(expected);
+        // Setting another property writes these declarations back unchanged.
+        const declarations = Object.entries(expected).map(
+          ([prop, value]) => `${prop}: ${value};`,
+        );
+        expect(el.css('top', '0').attr('style')).toBe(
+          `${declarations.join(' ')} top: 0;`,
+        );
       });
 
       it('should end a string at an unescaped newline', () => {
