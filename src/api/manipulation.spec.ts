@@ -2194,5 +2194,24 @@ describe('$(...)', () => {
 
       expect($div.text()).toBe($div.clone().text());
     });
+
+    it('() : should preserve sibling traversal', () => {
+      const $ = load('<ul><li>A</li><li>B</li><li>C</li></ul>');
+      const $clone = $('li').clone();
+
+      expect($clone.eq(0).next().text()).toBe('B');
+      expect($clone.eq(2).prev().text()).toBe('B');
+      expect($clone.eq(0).nextAll().text()).toBe('BC');
+      expect($clone.eq(2).prevAll().text()).toBe('BA');
+      expect($clone.eq(0).siblings().text()).toBe('BC');
+      expect($clone.filter(':first-child').text()).toBe('A');
+      expect($clone.filter(':last-child').text()).toBe('C');
+      expect($clone.filter(':nth-child(2)').text()).toBe('B');
+
+      $clone.eq(1).remove();
+      expect($clone.eq(0).next().text()).toBe('C');
+      expect($clone.eq(2).prev().text()).toBe('A');
+      expect($('ul').text()).toBe('ABC');
+    });
   });
 });
