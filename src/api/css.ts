@@ -107,7 +107,7 @@ function setCss(
   idx: number,
 ) {
   if (typeof prop === 'string') {
-    const styles = getCss(el);
+    const styles = parse(el.attribs['style']);
 
     const val =
       typeof value === 'function' ? value.call(el, idx, styles[prop]) : value;
@@ -162,12 +162,22 @@ function getCss(
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
       if (styles[item] != null) {
-        newStyles[item] = styles[item];
+        if (item === '__proto__') {
+          // A plain write to `__proto__` would set the prototype.
+          Object.defineProperty(newStyles, item, {
+            value: styles[item],
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
+        } else {
+          newStyles[item] = styles[item];
+        }
       }
     }
     return newStyles;
   }
-  return styles;
+  return { ...styles };
 }
 
 /**
@@ -196,9 +206,10 @@ function stringify(obj: Record<string, string>): string {
 function parse(styles: string): Record<string, string> {
   styles = (styles || '').trim();
 
-  if (!styles) return {};
+  if (!styles) return Object.create(null) as Record<string, string>;
 
-  const obj: Record<string, string> = {};
+  // No prototype, so names like `constructor` or `__proto__` are plain keys.
+  const obj = Object.create(null) as Record<string, string>;
 
   let key: string | undefined;
 
