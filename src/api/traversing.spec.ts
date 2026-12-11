@@ -328,6 +328,52 @@ describe('$(...)', () => {
     });
   });
 
+  describe('.nextUntil with nested calls', () => {
+    const html = '<i id="a"></i><i id="b"></i><i id="c"></i><i id="d"></i>';
+
+    it('should preserve the outer stop condition after a nested call', () => {
+      const $ = load(html);
+      let nestedResult: string[] = [];
+      const result = $('#a').nextUntil((i, el) => {
+        if (i === 0) {
+          nestedResult = $('#a')
+            .nextUntil('#c')
+            .map((_, el) => el.attribs['id'])
+            .get();
+        }
+        return el.attribs['id'] === 'c';
+      });
+
+      expect(nestedResult).toStrictEqual(['b']);
+      expect(result.map((_, el) => el.attribs['id']).get()).toStrictEqual([
+        'b',
+      ]);
+    });
+
+    it('should preserve the outer stop condition when a nested call throws', () => {
+      const $ = load(html);
+      const error = new Error('stop traversal');
+      let caughtError: unknown;
+      const result = $('#a').nextUntil((i, el) => {
+        if (i === 0) {
+          try {
+            $('#a').nextUntil(() => {
+              throw error;
+            });
+          } catch (error) {
+            caughtError = error;
+          }
+        }
+        return el.attribs['id'] === 'c';
+      });
+
+      expect(caughtError).toBe(error);
+      expect(result.map((_, el) => el.attribs['id']).get()).toStrictEqual([
+        'b',
+      ]);
+    });
+  });
+
   describe('.nextUntil', () => {
     it('() : should return all following siblings if no selector specified', () => {
       const elems = $('.apple', food).nextUntil();
@@ -1316,6 +1362,24 @@ describe('$(...)', () => {
       expect(getText($('li').eq(3))).toBeUndefined();
       expect(getText($('li').eq(-1))).toBe('Pear');
     });
+
+    it('(i) : should return values that are not nodes', () => {
+      const $texts = $('li').map((_, el) => $(el).text());
+      expect($texts.eq(1).toArray()).toStrictEqual(['Orange']);
+      expect($texts.last().toArray()).toStrictEqual(['Pear']);
+      const $null = $('li').map(() => [null]);
+      expect($null.eq(1).toArray()).toStrictEqual([null]);
+      const sparse: AnyNode[] = $('li').toArray();
+      sparse.length += 1;
+      expect($(sparse).eq(-1)).toHaveLength(0);
+      expect($(sparse).last()).toHaveLength(0);
+      sparse.reverse();
+      expect($(sparse).first()).toHaveLength(0);
+      const $hole = $(sparse.slice(0, 1));
+      expect($hole.last()).toHaveLength(0);
+      expect($hole.eq(-1)).toHaveLength(0);
+      expect($hole.eq(0)).toHaveLength(1);
+    });
   });
 
   describe('.get', () => {
@@ -1414,6 +1478,24 @@ describe('$(...)', () => {
       expect(sliced).toHaveLength(1);
       expect(getText(sliced.eq(0))).toBe('Pear');
     });
+  });
+
+  describe('positional traversal stack', () => {
+    it.each([
+      ['first', '.apple', (el: Cheerio<Element>) => el.first()],
+      ['last', '.missing', (el: Cheerio<Element>) => el.last()],
+      ['eq', '.apple', (el: Cheerio<Element>) => el.eq(0)],
+    ] as const)(
+      '%s preserves the previous selection for %s',
+      (_method, selector, select) => {
+        const previous = $('li').filter(selector);
+        const selected = select(previous);
+
+        expect(selected.toArray()).toStrictEqual(previous.toArray());
+        expect(selected.end()).toBe(previous);
+        expect(selected.end().end().toArray()).toStrictEqual($('li').toArray());
+      },
+    );
   });
 
   describe('.end() :', () => {

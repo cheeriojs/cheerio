@@ -200,7 +200,8 @@ function _matchUntil(
     selector?: AcceptedFilters<Element> | null,
     filterSelector?: AcceptedFilters<Element>,
   ): Cheerio<Element> {
-    // Override `matches` variable with the new target.
+    // Stop conditions can call this method again, so restore the outer `matches`.
+    const outerMatches = matches;
     matches =
       typeof selector === 'string'
         ? (elem: Element) => select.is(elem, selector, this.options)
@@ -208,12 +209,11 @@ function _matchUntil(
           ? getFilterFn(selector)
           : null;
 
-    const ret = innerMatcher.call(this, filterSelector);
-
-    // Set `matches` to `null`, so we don't waste memory.
-    matches = null;
-
-    return ret;
+    try {
+      return innerMatcher.call(this, filterSelector);
+    } finally {
+      matches = outerMatches;
+    }
   };
 }
 
@@ -943,6 +943,29 @@ export function has(
   );
 }
 
+function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {
+  /*
+   * Not redundant: JavaScript callers pass string indices, and `eq('-1')`
+   * would otherwise reach `self.length + i` as string concatenation.
+   */
+  // eslint-disable-next-line unicorn/no-useless-coercion
+  i = +i;
+
+  const isZero = i === 0;
+  if (i < 0) i += self.length;
+  if (i >= 0 && i < self.length && Number.isSafeInteger(i)) {
+    const el = self[i];
+    /*
+     * `$()` copies array holes as `undefined`; they select nothing, except that
+     * `eq(0)` keeps the only element.
+     */
+    if (el !== undefined || (isZero && self.length === 1)) {
+      return self._make([el]);
+    }
+  }
+  return self._make([]);
+}
+
 /**
  * Will select the first element of a cheerio object.
  *
@@ -958,7 +981,7 @@ export function has(
  * @see {@link https://api.jquery.com/first/}
  */
 export function first<T extends AnyNode>(this: Cheerio<T>): Cheerio<T> {
-  return this.length > 1 ? this._make(this[0]) : this;
+  return _at(this, 0);
 }
 
 /**
@@ -976,7 +999,7 @@ export function first<T extends AnyNode>(this: Cheerio<T>): Cheerio<T> {
  * @see {@link https://api.jquery.com/last/}
  */
 export function last<T>(this: Cheerio<T>): Cheerio<T> {
-  return this.length > 0 ? this._make(this[this.length - 1]) : this;
+  return _at(this, -1);
 }
 
 /**
@@ -999,18 +1022,7 @@ export function last<T>(this: Cheerio<T>): Cheerio<T> {
  * @see {@link https://api.jquery.com/eq/}
  */
 export function eq<T>(this: Cheerio<T>, i: number): Cheerio<T> {
-  /*
-   * Not redundant: JavaScript callers pass string indices, and `eq('-1')`
-   * would otherwise reach `this.length + i` as string concatenation.
-   */
-  // eslint-disable-next-line unicorn/no-useless-coercion
-  i = +i;
-
-  // Use the first identity optimization if possible
-  if (i === 0 && this.length <= 1) return this;
-
-  if (i < 0) i = this.length + i;
-  return this._make(this[i] ?? []);
+  return _at(this, i);
 }
 
 /**

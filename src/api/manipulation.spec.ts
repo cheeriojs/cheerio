@@ -17,6 +17,19 @@ describe('$(...)', () => {
     $fruits = $('#fruits');
   });
 
+  it.each(['insertBefore', 'insertAfter'] as const)(
+    '.%s preserves the source when the target is empty',
+    (method) => {
+      const source = $('.apple');
+      const originalHtml = $.html();
+      const originalParent = source[0].parent;
+
+      expect(source[method]('.missing')).toHaveLength(0);
+      expect($.html()).toBe(originalHtml);
+      expect(source[0].parent).toBe(originalParent);
+    },
+  );
+
   describe('insertion sibling links', () => {
     it.each([
       {
@@ -109,8 +122,35 @@ describe('$(...)', () => {
     });
 
     it('(document) : should ignore document node', () => {
+      const html = $.html();
       $.root().wrap('<a></a>');
       expect($.root()[0]).toHaveProperty('type', 'root');
+      expect($.root()[0].parent).toBeNull();
+      expect($.html()).toBe(html);
+    });
+
+    it('(Cheerio object) : should detach an existing wrapper for removed elements', () => {
+      const $wrapper = $('<section><b></b></section>').appendTo($fruits);
+      const $children = $fruits.children('li').remove();
+
+      $children.wrap($wrapper);
+
+      expect($children.parents('section')).toHaveLength(3);
+      expect($wrapper[0].parent).toBeNull();
+      expect($wrapper[0].prev).toBeNull();
+      expect($wrapper[0].next).toBeNull();
+      expect($fruits.children()).toHaveLength(0);
+    });
+
+    it('(selector) : should wrap a removed element with a copy from the document', () => {
+      const $apple = $('.apple').remove();
+
+      $apple.wrap('.orange');
+
+      expect($apple.parent().hasClass('orange')).toBe(true);
+      expect($apple.parent().children()[0]).toBe($apple[0]);
+      expect($('.orange')).toHaveLength(1);
+      expect($('.apple')).toHaveLength(0);
     });
 
     it('(element) : should insert the element and add selected element(s) as its child', () => {
@@ -256,6 +296,25 @@ describe('$(...)', () => {
   });
 
   describe('.wrapInner', () => {
+    it('(document) : should ignore a selector wrapper without ancestors', () => {
+      const root = $.root();
+      const html = $.html();
+
+      expect(root.wrapInner('.orange')).toBe(root);
+      expect($.html()).toBe(html);
+    });
+
+    it('(selector) : should wrap the contents of a removed element', () => {
+      const doc = load(
+        '<span>hello</span><section id="template"><b></b></section>',
+      );
+      const item = doc('span').remove();
+      item.wrapInner('#template');
+
+      expect(item.html()).toBe('<section id="template"><b>hello</b></section>');
+      expect(doc('#template').html()).toBe('<b></b>');
+    });
+
     it('(Cheerio object) : should insert the element and add selected element(s) as its parent', () => {
       const $container = $('<div class="container"></div>') as Cheerio<Element>;
       $fruits.wrapInner($container);
@@ -504,6 +563,30 @@ describe('$(...)', () => {
     beforeEach(() => {
       doc = load(divcontainers);
       $inner = doc('.inner');
+    });
+
+    it('(document) : should ignore document node', () => {
+      const html = doc.html();
+      let calls = 0;
+      doc.root().wrapAll(() => {
+        calls++;
+        return '<section></section>';
+      });
+
+      expect(calls).toBe(1);
+      expect(doc.root()[0].parent).toBeNull();
+      expect(doc.html()).toBe(html);
+    });
+
+    it('(Cheerio object) : should detach an existing wrapper for removed elements', () => {
+      const $wrapper = doc('#new');
+      $inner.remove().wrapAll($wrapper);
+
+      expect($inner.parents('#new')[0]).toBe($wrapper[0]);
+      expect($wrapper[0].parent).toBeNull();
+      expect($wrapper[0].prev).toBeNull();
+      expect($wrapper[0].next).toBeNull();
+      expect(doc('.inner')).toHaveLength(0);
     });
 
     it('(Cheerio object) : should insert the element and wrap elements with it', () => {
@@ -1800,6 +1883,15 @@ describe('$(...)', () => {
   });
 
   describe('.html', () => {
+    it('should preserve template contents when reading innerHTML', () => {
+      const contents = '<b>first</b><!--between--><i>last</i>';
+      const markup = `<template>${contents}</template>`;
+      const doc = load(markup, {}, false);
+
+      expect(doc('template').html()).toBe(contents);
+      expect(doc.html()).toBe(markup);
+    });
+
     it('() : should get the innerHTML for an element', () => {
       expect($fruits.html()).toBe(
         [
@@ -1907,6 +1999,49 @@ describe('$(...)', () => {
   });
 
   describe('.toString', () => {
+    it('should render nested documents without changing their nodes', () => {
+      const first = load('<b>first</b><!--between-->', {}, false).root()[0];
+      const second = load('<i>last</i>', {}, false).root()[0];
+      const doc = load([first, second]);
+      const root = doc.root();
+      const document = root[0];
+      const children = [...document.children];
+      const markup = '<b>first</b><!--between--><i>last</i>';
+
+      expect(root.toString()).toBe(markup);
+      expect(root.toString()).toBe(markup);
+      expect(doc.html()).toBe(markup);
+      expect(root).toHaveLength(1);
+      expect(root[0]).toBe(document);
+      expect(document.children).toHaveLength(children.length);
+      for (const [index, child] of children.entries()) {
+        expect(document.children[index]).toBe(child);
+        expect(child.parent).toBe(document);
+      }
+    });
+
+    it('should render deeply nested documents', () => {
+      let document = load('<p>first</p>', {}, false).root()[0];
+      for (let depth = 0; depth < 20_000; depth += 1) {
+        const empty = load('', {}, false).root()[0];
+        document = load([document, empty], {}, false).root()[0];
+      }
+
+      const render = () => load(document).root().toString();
+      expect(render).not.toThrow();
+      expect(render()).toBe('<p>first</p>');
+    });
+
+    it('should keep a rendered root selection intact', () => {
+      const markup = '<p>first</p><p>last</p>';
+      const root = load(markup, {}, false).root();
+      const document = root[0];
+
+      expect(root.toString()).toBe(markup);
+      expect(root).toHaveLength(1);
+      expect(root[0]).toBe(document);
+    });
+
     it('() : should get the outerHTML for an element', () => {
       expect($fruits.toString()).toBe(fruits);
     });
@@ -2081,6 +2216,25 @@ describe('$(...)', () => {
       const $div = $('div');
 
       expect($div.text()).toBe($div.clone().text());
+    });
+
+    it('() : should preserve sibling traversal', () => {
+      const $ = load('<ul><li>A</li><li>B</li><li>C</li></ul>');
+      const $clone = $('li').clone();
+
+      expect($clone.eq(0).next().text()).toBe('B');
+      expect($clone.eq(2).prev().text()).toBe('B');
+      expect($clone.eq(0).nextAll().text()).toBe('BC');
+      expect($clone.eq(2).prevAll().text()).toBe('BA');
+      expect($clone.eq(0).siblings().text()).toBe('BC');
+      expect($clone.filter(':first-child').text()).toBe('A');
+      expect($clone.filter(':last-child').text()).toBe('C');
+      expect($clone.filter(':nth-child(2)').text()).toBe('B');
+
+      $clone.eq(1).remove();
+      expect($clone.eq(0).next().text()).toBe('C');
+      expect($clone.eq(2).prev().text()).toBe('A');
+      expect($('ul').text()).toBe('ABC');
     });
   });
 });
