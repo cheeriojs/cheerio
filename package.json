@@ -113,7 +113,7 @@
     "cheerio-select": "^2.1.0",
     "dom-serializer": "^3.1.1",
     "domhandler": "^6.0.1",
-    "domutils": "^4.0.2",
+    "domutils": "^4.1.1",
     "encoding-sniffer": "^1.0.2",
     "htmlparser2": "^12.0.0",
     "parse5": "^8.1.1",
