@@ -10,6 +10,7 @@ import {
   Document,
   type Element,
   hasChildren,
+  isDocument,
   isTag,
   type ParentNode,
   Text,
@@ -393,12 +394,14 @@ function _wrap(
 
     for (let i = 0; i < this.length; i++) {
       const el = this[i];
+      const wrapperContext: Cheerio<AnyNode> | null =
+        lastParent.length > 0 || isDocument(el) ? lastParent : this._root;
 
       const wrap =
         typeof wrapper === 'function'
           ? wrapper.call(el, i, el)
           : typeof wrapper === 'string' && !isHtml(wrapper)
-            ? lastParent.find(wrapper).clone()
+            ? wrapperContext?.find(wrapper).clone()
             : wrapper;
 
       const [wrapperDom] = this._makeDomArray(wrap, i < lastIdx);
@@ -479,21 +482,22 @@ export const wrap: <T extends AnyNode>(
   this: Cheerio<T>,
   wrapper: AcceptedElems<AnyNode>,
 ) => Cheerio<T> = _wrap((el, elInsertLocation, wrapperDom) => {
+  if (isDocument(el)) return;
+
   const { parent } = el;
-
-  if (!parent) return;
-
-  const siblings: AnyNode[] = parent.children;
-  const index = siblings.indexOf(el);
+  const index = parent ? parent.children.indexOf(el) : 0;
 
   updateDOM([el], elInsertLocation);
-  /*
-   * The previous operation removed the current element from the `siblings`
-   * array, so the `dom` array can be inserted without removing any
-   * additional elements.
-   */
-  // `_wrap` checked the wrapper before `el` moved into it.
-  uniqueSplice(siblings, index, 0, wrapperDom, parent, true);
+  if (parent) {
+    /*
+     * The previous operation removed the current element from `parent.children`,
+     * so the wrapper can be inserted without removing any additional elements.
+     */
+    // `_wrap` checked the wrapper before `el` moved into it.
+    uniqueSplice(parent.children, index, 0, wrapperDom, parent, true);
+  } else {
+    removeElement(wrapperDom[0]);
+  }
 });
 
 /**
@@ -656,9 +660,13 @@ export function wrapAll<T extends AnyNode>(
 ): Cheerio<T> {
   const el = this[0];
   if (el) {
-    const wrap: Cheerio<AnyNode> = this._make(
-      typeof wrapper === 'function' ? wrapper.call(el, 0, el) : wrapper,
-    ).insertBefore(el);
+    const wrapped =
+      typeof wrapper === 'function' ? wrapper.call(el, 0, el) : wrapper;
+    // A document is not wrapped, but a wrapper function is still called.
+    if (isDocument(el)) return this;
+    let wrap: Cheerio<AnyNode> = this._make(wrapped);
+
+    wrap = el.parent ? wrap.insertBefore(el) : wrap.remove();
 
     // If html is given as wrapper, wrap may contain text elements
     let elInsertLocation: Element | undefined;
@@ -1212,9 +1220,7 @@ export function clone<T extends AnyNode>(this: Cheerio<T>): Cheerio<T> {
 
   // Add a root node around the cloned nodes
   const root = new Document(clone);
-  for (const node of clone) {
-    node.parent = root;
-  }
+  updateDOM(clone, root);
 
   return this._make(clone);
 }

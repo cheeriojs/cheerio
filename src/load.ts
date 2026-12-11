@@ -144,6 +144,11 @@ export function getLoad(
 
     const internalOpts = flattenOptions(options);
     const initialRoot = parse(content, internalOpts, isDocument, null);
+    /*
+     * Root of the selections `_make` builds from arrays, rebuilt when their
+     * options differ. No stack frame is this root, so rendering one keeps it.
+     */
+    let cachedRoot: Cheerio<Document> | undefined;
 
     /**
      * Create an extended class here, so that extensions only live on one
@@ -155,13 +160,22 @@ export function getLoad(
         context?: BasicAcceptedElems<AnyNode> | null,
       ): Cheerio<T> {
         // Keep options that were passed to `$()` for this selection.
-        const cheerio = initialize(
-          selector,
-          context,
-          undefined,
-          undefined,
-          this.options,
-        );
+        let cheerio: Cheerio<T>;
+        if (Array.isArray(selector)) {
+          if (cachedRoot?.options !== this.options) {
+            cachedRoot = new LoadedCheerio([initialRoot], null, this.options);
+            cachedRoot._root = cachedRoot;
+          }
+          cheerio = new LoadedCheerio<T>(selector, cachedRoot, this.options);
+        } else {
+          cheerio = initialize(
+            selector,
+            context,
+            undefined,
+            undefined,
+            this.options,
+          );
+        }
         cheerio.prevObject = this;
 
         return cheerio;
