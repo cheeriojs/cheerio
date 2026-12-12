@@ -857,6 +857,38 @@ describe('$(...)', () => {
           .val(),
       ).toStrictEqual(['2', '4']);
     });
+    it('(): on multiple select should exclude disabled options and options in disabled optgroups', () => {
+      const $select = load(
+        '<select multiple>' +
+          '<option selected disabled value="a">a</option>' +
+          '<optgroup disabled><option selected value="b">b</option></optgroup>' +
+          '<option selected value="c">c</option>' +
+          '</select>',
+      )('select');
+      expect($select.val()).toStrictEqual(['c']);
+    });
+    it('(): on single select should return undefined when the selected option or its optgroup is disabled', () => {
+      const $disabledOpt = load(
+        '<select><option selected disabled value="a">a</option><option value="b">b</option></select>',
+      )('select');
+      expect($disabledOpt.val()).toBeUndefined();
+
+      const $disabledOptgroup = load(
+        '<select><optgroup disabled><option selected value="b">b</option></optgroup><option value="c">c</option></select>',
+      )('select');
+      expect($disabledOptgroup.val()).toBeUndefined();
+    });
+    it('(value): on single select should select only the first option matching duplicate values', () => {
+      const $enabledFirst = load(
+        '<select><option value="dup">Enabled</option><option disabled value="dup">Disabled</option></select>',
+      )('select');
+      expect($enabledFirst.val('dup').val()).toBe('dup');
+
+      const $disabledFirst = load(
+        '<select><option disabled value="dup">Disabled</option><option value="dup">Enabled</option></select>',
+      )('select');
+      expect($disabledFirst.val('dup').val()).toBeUndefined();
+    });
   });
 
   describe('.removeAttr', () => {
