@@ -987,14 +987,23 @@ export function html<T extends AnyNode>(
     return this._render(el.children);
   }
 
-  return domEach(this, (el) => {
+  const isCheerioContent = isCheerio(str);
+  let lastIdx = this.length - 1;
+  if (isCheerioContent) {
+    while (lastIdx > 0 && !hasChildren(this[lastIdx])) lastIdx--;
+  }
+
+  return domEach(this, (el, i) => {
     if (!hasChildren(el)) return;
     for (const child of el.children) {
       child.next = child.prev = child.parent = null;
     }
 
-    const content = isCheerio(str)
-      ? str.toArray()
+    // Keep the original nodes for the last target that can hold children.
+    const content = isCheerioContent
+      ? i < lastIdx
+        ? this._makeDomArray(str, true)
+        : str.toArray()
       : this._parse(`${str}`, this.options, false, el).children;
 
     updateDOM(content, el);
