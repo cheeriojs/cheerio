@@ -94,6 +94,15 @@ describe('$(...)', () => {
       ]);
     });
 
+    it('() : should not let forms outside the HTML namespace own controls', () => {
+      $ = cheerio.load('<form id="owner"><svg><form></form></svg></form>');
+      $('svg form').append('<input name="inside" value="1">');
+      const inside = [{ name: 'inside', value: '1' }];
+
+      expect($('#owner').serializeArray()).toStrictEqual(inside);
+      expect($('svg form').serializeArray()).toStrictEqual([]);
+    });
+
     it('() : should find the nearest form after moving controls', () => {
       $ = cheerio.load(
         '<form id="outer"></form><form id="inner"><input name="nested" value="1"><input form="outer" name="named" value="2"></form><form id="deep"><input name="deep" value="4"></form>',

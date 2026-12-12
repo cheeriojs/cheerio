@@ -7,13 +7,26 @@ import type { Cheerio } from '../cheerio.js';
  */
 const submittableTags = new Set(['input', 'select', 'textarea', 'keygen']);
 const submittableSelector = [...submittableTags].join(',');
+const htmlNamespace = 'http://www.w3.org/1999/xhtml';
 const r20 = /%20/g;
 const rCRLF = /\r?\n/g;
 
 /**
+ * Check whether an element is in the HTML namespace. Elements without a
+ * namespace (htmlparser2) count as HTML.
+ *
+ * @private
+ * @param elem - The element.
+ * @returns Whether the element is an HTML element.
+ */
+function isHtml(elem: Element): boolean {
+  return (elem.namespace ?? htmlNamespace) === htmlNamespace;
+}
+
+/**
  * Get the controls inside a form that the form owns, in tree order. A control
  * with a `form` attribute belongs to the form if the attribute names the
- * form's ID; other controls belong to their nearest form ancestor.
+ * form's ID; other controls belong to their nearest HTML form ancestor.
  *
  * @private
  * @param form - The form.
@@ -22,7 +35,7 @@ const rCRLF = /\r?\n/g;
 function getFormControls(form: Element): Element[] {
   const { id } = form.attribs;
   const controls: Element[] = [];
-  // A null entry restores ownership after an outermost nested form.
+  // A null entry restores ownership after an outermost nested HTML form.
   const stack: (Element | null)[] = [form];
   let isOwned = true;
 
@@ -33,7 +46,7 @@ function getFormControls(form: Element): Element[] {
     }
     if (node !== form) {
       const { name } = node;
-      if (name === 'form') {
+      if (name === 'form' && isHtml(node)) {
         if (isOwned) {
           isOwned = false;
           stack.push(null);
@@ -117,7 +130,7 @@ export function serializeArray<T extends AnyNode>(
       if (this.options.xmlMode) {
         return this._make(elem).find(submittableSelector).toArray();
       }
-      return getFormControls(elem);
+      return isHtml(elem) ? getFormControls(elem) : [];
     }
     return this._make(elem).filter(submittableSelector).toArray();
   })
