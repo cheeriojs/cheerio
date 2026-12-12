@@ -990,21 +990,27 @@ export function replaceWith<T extends AnyNode>(
   this: Cheerio<T>,
   content: AcceptedElems<AnyNode>,
 ): Cheerio<T> {
-  // Content that stays the same nodes keeps its check across targets.
+  /*
+   * Content that stays the same nodes keeps its check across targets. A
+   * callback can move nodes between calls, so each of its results gets a new
+   * check.
+   */
+  const isCallback = typeof content === 'function';
   let last: AnyNode[] = [];
   let contains = containsCheck(last);
   return domEach(this, (el, i) => {
+    if (isCallback && !el.parent) return;
+    const cont = isCallback ? content.call(el, i, el) : content;
     const { parent } = el;
-    if (!parent) {
-      return;
-    }
-
-    const siblings: AnyNode[] = parent.children;
-    const cont =
-      typeof content === 'function' ? content.call(el, i, el) : content;
+    if (!parent) return;
+    const siblings = parent.children;
     const dom = this._makeDomArray(cont);
 
-    if (dom.length !== last.length || dom.some((node, j) => node !== last[j])) {
+    if (
+      isCallback ||
+      dom.length !== last.length ||
+      dom.some((node, j) => node !== last[j])
+    ) {
       last = dom;
       contains = containsCheck(dom);
     }

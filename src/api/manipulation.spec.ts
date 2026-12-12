@@ -297,6 +297,40 @@ describe('$(...)', () => {
         '<section><div id="x"><b id="y"><u></u></b></div></section>',
       );
     });
+
+    it('should check each callback result, even when it is the same nodes', () => {
+      const doc = load(
+        '<i id="a"></i><section id="r"><div id="g"><i id="b"></i><i id="c"></i></div></section>',
+      );
+      const replacement = doc('#r');
+
+      // The last call moves `#g` (with `#c`) out of `#r`, then `#c` into `#b`.
+      doc('i').replaceWith((i) => {
+        if (i === 2) {
+          doc('#r').after(doc('#g'));
+          doc('#b').append(doc('#c'));
+        }
+        return replacement;
+      });
+
+      expect(doc('body').html()).toBe(
+        '<div id="g"><i id="b"><section id="r"></section></i></div>',
+      );
+      expect(doc('#b > #r')[0]).toBe(replacement[0]);
+    });
+
+    it('should not call the callback for a detached target', () => {
+      const doc = load('<i id="a"></i><i id="b"></i>');
+      const calls: number[] = [];
+
+      doc('i').replaceWith((i) => {
+        calls.push(i);
+        if (i === 0) doc('#b').remove();
+        return '<u></u>';
+      });
+
+      expect(calls).toEqual([0]);
+    });
   });
 
   describe('.wrap', () => {
