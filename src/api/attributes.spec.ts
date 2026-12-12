@@ -846,6 +846,40 @@ describe('$(...)', () => {
       const element = $('select#multi').val(['1', '3', '4']);
       expect(element.val()).toHaveLength(3);
     });
+    it('(values): on checkboxes should check the matching values', () => {
+      const $boxes = load(
+        '<input type="checkbox" value="1" checked>' +
+          '<input type="checkbox" value="2">' +
+          '<input type="checkbox" value="3">',
+      )('input');
+      $boxes.val(['2', '3']);
+      expect(
+        $boxes.map((_, el) => el.attribs['checked'] !== undefined).get(),
+      ).toStrictEqual([false, true, true]);
+      // The value attributes themselves are left alone.
+      expect($boxes.map((_, el) => el.attribs['value']).get()).toStrictEqual([
+        '1',
+        '2',
+        '3',
+      ]);
+    });
+    it('(values): on radios should check the matching value', () => {
+      const $radios = load(
+        '<input type="radio" name="r" value="a">' +
+          '<input type="radio" name="r" value="b" checked>',
+      )('input');
+      $radios.val(['a']);
+      expect(
+        $radios.map((_, el) => el.attribs['checked'] !== undefined).get(),
+      ).toStrictEqual([true, false]);
+    });
+    it('(values): on a valueless checkbox should match "on"', () => {
+      const $box = load('<input type="checkbox">')('input');
+      $box.val(['on']);
+      expect($box.attr('checked')).not.toBeUndefined();
+      $box.val([]);
+      expect($box.attr('checked')).toBeUndefined();
+    });
     it('(value): on select should match numbers against option values', () => {
       const $select = load(
         '<select><option value="1">a</option><option value="2">b</option></select>',
