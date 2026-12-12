@@ -19,9 +19,40 @@ const rboolean =
 // Matches strings that look like JSON objects or arrays
 const rbrace = /^{[\s\S]*}$|^\[[\s\S]*]$/;
 
-// Tags whose `href`/`src` is resolved against `baseURI`
-const hrefTags = new Set(['a', 'link']);
-const srcTags = new Set(['img', 'iframe', 'audio', 'video', 'source']);
+/**
+ * Elements whose `href` and `src` attributes are reflected as resolved URLs in
+ * the DOM.
+ *
+ * @see https://html.spec.whatwg.org/multipage/urls-and-fetching.html#reflecting-url-attributes
+ */
+const urlAttributeElements: Record<'href' | 'src', Set<string>> = {
+  href: new Set(['a', 'area', 'base', 'link']),
+  src: new Set([
+    'audio',
+    'embed',
+    'iframe',
+    'img',
+    'input',
+    'script',
+    'source',
+    'track',
+    'video',
+  ]),
+};
+
+/**
+ * The elements of `urlAttributeElements` that also resolve in XML mode and on
+ * SVG and MathML elements that carry their namespace (as parse5 sets it). The
+ * DOM reflects these URLs only on HTML elements (an SVG `<script>` has no URL
+ * property), but cheerio has always resolved these few on every element of
+ * the name.
+ */
+const nonHtmlUrlAttributeElements: Record<'href' | 'src', Set<string>> = {
+  href: new Set(['a', 'link']),
+  src: new Set(['audio', 'iframe', 'img', 'source', 'video']),
+};
+
+const htmlNamespace = 'http://www.w3.org/1999/xhtml';
 
 /**
  * Gets a node's attribute. For boolean attributes, it will return the value's
@@ -332,6 +363,13 @@ export function prop<T extends AnyNode>(
  * Resolve `href` or `src` of supported elements. Requires the `baseURI` option
  * to be set, and a global `URL` object to be part of the environment.
  *
+ * `href` is resolved for `a`, `area`, `base` and `link` elements, `src` for
+ * `audio`, `embed`, `iframe`, `img`, `input`, `script`, `source`, `track` and
+ * `video` elements. In XML mode and on SVG and MathML elements with a namespace
+ * (parse5, the default, sets one), only `a`, `link`, `audio`, `iframe`, `img`,
+ * `source` and `video` resolve. In HTML mode, elements without a namespace
+ * (htmlparser2) count as HTML.
+ *
  * @example With `baseURI` set to `'https://example.com'`:
  *
  * ```js
@@ -453,9 +491,16 @@ export function prop<T extends AnyNode>(
         if (!isTag(el)) return;
         const prop = el.attribs?.[name];
 
+        // Elements of htmlparser2 trees have no namespace and count as HTML.
+        const urlElements =
+          !this.options.xmlMode &&
+          (el.namespace === undefined || el.namespace === htmlNamespace)
+            ? urlAttributeElements
+            : nonHtmlUrlAttributeElements;
+
         if (
           typeof URL !== 'undefined' &&
-          (name === 'href' ? hrefTags : srcTags).has(el.tagName) &&
+          urlElements[name].has(el.tagName) &&
           prop !== undefined &&
           this.options.baseURI
         ) {
