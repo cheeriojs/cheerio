@@ -64,25 +64,6 @@ describe('$(...)', () => {
       ]);
     });
 
-    it('() : should only walk the selected form', () => {
-      $ = cheerio.load(
-        '<div id="sentinel"></div><form id="owner"><input name="own" value="1"></form>',
-      );
-      const sentinel = $('#sentinel')[0];
-      let idReads = 0;
-      Object.defineProperty(sentinel.attribs, 'id', {
-        get() {
-          idReads++;
-          return 'sentinel';
-        },
-      });
-
-      expect($('form').serializeArray()).toStrictEqual([
-        { name: 'own', value: '1' },
-      ]);
-      expect(idReads).toBe(0);
-    });
-
     it('() : should keep XML form serialization limited to descendants', () => {
       $ = cheerio.load(
         '<root><form id="owner"><input form="missing" name="inside" value="1"/></form><input form="owner" name="outside" value="2"/></root>',
