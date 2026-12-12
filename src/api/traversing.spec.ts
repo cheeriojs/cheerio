@@ -312,6 +312,19 @@ describe('$(...)', () => {
       expect(elems.nextAll()).toHaveLength(2);
     });
 
+    it('() : should return results in document order for nested selections', () => {
+      const $ = load(
+        '<div id="outer"><div id="mid"><span id="e1"></span></div>' +
+          '<span id="e3"></span><div id="mid2"></div></div><p id="p1"></p>',
+      );
+      expect(
+        $('#outer, #mid')
+          .nextAll()
+          .map((_, el) => el.attribs['id'])
+          .get(),
+      ).toStrictEqual(['e3', 'mid2', 'p1']);
+    });
+
     it('() : should not contain text elements', () => {
       const elems = $('.apple', fruits.replace(/></g, '>\n<'));
       expect(elems.nextAll()).toHaveLength(2);
@@ -454,6 +467,19 @@ describe('$(...)', () => {
       expect(elems).toHaveLength(2);
       expect(elems[0].attribs).toHaveProperty('class', 'orange');
       expect(elems[1].attribs).toHaveProperty('class', 'sweetcorn');
+    });
+
+    it('() : should return results in document order for nested selections', () => {
+      const $ = load(
+        '<div id="outer"><div id="mid"><span id="e1"></span></div>' +
+          '<span id="e3"></span><div id="mid2"></div></div><p id="p1"></p>',
+      );
+      expect(
+        $('#outer, #mid')
+          .nextUntil('#nonexistent')
+          .map((_, el) => el.attribs['id'])
+          .get(),
+      ).toStrictEqual(['e3', 'mid2', 'p1']);
     });
   });
 
@@ -870,6 +896,19 @@ describe('$(...)', () => {
     it('() : should not contain duplicate elements', () => {
       const result = $('li').parent();
       expect(result).toHaveLength(1);
+    });
+
+    it('() : should return results in document order for nested selections', () => {
+      const $ = load(
+        '<div id="outer"><div id="mid"><span id="e1"></span></div>' +
+          '<span id="e3"></span><div id="mid2"></div></div><p id="p1"></p>',
+      );
+      expect(
+        $('#e1, #mid2')
+          .parent()
+          .map((_, el) => el.attribs['id'])
+          .get(),
+      ).toStrictEqual(['outer', 'mid']);
     });
 
     it('(selector) : should filter the matched parent elements by the selector', () => {
