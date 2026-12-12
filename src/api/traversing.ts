@@ -1102,13 +1102,32 @@ export function index<T extends AnyNode>(
   this: Cheerio<T>,
   selectorOrNeedle?: string | Cheerio<AnyNode> | AnyNode,
 ): number {
+  if (selectorOrNeedle == null) {
+    const [first] = this;
+    const parentNode = first?.parent;
+
+    /*
+     * Nodes from parsed HTML strings and clones are attached to a temporary
+     * document, so they are treated as having no parent.
+     */
+    if (
+      !parentNode ||
+      (isDocument(parentNode) && parentNode !== this._root?.[0])
+    ) {
+      return -1;
+    }
+
+    let idx = 0;
+    for (let node = first.prev; node; node = node.prev) {
+      if (isTag(node)) idx++;
+    }
+    return idx;
+  }
+
   let $haystack: Cheerio<AnyNode>;
   let needle: AnyNode;
 
-  if (selectorOrNeedle == null) {
-    $haystack = this.parent().children();
-    needle = this[0];
-  } else if (typeof selectorOrNeedle === 'string') {
+  if (typeof selectorOrNeedle === 'string') {
     $haystack = this._make<AnyNode>(selectorOrNeedle);
     needle = this[0];
   } else {
