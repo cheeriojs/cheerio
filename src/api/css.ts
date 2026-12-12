@@ -195,6 +195,154 @@ function stringify(obj: Record<string, string>): string {
   );
 }
 
+const cssEscapeWhitespace = String.raw`(?:\r\n|[\t\n\f\r ])`;
+
+// Backslash pairs leave the final backslash free to start an escape.
+const precedingCssEscape = String.raw`(?<!\\)(?:\\\\)*\\(?:[^\n\f\r]|[\da-f]{1,6}${cssEscapeWhitespace})`;
+
+// NUL becomes a name character. # and @ start hash and at-keyword tokens.
+const urlTokenBoundary = String.raw`(?<![-\w\\\0#@\u{80}-\u{10FFFF}]|${precedingCssEscape})`;
+
+/**
+ * Match an ASCII letter literally or as a CSS escape.
+ *
+ * @param letter - The lowercase ASCII letter.
+ * @param hex - The two-digit escape pattern for either case.
+ * @returns A regex fragment matching the letter.
+ */
+function cssEscapedLetter(letter: string, hex: string): string {
+  return String.raw`(?:${letter}|\\(?:0{0,4}${hex}${cssEscapeWhitespace}?|${letter}))`;
+}
+
+const urlName =
+  cssEscapedLetter('u', '[57]5') +
+  cssEscapedLetter('r', '[57]2') +
+  cssEscapedLetter('l', '[46]c');
+
+/** The opening parenthesis of an unquoted URL token. */
+const rUrlToken = new RegExp(
+  String.raw`(?<=${urlTokenBoundary}${urlName})\((?![\t\n\f\r ]*["'])`,
+  'iuy',
+);
+
+/** The digits and optional whitespace of a hexadecimal escape. */
+const rHexEscape = new RegExp(
+  String.raw`[\da-f]{1,6}${cssEscapeWhitespace}?`,
+  'iy',
+);
+
+/**
+ * What can hide a semicolon: quotes, escapes, comments, and parentheses that
+ * contain a semicolon or nested parentheses.
+ */
+const rHidesSemicolon = /["'\\]|\/\*|\([^();]*[;(]/;
+
+/**
+ * Split a `style` attribute into individual declarations. Semicolons inside
+ * quoted strings, comments, or parentheses (as in
+ * `url("data:image/svg+xml;utf8,...")`) do not terminate a declaration.
+ *
+ * @param styles - Styles to be split.
+ * @returns The individual declarations.
+ */
+function splitDeclarations(styles: string): string[] {
+  // Short styles are faster through the loop than through the check and `split`.
+  if (styles.length > 64 && !rHidesSemicolon.test(styles)) {
+    return styles.split(';');
+  }
+
+  const declarations: string[] = [];
+
+  let quote: string | undefined;
+  let url = false;
+  let hasEscape = false;
+  let depth = 0;
+  let start = 0;
+
+  for (let i = 0; i < styles.length; i++) {
+    const char = styles[i];
+
+    if (url) {
+      // Unquoted URL tokens consume comment and quote characters as raw text.
+      if (char === '\\') {
+        i++; // Skip the escaped character.
+      } else if (char === ')') {
+        url = false;
+      }
+
+      continue;
+    }
+
+    if (quote !== undefined) {
+      if (char === '\\') {
+        rHexEscape.lastIndex = i + 1;
+        if (rHexEscape.test(styles)) {
+          // The whitespace after the digits belongs to the escape.
+          i = rHexEscape.lastIndex - 1;
+        } else {
+          i++; // Skip the escaped character.
+          if (styles[i] === '\r' && styles[i + 1] === '\n') i++; // CRLF is one.
+        }
+      } else if (
+        // Direct comparisons, as this runs for every character of a quoted value.
+        // eslint-disable-next-line unicorn/prefer-includes-over-repeated-comparisons
+        char === quote ||
+        // An unescaped newline ends a bad string.
+        char === '\n' ||
+        char === '\r' ||
+        char === '\f'
+      ) {
+        quote = undefined;
+      }
+
+      continue;
+    }
+
+    if (char === '\\') {
+      hasEscape = true;
+      i++; // Skip escaped characters outside of quotes, such as `\\;`.
+      continue;
+    }
+
+    if (char === '/' && styles[i + 1] === '*') {
+      // Skip CSS comments; they may contain semicolons.
+      const end = styles.indexOf('*/', i + 2);
+      i = end === -1 ? styles.length : end + 1;
+      continue;
+    }
+
+    if (char === '"' || char === "'") {
+      quote = char;
+      continue;
+    }
+
+    if (char === '(') {
+      // Unless it is escaped, the identifier `url` ends in `l` or `L`.
+      const last = styles[i - 1];
+      if (hasEscape || last === 'l' || last === 'L') {
+        rUrlToken.lastIndex = i;
+        url = rUrlToken.test(styles);
+      }
+      if (!url) depth++;
+      continue;
+    }
+
+    if (char === ')') {
+      if (depth > 0) depth--;
+      continue;
+    }
+
+    if (char === ';' && depth === 0) {
+      declarations.push(styles.slice(start, i));
+      start = i + 1;
+    }
+  }
+
+  declarations.push(styles.slice(start));
+
+  return declarations;
+}
+
 /**
  * Parse `styles`.
  *
@@ -213,7 +361,7 @@ function parse(styles: string): Record<string, string> {
 
   let key: string | undefined;
 
-  for (const str of styles.split(';')) {
+  for (const str of splitDeclarations(styles)) {
     const n = str.indexOf(':');
     // If there is no :, or if it is the first/last character, add to the previous item's value
     if (n < 1 || n === str.length - 1) {
