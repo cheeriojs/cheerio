@@ -194,6 +194,40 @@ describe('$(...)', () => {
       expect($xml.attr('checked')).toBe('checked');
       expect($xml.attr('disabled')).toBe('yes');
     });
+
+    it('(KEY) : should fold HTML attribute names on get', () => {
+      expect($('#fruits').attr('ID')).toBe('fruits');
+
+      const $svg = load('<svg fill="red"></svg>', { xml: { xmlMode: false } });
+      expect($svg('svg').attr('FILL')).toBeUndefined();
+    });
+
+    it('(KEY, value) : should fold HTML attribute names on set', () => {
+      const $fruits = $('#fruits').attr('ID', 'vegetables');
+      expect($fruits.attr()).toEqual({ id: 'vegetables' });
+
+      const $svg = load('<svg></svg>', { xml: { xmlMode: false } });
+      const $el = $svg('svg').attr('viewBox', '0 0 1 1');
+      expect($el.attr()).toEqual({ viewBox: '0 0 1 1' });
+    });
+
+    it('(map) : should fold HTML attribute names in maps', () => {
+      const $fruits = $('#fruits').attr({ ID: null });
+      expect($fruits.attr('id')).toBeUndefined();
+
+      const $svg = load('<svg fill="red"></svg>', { xml: { xmlMode: false } });
+      const $el = $svg('svg').attr({ FILL: null });
+      expect($el.attr()).toEqual({ fill: 'red' });
+    });
+
+    it('(KEY, function) : should resolve HTML attribute names before calling the setter', () => {
+      const $fruits = $('#fruits').attr('ID', (_, value) => `${value}!`);
+      expect($fruits.attr('id')).toBe('fruits!');
+
+      const $svg = load('<svg fill="red"></svg>', { xml: { xmlMode: false } });
+      const $el = $svg('svg').attr('FILL', () => 'blue');
+      expect($el.attr()).toEqual({ fill: 'red', FILL: 'blue' });
+    });
   });
 
   describe('.prop', () => {
@@ -890,6 +924,46 @@ describe('$(...)', () => {
     it('(key) : should return cheerio object', () => {
       const obj = $('ul').removeAttr('id');
       expect(obj).toBeInstanceOf($);
+    });
+
+    it('(KEY) : should remove regardless of case in HTML documents', () => {
+      const $fruits = $('#fruits');
+      expect($fruits.attr('id')).not.toBeUndefined();
+      $fruits.removeAttr('ID');
+      expect($fruits.attr('id')).toBeUndefined();
+    });
+
+    it.each([
+      ['parse5', {}],
+      ['htmlparser2', { xml: { xmlMode: false } }],
+    ])(
+      '(KEY) : should keep SVG attribute names case-sensitive with %s',
+      (_, options) => {
+        const $svg = load('<svg fill="red"></svg>', options);
+        $svg('svg').removeAttr('FILL');
+        expect($svg('svg').attr('fill')).toBe('red');
+      },
+    );
+
+    it('(KEY) : should fold only ASCII characters', () => {
+      const $el = $('.apple').attr('data-k', 'value');
+      $el.removeAttr('data-K');
+      expect($el.attr('data-k')).toBe('value');
+    });
+
+    it('(KEY) : should remove only a name stored as given', () => {
+      const $div = load('<div id="y"></div>')('div');
+      $div[0].attribs['ID'] = 'x';
+      $div.removeAttr('ID');
+      expect($div.attr()).toEqual({ id: 'y' });
+      $div.removeAttr('ID');
+      expect($div.attr()).toEqual({});
+    });
+
+    it('(KEY) : should stay case-sensitive in XML documents', () => {
+      const $food = load('<food id="fruits"/>', { xml: true })('food');
+      $food.removeAttr('ID');
+      expect($food.attr('id')).toBe('fruits');
     });
 
     it('(key) : should skip text nodes', () => {
