@@ -364,6 +364,15 @@ describe('$(...)', () => {
       expect($('#2').prop('href')).toBe('http://example.com/page/area.html');
       expect($('#3').prop('href')).toBe('http://example.com/page/style.css');
       expect($('#4').prop('href')).toBe('http://example.com/page/base.html');
+
+      // XML elements reflect no URLs; `a` and `link` resolve all the same.
+      const $xml = load('<area href="area.html"/><a href="a.html"/>', {
+        baseURI: 'http://example.com/page/1',
+        xml: true,
+      });
+
+      expect($xml('area').prop('href')).toBe('area.html');
+      expect($xml('a').prop('href')).toBe('http://example.com/page/a.html');
     });
 
     it('("src") : should resolve all elements that reflect `src`', () => {
@@ -374,6 +383,7 @@ describe('$(...)', () => {
           <track id="3" src="subs.vtt">
           <input id="4" type="image" src="button.png">
           <video id="5" src="movie.mp4"></video>
+          <svg><script id="6" src="icon.js"></script></svg>
         `,
         { baseURI: 'http://example.com/page/1' },
       );
@@ -383,95 +393,27 @@ describe('$(...)', () => {
       expect($('#3').prop('src')).toBe('http://example.com/page/subs.vtt');
       expect($('#4').prop('src')).toBe('http://example.com/page/button.png');
       expect($('#5').prop('src')).toBe('http://example.com/page/movie.mp4');
-    });
+      // An SVG `<script>` has no URL property.
+      expect($('#6').prop('src')).toBe('icon.js');
 
-    it('("href"/"src") : should resolve against an in-document `<base href>`', () => {
-      const $ = load(
-        `
-          <html>
-            <head><base href="/assets/"></head>
-            <body>
-              <a id="1" href="page.html">link</a>
-              <img id="2" src="image.png">
-            </body>
-          </html>
-        `,
-        { baseURI: 'http://example.com/page/1' },
-      );
-
-      expect($('#1').prop('href')).toBe('http://example.com/assets/page.html');
-      expect($('#2').prop('src')).toBe('http://example.com/assets/image.png');
-    });
-
-    it('("href") : should resolve a relative `<base href>` against the document URL', () => {
-      const $ = load(
-        '<head><base href="sub/"></head><a href="page.html">l</a>',
-        {
-          baseURI: 'http://example.com/page/1',
-        },
-      );
-
-      expect($('a').prop('href')).toBe('http://example.com/page/sub/page.html');
-    });
-
-    it('("href") : should ignore a `<base>` without a usable href', () => {
-      const withoutHref = load('<head><base></head><a href="page.html">l</a>', {
+      // Elements parsed by htmlparser2 in HTML mode have no namespace.
+      const $htmlparser2 = load('<script src="app.js"></script>', {
         baseURI: 'http://example.com/page/1',
+        xml: { xmlMode: false },
       });
-      expect(withoutHref('a').prop('href')).toBe(
-        'http://example.com/page/page.html',
+
+      expect($htmlparser2('script').prop('src')).toBe(
+        'http://example.com/page/app.js',
       );
 
-      const invalid = load(
-        '<head><base href="http://"></head><a href="page.html">l</a>',
-        { baseURI: 'http://example.com/page/1' },
-      );
-      expect(invalid('a').prop('href')).toBe(
-        'http://example.com/page/page.html',
-      );
-    });
-
-    it('("href") : should skip a `<base>` without an href', () => {
-      const $ = load(
-        '<head><base><base href="/assets/"></head><a href="p.html">l</a>',
-        { baseURI: 'http://example.com/page/1' },
-      );
-
-      expect($('a').prop('href')).toBe('http://example.com/assets/p.html');
-    });
-
-    it('("href") : should ignore `data:` and `javascript:` base URLs', () => {
-      const data = load(
-        '<head><base href="data:text/html,x"></head><a href="p.html">l</a>',
-        { baseURI: 'http://example.com/page/1' },
-      );
-      expect(data('a').prop('href')).toBe('http://example.com/page/p.html');
-
-      const javascript = load(
-        '<head><base href="javascript:0"></head><a href="p.html">l</a>',
-        { baseURI: 'http://example.com/page/1' },
-      );
-      expect(javascript('a').prop('href')).toBe(
-        'http://example.com/page/p.html',
-      );
-    });
-
-    it('("href") : should use the first `<base href>` in the document', () => {
-      const $ = load(
-        '<head><base href="/first/"><base href="/second/"></head><a href="p.html">l</a>',
-        { baseURI: 'http://example.com/page/1' },
-      );
-
-      expect($('a').prop('href')).toBe('http://example.com/first/p.html');
-    });
-
-    it('("href") : should ignore `<base>` in XML mode', () => {
-      const $ = load('<head><base href="/assets/"/></head><a href="p.html"/>', {
+      // XML elements reflect no URLs; `img` resolves all the same.
+      const $xml = load('<script src="app.js"/><img src="image.png"/>', {
         baseURI: 'http://example.com/page/1',
         xml: true,
       });
 
-      expect($('a').prop('href')).toBe('http://example.com/page/p.html');
+      expect($xml('script').prop('src')).toBe('app.js');
+      expect($xml('img').prop('src')).toBe('http://example.com/page/image.png');
     });
 
     it('("outerHTML") : should render properly', () => {

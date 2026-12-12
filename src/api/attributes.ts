@@ -42,68 +42,18 @@ const urlAttributeElements: Record<'href' | 'src', Set<string>> = {
 };
 
 /**
- * Resolves the document base URL for an element, honoring an in-document
- * `<base href>` element the way the HTML spec does.
- *
- * The base element lives in `<head>`, so only that element's children are
- * inspected. This keeps the lookup cheap for documents without a `<base>`.
- *
- * @see https://html.spec.whatwg.org/multipage/urls-and-fetching.html#document-base-url
- * @param elem - Element whose document should be inspected.
- * @param fallback - The document URL, used when there is no usable `<base>`.
- * @returns The document base URL.
+ * The elements of `urlAttributeElements` that also resolve in XML mode and on
+ * SVG and MathML elements that carry their namespace (as parse5 sets it). The
+ * DOM reflects these URLs only on HTML elements (an SVG `<script>` has no URL
+ * property), but cheerio has always resolved these few on every element of
+ * the name.
  */
-function documentBaseURI(elem: Element, fallback: string | URL): string | URL {
-  let root: AnyNode = elem;
-  while (root.parent) root = root.parent;
+const nonHtmlUrlAttributeElements: Record<'href' | 'src', Set<string>> = {
+  href: new Set(['a', 'link']),
+  src: new Set(['audio', 'iframe', 'img', 'source', 'video']),
+};
 
-  const head = findChildElement(findChildElement(root, 'html') ?? root, 'head');
-  if (!head) return fallback;
-
-  for (const child of head.children) {
-    // The base URL comes from the first base element that has an href.
-    if (!isTag(child) || child.tagName !== 'base') continue;
-    const href = child.attribs?.['href'];
-    if (href === undefined) continue;
-
-    try {
-      // The base element's own href resolves against the document URL.
-      const base = new URL(href, fallback);
-
-      /*
-       * `data:` and `javascript:` base URLs are not allowed, and resolving
-       * against them would throw.
-       */
-      return base.protocol === 'data:' || base.protocol === 'javascript:'
-        ? fallback
-        : base.href;
-    } catch {
-      return fallback;
-    }
-  }
-
-  return fallback;
-}
-
-/**
- * Finds the first child element with the given tag name.
- *
- * @param node - Node whose children should be searched.
- * @param name - Lower-cased tag name to look for.
- * @returns The matching element, if any.
- */
-function findChildElement(
-  node: AnyNode | undefined,
-  name: string,
-): Element | undefined {
-  if (!(node && 'children' in node)) return;
-
-  for (const child of node.children) {
-    if (isTag(child) && child.tagName === name) return child;
-  }
-
-  return;
-}
+const htmlNamespace = 'http://www.w3.org/1999/xhtml';
 
 /**
  * Gets a node's attribute. For boolean attributes, it will return the value's
@@ -415,8 +365,10 @@ export function prop<T extends AnyNode>(
  *
  * `href` is resolved for `a`, `area`, `base` and `link` elements, `src` for
  * `audio`, `embed`, `iframe`, `img`, `input`, `script`, `source`, `track` and
- * `video` elements. In HTML mode, an in-document `<base href>` takes precedence
- * over the `baseURI` option, matching the HTML specification.
+ * `video` elements. In XML mode and on SVG and MathML elements with a namespace
+ * (parse5, the default, sets one), only `a`, `link`, `audio`, `iframe`, `img`,
+ * `source` and `video` resolve. In HTML mode, elements without a namespace
+ * (htmlparser2) count as HTML.
  *
  * @example With `baseURI` set to `'https://example.com'`:
  *
@@ -538,22 +490,20 @@ export function prop<T extends AnyNode>(
         if (!isTag(el)) return;
         const prop = el.attribs?.[name];
 
+        // Elements of htmlparser2 trees have no namespace and count as HTML.
+        const urlElements =
+          !this.options.xmlMode &&
+          (el.namespace === undefined || el.namespace === htmlNamespace)
+            ? urlAttributeElements
+            : nonHtmlUrlAttributeElements;
+
         if (
           typeof URL !== 'undefined' &&
-          urlAttributeElements[name].has(el.tagName) &&
+          urlElements[name].has(el.tagName) &&
           prop !== undefined &&
           this.options.baseURI
         ) {
-          /*
-           * A `<base>` element's own `href` resolves against the document URL,
-           * not against itself.
-           */
-          const base =
-            this.options.xmlMode || el.tagName === 'base'
-              ? this.options.baseURI
-              : documentBaseURI(el, this.options.baseURI);
-
-          return new URL(prop, base).href;
+          return new URL(prop, this.options.baseURI).href;
         }
 
         return prop;
