@@ -312,7 +312,22 @@ describe('$(...)', () => {
       expect($el.attr('hidden')).toBe('');
     });
 
-    it.each(['', 0, Number.NaN, null])(
+    it('should recognize a boxed `until-found` string when setting `hidden`', () => {
+      const $el = $('<div></div>');
+
+      $el.prop({ hidden: Object('UNTIL-FOUND') as never });
+      expect($el.prop('hidden')).toBe('until-found');
+      expect($el.attr('hidden')).toBe('until-found');
+    });
+
+    it('should reject a symbol without changing `hidden`', () => {
+      const $el = $('<div hidden="until-found"></div>');
+
+      expect(() => $el.prop({ hidden: Symbol() as never })).toThrow(TypeError);
+      expect($el.attr('hidden')).toBe('until-found');
+    });
+
+    it.each([[''], [0], [Number.NaN], [null], [[]]])(
       'should remove the `hidden` attribute when set to %o',
       (hidden) => {
         const $el = $('<div hidden></div>');

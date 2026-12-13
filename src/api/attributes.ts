@@ -288,14 +288,21 @@ function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
   }
 
   if (!xmlMode && name.toLowerCase() === 'hidden') {
-    if (typeof value === 'string' && value.toLowerCase() === 'until-found') {
+    const hidden =
+      value === null ||
+      value === undefined ||
+      typeof value === 'boolean' ||
+      typeof value === 'number'
+        ? value
+        : `${value as string}`;
+    if (typeof hidden === 'string' && hidden.toLowerCase() === 'until-found') {
       setAttr(el, 'hidden', 'until-found');
     } else if (
-      value === false ||
-      value == null ||
-      value === '' ||
-      value === 0 ||
-      Number.isNaN(value)
+      hidden === false ||
+      hidden == null ||
+      hidden === '' ||
+      hidden === 0 ||
+      Number.isNaN(hidden)
     ) {
       setAttr(el, 'hidden', null);
     } else {
