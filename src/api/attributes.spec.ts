@@ -277,6 +277,13 @@ describe('$(...)', () => {
       expect($el.eq(3).prop('hidden')).toBe(false);
     });
 
+    it('(valid key) : should match `until-found` without changing the attribute', () => {
+      const $el = $('<div hidden="Until-Found"></div>');
+
+      expect($el.prop('hidden')).toBe('until-found');
+      expect($el.attr('hidden')).toBe('Until-Found');
+    });
+
     it('(key, value) : should set the `until-found` state of `hidden`', () => {
       const $el = $('<div></div>');
 
@@ -292,6 +299,29 @@ describe('$(...)', () => {
       expect($el.prop('hidden')).toBe(false);
       expect($el.attr('hidden')).toBeUndefined();
     });
+
+    it('(key, value) : should normalize values when setting `hidden`', () => {
+      const $el = $('<div></div>');
+
+      $el.prop('hidden', 'UNTIL-FOUND');
+      expect($el.prop('hidden')).toBe('until-found');
+      expect($el.attr('hidden')).toBe('until-found');
+
+      $el.prop('hidden', 'false');
+      expect($el.prop('hidden')).toBe(true);
+      expect($el.attr('hidden')).toBe('');
+    });
+
+    it.each(['', 0, Number.NaN, null])(
+      'should remove the `hidden` attribute when set to %o',
+      (hidden) => {
+        const $el = $('<div hidden></div>');
+
+        $el.prop({ hidden });
+        expect($el.prop('hidden')).toBe(false);
+        expect($el.attr('hidden')).toBeUndefined();
+      },
+    );
 
     it("(bool) shouldn't treat `hidden` differently in XML mode", () => {
       const $xml = $.load('<div hidden="until-found"/>', {

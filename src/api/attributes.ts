@@ -261,7 +261,7 @@ function getProp(
       const value = getAttr(el, 'hidden', false);
       return value === undefined
         ? false
-        : value === 'until-found'
+        : value.toLowerCase() === 'until-found'
           ? 'until-found'
           : true;
     }
@@ -288,16 +288,19 @@ function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
   }
 
   if (!xmlMode && name.toLowerCase() === 'hidden') {
-    /* Keep the `until-found` state; `true` sets the hidden state. */
-    setAttr(
-      el,
-      'hidden',
-      value === false || value == null
-        ? null
-        : value === true
-          ? ''
-          : `${value as string}`,
-    );
+    if (typeof value === 'string' && value.toLowerCase() === 'until-found') {
+      setAttr(el, 'hidden', 'until-found');
+    } else if (
+      value === false ||
+      value == null ||
+      value === '' ||
+      value === 0 ||
+      Number.isNaN(value)
+    ) {
+      setAttr(el, 'hidden', null);
+    } else {
+      setAttr(el, 'hidden', '');
+    }
     return;
   }
 
