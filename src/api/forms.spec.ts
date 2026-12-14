@@ -27,7 +27,7 @@ describe('$(...)', () => {
       expect($('#owner').serializeArray()).toStrictEqual(live);
     });
 
-    it('() : should leave out controls that name another form', () => {
+    it('() : should include external controls and exclude controls naming another form', () => {
       $ = cheerio.load(`
         <input form="owner" name="before" value="1">
         <form id="owner">
@@ -39,12 +39,93 @@ describe('$(...)', () => {
         <form id="second"></form>
       `);
 
-      // Controls outside the selected form are not looked up.
       expect($('#owner').serializeArray()).toStrictEqual([
+        { name: 'before', value: '1' },
         { name: 'inside', value: '2' },
         { name: 'named', value: '4' },
+        { name: 'after', value: '5' },
       ]);
-      expect($('#second').serializeArray()).toStrictEqual([]);
+      expect($('#second').serializeArray()).toStrictEqual([
+        { name: 'reassigned', value: '3' },
+      ]);
+    });
+
+    it('() : should preserve document order for external controls and nested forms', () => {
+      $ = cheerio.load(`
+        <select form="outer" name="before"><option value="1" selected>1</option></select>
+        <form id="outer">
+          <input name="own" value="2">
+        </form>
+        <textarea form="outer" name="after">3</textarea>
+      `);
+      const $nested = cheerio.load(
+        '<input name="nested" value="n"><input form="outer" name="fromNested" value="fn">',
+        null,
+        false,
+      );
+      $('#outer').append(
+        $('<form id="inner"></form>').append($nested.root().children()),
+      );
+
+      expect($('#outer').serializeArray()).toStrictEqual([
+        { name: 'before', value: '1' },
+        { name: 'own', value: '2' },
+        { name: 'fromNested', value: 'fn' },
+        { name: 'after', value: '3' },
+      ]);
+      expect($('#inner').serializeArray()).toStrictEqual([
+        { name: 'nested', value: 'n' },
+      ]);
+    });
+
+    it('() : should resolve duplicate IDs to the first element in document order', () => {
+      $ = cheerio.load(`
+        <div id="dup"></div>
+        <form id="dup">
+          <input name="inside" value="1">
+          <input form="dup" name="attrInside" value="2">
+        </form>
+        <input form="dup" name="outside" value="3">
+      `);
+
+      expect($('form#dup').serializeArray()).toStrictEqual([
+        { name: 'inside', value: '1' },
+      ]);
+
+      $ = cheerio.load(`
+        <form id="dup"><input name="first" value="1"></form>
+        <form id="dup"><input name="second" value="2"></form>
+        <input form="dup" name="outside" value="3">
+      `);
+
+      const $forms = $('form#dup');
+      expect($forms.eq(0).serializeArray()).toStrictEqual([
+        { name: 'first', value: '1' },
+        { name: 'outside', value: '3' },
+      ]);
+      expect($forms.eq(1).serializeArray()).toStrictEqual([
+        { name: 'second', value: '2' },
+      ]);
+    });
+
+    it('() : should include external controls in fragment mode while ignoring templates', () => {
+      const html = `
+        <input form="owner" name="before" value="1">
+        <template><input form="owner" name="tpl" value="2"></template>
+        <form id="owner"><input name="own" value="3"></form>
+      `;
+
+      $ = cheerio.load(html);
+      expect($('#owner').serializeArray()).toStrictEqual([
+        { name: 'before', value: '1' },
+        { name: 'own', value: '3' },
+      ]);
+
+      $ = cheerio.load(html, null, false);
+      expect($('#owner').serializeArray()).toStrictEqual([
+        { name: 'before', value: '1' },
+        { name: 'own', value: '3' },
+      ]);
     });
 
     it('() : should not fall back to ancestry for unmatched form attributes', () => {
@@ -57,6 +138,8 @@ describe('$(...)', () => {
           <input form="OWNER" name="case" value="4">
           <input name="own" value="5">
         </form>
+        <input form="" name="outerEmpty" value="6">
+        <input form="OWNER" name="outerCase" value="7">
       `);
 
       expect($('#owner').serializeArray()).toStrictEqual([
@@ -76,7 +159,9 @@ describe('$(...)', () => {
     });
 
     it('() : should not let forms outside the HTML namespace own controls', () => {
-      $ = cheerio.load('<form id="owner"><svg><form></form></svg></form>');
+      $ = cheerio.load(
+        '<form id="owner"><svg><form id="svgform"></form></svg></form><input form="svgform" name="outside" value="2">',
+      );
       $('svg form').append('<input name="inside" value="1">');
       const inside = [{ name: 'inside', value: '1' }];
 

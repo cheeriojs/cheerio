@@ -1,4 +1,4 @@
-import { type AnyNode, type Element, isTag } from 'domhandler';
+import { type AnyNode, type Element, isDocument, isTag } from 'domhandler';
 import type { Cheerio } from '../cheerio.js';
 
 /*
@@ -10,6 +10,8 @@ const submittableSelector = [...submittableTags].join(',');
 const htmlNamespace = 'http://www.w3.org/1999/xhtml';
 const r20 = /%20/g;
 const rCRLF = /\r?\n/g;
+const exitTargetForm = Symbol('exitTargetForm');
+const exitNestedForm = Symbol('exitNestedForm');
 
 /**
  * Check whether an element is in the HTML namespace. Elements without a
@@ -24,9 +26,73 @@ function isHtml(elem: Element): boolean {
 }
 
 /**
- * Get the controls inside a form that the form owns, in tree order. A control
- * with a `form` attribute belongs to the form if the attribute names the
- * form's ID; other controls belong to their nearest HTML form ancestor.
+ * Push an element's tag children in reverse document order so a pop-based
+ * pre-order traversal visits them first-to-last and skips parse5's `<template>`
+ * document fragments.
+ *
+ * @private
+ * @param stack - Traversal stack.
+ * @param node - Parent node whose tag children should be queued.
+ */
+function pushTagChildren(stack: unknown[], node: AnyNode): void {
+  if (!('children' in node)) return;
+  const { children } = node;
+  for (let i = children.length - 1; i >= 0; i--) {
+    const child = children[i];
+    if (isTag(child)) {
+      stack.push(child);
+    }
+  }
+}
+
+/**
+ * Walk up from a form to its owning document or `<template>` fragment root.
+ *
+ * @private
+ * @param form - Form element.
+ * @returns Nearest document root or outermost ancestor element.
+ */
+function getTreeRoot(form: Element): AnyNode {
+  let root: AnyNode = form;
+  // Stop at the nearest document/fragment boundary (e.g. `<template>` contents).
+  while (!isDocument(root) && root.parent) {
+    root = root.parent;
+  }
+  return root;
+}
+
+/**
+ * Check whether `form` is the first element in `root` with ID `id`.
+ *
+ * @private
+ * @param root - Document or fragment root to search in tree order.
+ * @param form - Candidate form element.
+ * @param id - Non-empty ID attribute value.
+ * @returns True if the first element bearing `id` is `form`.
+ */
+function isFirstElementWithId(
+  root: AnyNode,
+  form: Element,
+  id: string,
+): boolean {
+  const stack: Element[] = isTag(root) ? [root] : [];
+  if (stack.length === 0) {
+    pushTagChildren(stack, root);
+  }
+
+  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+    if (node.attribs['id'] === id) {
+      return node === form;
+    }
+    pushTagChildren(stack, node);
+  }
+  return false;
+}
+
+/**
+ * Get the controls owned by a form, in document tree order. A control with a
+ * `form` attribute belongs to the form if that ID resolves to the form; other
+ * controls belong to their nearest HTML form ancestor.
  *
  * @private
  * @param form - The form.
@@ -34,41 +100,51 @@ function isHtml(elem: Element): boolean {
  */
 function getFormControls(form: Element): Element[] {
   const { id } = form.attribs;
+  const root = id ? getTreeRoot(form) : form;
+  const acceptsFormAttr = Boolean(id) && isFirstElementWithId(root, form, id);
   const controls: Element[] = [];
-  // A null entry restores ownership after an outermost nested HTML form.
-  const stack: (Element | null)[] = [form];
-  let isOwned = true;
+  const stack: (Element | typeof exitTargetForm | typeof exitNestedForm)[] = [];
 
-  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
-    if (node === null) {
-      isOwned = true;
+  if (acceptsFormAttr && !isTag(root)) {
+    pushTagChildren(stack, root);
+  } else {
+    stack.push(acceptsFormAttr ? (root as Element) : form);
+  }
+
+  let insideTarget = false;
+  let insideNestedForm = false;
+
+  for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
+    if (item === exitTargetForm) {
+      insideTarget = false;
       continue;
     }
-    if (node !== form) {
-      const { name } = node;
-      if (name === 'form' && isHtml(node)) {
-        if (isOwned) {
-          isOwned = false;
-          stack.push(null);
+    if (item === exitNestedForm) {
+      insideNestedForm = false;
+      continue;
+    }
+    if (item === form) {
+      insideTarget = true;
+      stack.push(exitTargetForm);
+    } else {
+      const { name } = item;
+      if (name === 'form' && isHtml(item)) {
+        if (insideTarget && !insideNestedForm) {
+          insideNestedForm = true;
+          stack.push(exitNestedForm);
         }
-      } else if (submittableTags.has(name)) {
-        const owner = node.attribs['form'];
-        if (owner === undefined ? isOwned : owner !== '' && owner === id) {
-          controls.push(node);
+      } else if (submittableTags.has(name) && isHtml(item)) {
+        const owner = item.attribs['form'];
+        if (
+          owner === undefined
+            ? insideTarget && !insideNestedForm
+            : acceptsFormAttr && owner === id
+        ) {
+          controls.push(item);
         }
       }
     }
-    const { children } = node;
-    for (let i = children.length - 1; i >= 0; i--) {
-      const child = children[i];
-      // Elements only, which also skips parse5's template Document.
-      if (
-        isTag(child) &&
-        (child.children.length > 0 || submittableTags.has(child.name))
-      ) {
-        stack.push(child);
-      }
-    }
+    pushTagChildren(stack, item);
   }
   return controls;
 }
@@ -103,8 +179,8 @@ export function serialize<T extends AnyNode>(this: Cheerio<T>): string {
 
 /**
  * Encode a set of form elements as an array of names and values.
- * When a form is selected, a control inside it that names another form with
- * the `form` attribute is not serialized with it.
+ * When a form is selected, controls associated via the `form` attribute are
+ * resolved according to HTML form ownership rules.
  *
  * @category Forms
  * @example
