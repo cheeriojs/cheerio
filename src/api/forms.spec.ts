@@ -169,6 +169,38 @@ describe('$(...)', () => {
       expect($('svg form').serializeArray()).toStrictEqual([]);
     });
 
+    it('() : should ignore explicit form IDs when the root is detached', () => {
+      $ = cheerio.load(
+        '<div><form id="f"><input name="own" value="1"><input form="other" name="attr" value="2"></form><input form="f" name="outside" value="3"></div>',
+      );
+      const $detached = $('div').remove();
+
+      expect($detached.find('form').serializeArray()).toStrictEqual([
+        { name: 'own', value: '1' },
+        { name: 'attr', value: '2' },
+      ]);
+    });
+
+    it('() : should serialize multiple selected forms with external controls and duplicate IDs', () => {
+      $ = cheerio.load(`
+        <input form="first" name="before" value="1">
+        <form id="first"><input name="f1" value="2"></form>
+        <form id="second"><input name="f2" value="3"></form>
+        <form id="first"><input name="dup" value="4"></form>
+        <form><input name="anon" value="5"></form>
+        <input form="first" name="after" value="6">
+      `);
+
+      expect($('form').serializeArray()).toStrictEqual([
+        { name: 'before', value: '1' },
+        { name: 'f1', value: '2' },
+        { name: 'after', value: '6' },
+        { name: 'f2', value: '3' },
+        { name: 'dup', value: '4' },
+        { name: 'anon', value: '5' },
+      ]);
+    });
+
     it('() : should find the nearest form after moving controls', () => {
       $ = cheerio.load(
         '<form id="outer"></form><form id="inner"><input name="nested" value="1"><input form="outer" name="named" value="2"></form><form id="deep"><input name="deep" value="4"></form>',

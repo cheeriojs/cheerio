@@ -10,8 +10,7 @@ const submittableSelector = [...submittableTags].join(',');
 const htmlNamespace = 'http://www.w3.org/1999/xhtml';
 const r20 = /%20/g;
 const rCRLF = /\r?\n/g;
-const exitTargetForm = Symbol('exitTargetForm');
-const exitNestedForm = Symbol('exitNestedForm');
+const exitForm = Symbol('exitForm');
 
 /**
  * Check whether an element is in the HTML namespace. Elements without a
@@ -61,92 +60,122 @@ function getTreeRoot(form: Element): AnyNode {
   return root;
 }
 
-/**
- * Check whether `form` is the first element in `root` with ID `id`.
- *
- * @private
- * @param root - Document or fragment root to search in tree order.
- * @param form - Candidate form element.
- * @param id - Non-empty ID attribute value.
- * @returns True if the first element bearing `id` is `form`.
- */
-function isFirstElementWithId(
-  root: AnyNode,
-  form: Element,
-  id: string,
-): boolean {
-  const stack: Element[] = isTag(root) ? [root] : [];
-  if (stack.length === 0) {
-    pushTagChildren(stack, root);
-  }
+interface CandidateControl {
+  elem: Element;
+  owner: string | undefined;
+  nearestForm: Element | undefined;
+}
 
-  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
-    if (node.attribs['id'] === id) {
-      return node === form;
-    }
-    pushTagChildren(stack, node);
-  }
-  return false;
+interface RootFormGroup {
+  forms: Set<Element>;
+  ids: Set<string>;
 }
 
 /**
- * Get the controls owned by a form, in document tree order. A control with a
- * `form` attribute belongs to the form if that ID resolves to the form; other
- * controls belong to their nearest HTML form ancestor.
+ * Collect controls owned by a form solely through ancestor relationships,
+ * walking only `form`'s subtree and stopping at nested HTML forms.
  *
  * @private
- * @param form - The form.
- * @returns The controls of the form.
+ * @param form - Form element.
+ * @param isConnected - Whether the form's root is a `Document`.
+ * @returns Descendant controls owned by `form` in document order.
  */
-function getFormControls(form: Element): Element[] {
-  const { id } = form.attribs;
-  const root = id ? getTreeRoot(form) : form;
-  const acceptsFormAttr = Boolean(id) && isFirstElementWithId(root, form, id);
+function getDescendantFormControls(
+  form: Element,
+  isConnected: boolean,
+): Element[] {
   const controls: Element[] = [];
-  const stack: (Element | typeof exitTargetForm | typeof exitNestedForm)[] = [];
-
-  if (acceptsFormAttr && !isTag(root)) {
-    pushTagChildren(stack, root);
-  } else {
-    stack.push(acceptsFormAttr ? (root as Element) : form);
-  }
-
-  let insideTarget = false;
-  let insideNestedForm = false;
+  const stack: Element[] = [];
+  pushTagChildren(stack, form);
 
   for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
-    if (item === exitTargetForm) {
-      insideTarget = false;
+    const { name } = item;
+    if (name === 'form' && isHtml(item)) {
       continue;
     }
-    if (item === exitNestedForm) {
-      insideNestedForm = false;
-      continue;
-    }
-    if (item === form) {
-      insideTarget = true;
-      stack.push(exitTargetForm);
-    } else {
-      const { name } = item;
-      if (name === 'form' && isHtml(item)) {
-        if (insideTarget && !insideNestedForm) {
-          insideNestedForm = true;
-          stack.push(exitNestedForm);
-        }
-      } else if (submittableTags.has(name) && isHtml(item)) {
-        const owner = item.attribs['form'];
-        if (
-          owner === undefined
-            ? insideTarget && !insideNestedForm
-            : acceptsFormAttr && owner === id
-        ) {
-          controls.push(item);
-        }
-      }
+    if (
+      submittableTags.has(name) &&
+      isHtml(item) &&
+      // Connected controls with a `form` attribute never fall back to ancestors.
+      (!isConnected || item.attribs['form'] === undefined)
+    ) {
+      controls.push(item);
     }
     pushTagChildren(stack, item);
   }
   return controls;
+}
+
+/**
+ * Resolve form controls for all selected forms under a single `Document` root
+ * in one pre-order traversal, avoiding repeated document walks.
+ *
+ * @private
+ * @param root - Document root containing `targetForms`.
+ * @param targetForms - Selected HTML form elements in `root`.
+ * @param targetIds - Non-empty `id` values present on `targetForms`.
+ * @returns Map from each target form to its owned controls in document order.
+ */
+function collectDocumentFormControls(
+  root: AnyNode,
+  targetForms: Set<Element>,
+  targetIds: Set<string>,
+): Map<Element, Element[]> {
+  const firstById = new Map<string, Element>();
+  const candidates: CandidateControl[] = [];
+  const formStack: Element[] = [];
+  const stack: (Element | typeof exitForm)[] = isTag(root) ? [root] : [];
+
+  if (stack.length === 0) {
+    pushTagChildren(stack, root);
+  }
+
+  for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
+    if (item === exitForm) {
+      formStack.pop();
+      continue;
+    }
+
+    const itemId = item.attribs['id'];
+    if (itemId && targetIds.has(itemId) && !firstById.has(itemId)) {
+      firstById.set(itemId, item);
+    }
+
+    const { name } = item;
+    if (name === 'form' && isHtml(item)) {
+      formStack.push(item);
+      stack.push(exitForm);
+    } else if (submittableTags.has(name) && isHtml(item)) {
+      const owner = item.attribs['form'];
+      if (owner === undefined) {
+        const nearestForm = formStack[formStack.length - 1];
+        if (nearestForm !== undefined && targetForms.has(nearestForm)) {
+          candidates.push({ elem: item, owner: undefined, nearestForm });
+        }
+      } else if (owner !== '' && targetIds.has(owner)) {
+        candidates.push({ elem: item, owner, nearestForm: undefined });
+      }
+    }
+
+    pushTagChildren(stack, item);
+  }
+
+  const controlsByForm = new Map<Element, Element[]>();
+  for (const form of targetForms) {
+    controlsByForm.set(form, []);
+  }
+
+  for (const candidate of candidates) {
+    const form =
+      candidate.owner === undefined
+        ? candidate.nearestForm
+        : firstById.get(candidate.owner);
+    if (form !== undefined) {
+      controlsByForm.get(form)?.push(candidate.elem);
+    }
+  }
+
+  return controlsByForm;
 }
 
 /**
@@ -199,6 +228,41 @@ export function serializeArray<T extends AnyNode>(
   name: string;
   value: string;
 }[] {
+  let controlsByForm: Map<Element, Element[]> | undefined;
+  if (!this.options.xmlMode) {
+    const groups = new Map<AnyNode, RootFormGroup>();
+    for (let i = 0; i < this.length; i++) {
+      const elem = this[i];
+      if (!isTag(elem) || elem.name !== 'form' || !isHtml(elem)) continue;
+      const root = getTreeRoot(elem);
+      if (!isDocument(root)) continue;
+      let group = groups.get(root);
+      if (!group) {
+        group = { forms: new Set(), ids: new Set() };
+        groups.set(root, group);
+      }
+      group.forms.add(elem);
+      const { id } = elem.attribs;
+      if (id) group.ids.add(id);
+    }
+
+    for (const [root, group] of groups) {
+      if (group.ids.size === 0) continue;
+      const collected = collectDocumentFormControls(
+        root,
+        group.forms,
+        group.ids,
+      );
+      if (controlsByForm) {
+        for (const [form, ctrls] of collected) {
+          controlsByForm.set(form, ctrls);
+        }
+      } else {
+        controlsByForm = collected;
+      }
+    }
+  }
+
   // Resolve all form elements from either forms or collections of form elements
   return this.map((_, elem) => {
     if (isTag(elem) && elem.name === 'form') {
@@ -206,7 +270,11 @@ export function serializeArray<T extends AnyNode>(
       if (this.options.xmlMode) {
         return this._make(elem).find(submittableSelector).toArray();
       }
-      return isHtml(elem) ? getFormControls(elem) : [];
+      if (!isHtml(elem)) return [];
+      return (
+        controlsByForm?.get(elem) ??
+        getDescendantFormControls(elem, isDocument(getTreeRoot(elem)))
+      );
     }
     return this._make(elem).filter(submittableSelector).toArray();
   })
