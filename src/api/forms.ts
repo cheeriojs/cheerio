@@ -60,6 +60,18 @@ function getTreeRoot(form: Element): AnyNode {
   return root;
 }
 
+/**
+ * Check whether a root node is a standalone `Document` rather than parse5's
+ * `<template>` content fragment (which also has `type: 'root'` with `parent`).
+ *
+ * @private
+ * @param root - Candidate root node returned by `getTreeRoot`.
+ * @returns Whether `root` is a connected document root.
+ */
+function isConnectedDocumentRoot(root: AnyNode): boolean {
+  return isDocument(root) && root.parent === null;
+}
+
 interface CandidateControl {
   elem: Element;
   owner: string | undefined;
@@ -235,7 +247,7 @@ export function serializeArray<T extends AnyNode>(
       const elem = this[i];
       if (!isTag(elem) || elem.name !== 'form' || !isHtml(elem)) continue;
       const root = getTreeRoot(elem);
-      if (!isDocument(root)) continue;
+      if (!isConnectedDocumentRoot(root)) continue;
       let group = groups.get(root);
       if (!group) {
         group = { forms: new Set(), ids: new Set() };
@@ -273,7 +285,10 @@ export function serializeArray<T extends AnyNode>(
       if (!isHtml(elem)) return [];
       return (
         controlsByForm?.get(elem) ??
-        getDescendantFormControls(elem, isDocument(getTreeRoot(elem)))
+        getDescendantFormControls(
+          elem,
+          isConnectedDocumentRoot(getTreeRoot(elem)),
+        )
       );
     }
     return this._make(elem).filter(submittableSelector).toArray();

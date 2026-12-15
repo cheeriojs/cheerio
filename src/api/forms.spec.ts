@@ -181,6 +181,19 @@ describe('$(...)', () => {
       ]);
     });
 
+    it('() : should treat template content fragments as disconnected for form ownership', () => {
+      $ = cheerio.load(
+        '<template><input form="f" name="external" value="1"><form id="f"><input form="missing" name="inner" value="2"></form></template>',
+      );
+
+      expect(
+        $('template').contents().find('form').serializeArray(),
+      ).toStrictEqual([{ name: 'inner', value: '2' }]);
+      expect(
+        $('template').contents().contents().filter('form').serializeArray(),
+      ).toStrictEqual([{ name: 'inner', value: '2' }]);
+    });
+
     it('() : should serialize multiple selected forms with external controls and duplicate IDs', () => {
       $ = cheerio.load(`
         <input form="first" name="before" value="1">
