@@ -194,6 +194,26 @@ describe('$(...)', () => {
       ).toStrictEqual([{ name: 'inner', value: '2' }]);
     });
 
+    it('() : should keep explicit form ownership when inserting a loaded root into a tree', () => {
+      $ = cheerio.load('<main></main>');
+      const fragment = cheerio.load(
+        '<input form="f" name="external" value="1"><form id="f"><input form="missing" name="inner" value="2"></form>',
+      );
+      $('main').append(fragment.root());
+
+      expect(fragment('form').serializeArray()).toStrictEqual([
+        { name: 'external', value: '1' },
+      ]);
+      expect($('form').serializeArray()).toStrictEqual([
+        { name: 'external', value: '1' },
+      ]);
+
+      $('main').remove();
+      expect(fragment('form').serializeArray()).toStrictEqual([
+        { name: 'inner', value: '2' },
+      ]);
+    });
+
     it('() : should serialize multiple selected forms with external controls and duplicate IDs', () => {
       $ = cheerio.load(`
         <input form="first" name="before" value="1">

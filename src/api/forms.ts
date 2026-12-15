@@ -25,9 +25,28 @@ function isHtml(elem: Element): boolean {
 }
 
 /**
+ * Check whether a root node is parse5's isolated `<template>` content fragment
+ * (`Document` / `root` whose parent is an HTML `<template>` element).
+ *
+ * @private
+ * @param node - Candidate root node.
+ * @returns Whether `node` is a `<template>` content fragment root.
+ */
+function isTemplateContentRoot(node: AnyNode): boolean {
+  return (
+    isDocument(node) &&
+    node.parent !== null &&
+    isTag(node.parent) &&
+    node.parent.name === 'template' &&
+    isHtml(node.parent)
+  );
+}
+
+/**
  * Push an element's tag children in reverse document order so a pop-based
- * pre-order traversal visits them first-to-last and skips parse5's `<template>`
- * document fragments.
+ * pre-order traversal visits them first-to-last, descending through nested
+ * non-template `Document` nodes (e.g. inserted loaded roots) while skipping
+ * parse5's `<template>` content fragments.
  *
  * @private
  * @param stack - Traversal stack.
@@ -40,36 +59,42 @@ function pushTagChildren(stack: unknown[], node: AnyNode): void {
     const child = children[i];
     if (isTag(child)) {
       stack.push(child);
+    } else if (isDocument(child) && !isTemplateContentRoot(child)) {
+      pushTagChildren(stack, child);
     }
   }
 }
 
 /**
- * Walk up from a form to its owning document or `<template>` fragment root.
+ * Walk up from a form to its owning outermost `Document`, `<template>` content
+ * fragment root, or detached subtree root.
  *
  * @private
  * @param form - Form element.
- * @returns Nearest document root or outermost ancestor element.
+ * @returns Nearest owning document/template root or outermost ancestor element.
  */
 function getTreeRoot(form: Element): AnyNode {
   let root: AnyNode = form;
-  // Stop at the nearest document/fragment boundary (e.g. `<template>` contents).
-  while (!isDocument(root) && root.parent) {
+  /*
+   * Walk past nested non-template Documents (e.g. inserted loaded roots),
+   * stopping only at `<template>` content boundaries or the outermost root.
+   */
+  while (!isTemplateContentRoot(root) && root.parent) {
     root = root.parent;
   }
   return root;
 }
 
 /**
- * Check whether a root node is a standalone `Document` rather than parse5's
- * `<template>` content fragment (which also has `type: 'root'` with `parent`).
+ * Check whether a root node is a connected `Document` rather than parse5's
+ * isolated `<template>` content fragment.
  *
  * @private
  * @param root - Candidate root node returned by `getTreeRoot`.
  * @returns Whether `root` is a connected document root.
  */
 function isConnectedDocumentRoot(root: AnyNode): boolean {
-  return isDocument(root) && root.parent === null;
+  return isDocument(root) && !isTemplateContentRoot(root);
 }
 
 interface CandidateControl {
