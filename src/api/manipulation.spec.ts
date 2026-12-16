@@ -1,4 +1,4 @@
-import type { AnyNode, Element } from 'domhandler';
+import type { AnyNode, Element, ParentNode } from 'domhandler';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   divcontainers,
@@ -102,6 +102,388 @@ describe('$(...)', () => {
       expect(wrapper[0].next).toBe(tail[0]);
       expect(tail[0].prev).toBe(wrapper[0]);
       expect(tail[0].next).toBeNull();
+    });
+  });
+
+  describe('cyclic insertion', () => {
+    it.each([
+      {
+        name: 'append',
+        html: '<p id="out"></p><div id="a"><p id="in"></p></div>',
+        move: (doc: CheerioAPI) => doc('p').append(doc('#a'), '<i></i>'),
+        expected:
+          '<p id="out"><div id="a"><p id="in"></p></div><i></i></p><div id="a"><p id="in"><i></i></p></div>',
+      },
+      {
+        // Checking `<b>` walks up past `<section>` before `<section>` is checked.
+        name: 'append after a larger node',
+        html: '<div><section><p></p></section></div><b><i></i><i></i></b>',
+        move: (doc: CheerioAPI) => doc('p').append(doc('b'), doc('section')),
+        expected: '<div><section><p><b><i></i><i></i></b></p></section></div>',
+      },
+      {
+        name: 'replaceWith',
+        html: '<i id="a"></i><i id="b"></i><i id="c"></i>',
+        move: (doc: CheerioAPI) => doc('#b').replaceWith(doc('#b')),
+      },
+      {
+        // `<i>` is as many steps below `<b>` as `<b>` has descendants.
+        name: 'replaceWith a later target as deep as the content',
+        html: '<u></u><s></s><b><i></i></b>',
+        move: (doc: CheerioAPI) => doc('u, s, i').replaceWith(doc('b')),
+        expected: '<b><i></i></b>',
+      },
+      {
+        // The nested content is the first child of `<a>`.
+        name: 'replaceWith a later target after content left other content',
+        html: '<x><s></s></x><u></u><a><b><i><i><i></i></i></i></b><c><q><q><q><q><q><q><q><q></q></q></q></q></q></q></q></q></c></a>',
+        move: (doc: CheerioAPI) =>
+          doc('s, u, q:empty').replaceWith(doc('x, a, b')),
+        expected:
+          '<x><s></s></x><a><c><q><q><q><q><q><q><q><q></q></q></q></q></q></q></q></q></c></a><b><i><i><i></i></i></i></b>',
+      },
+      {
+        // Three siblings precede the nested content `#b`.
+        name: 'replaceWith a later target after moving nested content preceded by siblings',
+        html: '<div id="c"><i></i></div><u></u><div id="a"><b></b><b></b><b></b><div id="b"></div><span><span><span><span><span><em></em></span></span></span></span></span></div>',
+        move: (doc: CheerioAPI) => doc('i, u, em').replaceWith(doc('div')),
+        expected:
+          '<div id="c"><i></i></div><div id="a"><b></b><b></b><b></b><span><span><span><span><span><em></em></span></span></span></span></span></div><div id="b"></div>',
+      },
+      {
+        name: 'insertAfter',
+        html: '<ul><li>1</li><li>2</li></ul>',
+        move: (doc: CheerioAPI) => doc('li').insertAfter('li'),
+      },
+      {
+        name: 'insertBefore',
+        html: '<div><p>x</p></div>',
+        move: (doc: CheerioAPI) => doc('div').insertBefore('p'),
+      },
+      {
+        name: 'wrap',
+        html: '<div><p>x</p></div>',
+        move: (doc: CheerioAPI) => doc('p').wrap(doc('div')),
+      },
+      {
+        name: 'html',
+        html: '<div><p>x</p></div>',
+        move: (doc: CheerioAPI) => doc('p').html(doc('div')),
+      },
+    ])(
+      '$name should skip moving a node into itself',
+      ({ html, move, expected = html }) => {
+        const doc = load(html);
+
+        move(doc);
+
+        expect(doc('body').html()).toBe(expected);
+      },
+    );
+
+    it.each([
+      {
+        name: 'appending to each element',
+        move: (doc: CheerioAPI) => {
+          for (const div of doc('div').toArray()) doc(div).append('<b>x</b>');
+        },
+      },
+      {
+        name: 'moving the children of the innermost element',
+        move: (doc: CheerioAPI) => {
+          const inner = doc('div').last();
+          for (let i = 0; i < 1000; i++) inner.append(inner.children().first());
+        },
+      },
+      {
+        name: 'moving a child of the innermost element with another node',
+        move: (doc: CheerioAPI) => {
+          const inner = doc('div').last();
+          const section = doc('section');
+          for (let i = 0; i < 1000; i++) inner.append('<b>x</b>', section);
+        },
+      },
+      {
+        name: 'replacing nested elements with one subtree',
+        move: (doc: CheerioAPI) => {
+          doc('div').last().append('<p><i></i></p>'.repeat(1000));
+          doc('i').replaceWith(doc('section'));
+        },
+      },
+      {
+        name: 'replacing nested elements with an ancestor',
+        move: (doc: CheerioAPI) => doc('span').replaceWith(doc('div').first()),
+      },
+      {
+        name: 'moving an ancestor after the elements',
+        move: (doc: CheerioAPI) => doc('div').first().insertAfter('div'),
+      },
+      {
+        name: 'moving the elements after themselves',
+        move: (doc: CheerioAPI) => doc('div').insertAfter('div'),
+      },
+      {
+        name: 'inserting nodes after the innermost element',
+        move: (doc: CheerioAPI) => {
+          const inner = doc('div').last();
+          for (let i = 0; i < 1000; i++) {
+            doc('<b><i></i></b>').insertAfter(inner);
+          }
+        },
+      },
+      {
+        name: 'setting an ancestor as the content of the elements',
+        move: (doc: CheerioAPI) => doc('div').html(doc('div').first()),
+      },
+    ])('should stay linear when $name of a deep chain', ({ move }) => {
+      const length = 1000;
+      const doc = load(
+        `${'<div>'.repeat(length)}<p></p><section>${'<span>'.repeat(length)}${'</span>'.repeat(length)}</section>${'</div>'.repeat(length)}`,
+      );
+      let reads = 0;
+      for (const div of doc('div').toArray()) {
+        let { parent } = div;
+        Object.defineProperty(div, 'parent', {
+          get() {
+            reads++;
+            return parent;
+          },
+          set(value: ParentNode | null) {
+            parent = value;
+          },
+        });
+      }
+
+      move(doc);
+
+      expect(reads).toBeLessThan(10 * length);
+    });
+
+    it.each([
+      {
+        name: 'appending',
+        move: (doc: CheerioAPI) => doc('p').append(doc('div')),
+        inserted: 'p > div',
+      },
+      {
+        name: 'replacing a target with',
+        move: (doc: CheerioAPI) => doc('p').replaceWith(doc('div')),
+        inserted: 'section > div',
+      },
+    ])(
+      'should walk up from the target once when $name nested elements',
+      ({ move, inserted }) => {
+        const length = 1000;
+        const doc = load(
+          `<main>${'<div>'.repeat(length)}${'</div>'.repeat(length)}</main>${'<section>'.repeat(length)}<p></p>${'</section>'.repeat(length)}`,
+        );
+        const divs = doc('div').toArray();
+        let reads = 0;
+        for (const section of doc('section').toArray()) {
+          let { parent } = section;
+          Object.defineProperty(section, 'parent', {
+            get() {
+              reads++;
+              return parent;
+            },
+            set(value: ParentNode | null) {
+              parent = value;
+            },
+          });
+        }
+
+        move(doc);
+
+        expect(reads).toBeLessThanOrEqual(length);
+        const nodes = doc(inserted).toArray();
+        expect(nodes).toHaveLength(length);
+        expect(nodes.every((node, i) => node === divs[i])).toBe(true);
+      },
+    );
+
+    it.each([
+      {
+        name: 'setting the content of',
+        move: (doc: CheerioAPI, targets: Cheerio<Element>) =>
+          targets.html(doc('<b><i></i></b>')),
+        inserted: 1,
+      },
+      {
+        name: 'replacing',
+        move: (doc: CheerioAPI, targets: Cheerio<Element>) =>
+          targets.replaceWith(doc('<b><i></i></b>')),
+        inserted: 1,
+      },
+      {
+        name: 'inserting nodes after',
+        move: (doc: CheerioAPI, targets: Cheerio<Element>) =>
+          doc('<b><i></i></b>').insertAfter(targets),
+        inserted: 2,
+      },
+    ])(
+      'should check later targets within the content size when $name two children of each element',
+      ({ move, inserted }) => {
+        const length = 1000;
+        const doc = load('<div><p></p><p></p>'.repeat(length));
+        const divs = doc('div').toArray();
+        let reads = 0;
+        for (const div of divs) {
+          let { parent } = div;
+          Object.defineProperty(div, 'parent', {
+            get() {
+              reads++;
+              return parent;
+            },
+            set(value: ParentNode | null) {
+              parent = value;
+            },
+          });
+        }
+
+        for (const div of divs) move(doc, doc(div).children('p'));
+
+        expect(reads).toBeLessThanOrEqual(length);
+        expect(doc('b')).toHaveLength(inserted * length);
+      },
+    );
+
+    it('should bound parent reads after nested content moves', () => {
+      const length = 1000;
+      // Moving `<b>` beside `<a>` puts the unrelated `<section>` immediately after it.
+      const doc = load(
+        `<a><b><i><i><i><i></i></i></i></i></b></a><u></u><section>${'<span>'.repeat(length)}${'</span>'.repeat(length)}</section>${'<w>'.repeat(length)}<t></t>${'</w>'.repeat(length)}`,
+      );
+      let reads = 0;
+      for (const w of doc('w').toArray()) {
+        let { parent } = w;
+        Object.defineProperty(w, 'parent', {
+          get() {
+            reads++;
+            return parent;
+          },
+          set(value: ParentNode | null) {
+            parent = value;
+          },
+        });
+      }
+
+      doc('i:empty, u, t').replaceWith(doc('a, b'));
+
+      expect(reads).toBeLessThan(10);
+      expect(doc('t')).toHaveLength(0);
+    });
+
+    it('should check the wrappers of nested elements in linear work', () => {
+      const length = 1000;
+      const doc = load(`${'<div>'.repeat(length)}<i></i>`);
+      let reads = 0;
+      for (const div of doc('div').toArray()) {
+        let { children } = div;
+        Object.defineProperty(div, 'children', {
+          get() {
+            reads++;
+            return children;
+          },
+          set(value: AnyNode[]) {
+            children = value;
+          },
+        });
+      }
+
+      doc('div').wrap('<s></s>');
+
+      // The cycle check walks the wrapper's descendants through `children`.
+      expect(reads).toBeLessThan(10 * length);
+      expect(doc('s > div')).toHaveLength(length);
+    });
+
+    it.each([
+      {
+        name: 'replacing them with nothing',
+        move: (doc: CheerioAPI) => doc('p').replaceWith([]),
+        expected: '',
+      },
+      {
+        name: 'replacing them with one node without children',
+        move: (doc: CheerioAPI) => doc('p').replaceWith(doc('<b></b>')),
+        expected: '<b></b>',
+      },
+      {
+        name: 'moving one node without children after them',
+        move: (doc: CheerioAPI) => doc('<b></b>').insertAfter('p'),
+        expected: '<p>1</p><b></b><p>2</p><b></b>',
+      },
+      {
+        name: 'setting their content to one node without children',
+        move: (doc: CheerioAPI) => doc('p').html(doc('<b></b>')),
+        expected: '<p></p><p><b></b></p>',
+      },
+    ])('should not read above the targets when $name', ({ move, expected }) => {
+      const doc = load('<main><p>1</p><p>2</p></main>');
+      const [main] = doc('main').toArray();
+      let reads = 0;
+      let { parent } = main;
+      Object.defineProperty(main, 'parent', {
+        get() {
+          reads++;
+          return parent;
+        },
+        set(value: ParentNode | null) {
+          parent = value;
+        },
+      });
+
+      move(doc);
+
+      expect(reads).toBe(0);
+      expect(doc('main').html()).toBe(expected);
+    });
+
+    it('should check changing replacement content against each target', () => {
+      const doc = load(
+        '<section><i id="a"></i></section><div id="x"><i id="b"></i></div><b id="y"><u></u></b>',
+      );
+
+      // `#x` moves into the `<section>`, then holds `#b`, which `#y` replaces.
+      doc('i').replaceWith((i) => doc(i === 0 ? '#x' : '#y'));
+
+      expect(doc('body').html()).toBe(
+        '<section><div id="x"><b id="y"><u></u></b></div></section>',
+      );
+    });
+
+    it('should check each callback result, even when it is the same nodes', () => {
+      const doc = load(
+        '<i id="a"></i><section id="r"><div id="g"><i id="b"></i><i id="c"></i></div></section>',
+      );
+      const replacement = doc('#r');
+
+      // The last call moves `#g` (with `#c`) out of `#r`, then `#c` into `#b`.
+      doc('i').replaceWith((i) => {
+        if (i === 2) {
+          doc('#r').after(doc('#g'));
+          doc('#b').append(doc('#c'));
+        }
+        return replacement;
+      });
+
+      expect(doc('body').html()).toBe(
+        '<div id="g"><i id="b"><section id="r"></section></i></div>',
+      );
+      expect(doc('#b > #r')[0]).toBe(replacement[0]);
+    });
+
+    it('should not call the callback for a detached target', () => {
+      const doc = load('<i id="a"></i><i id="b"></i>');
+      const calls: number[] = [];
+
+      doc('i').replaceWith((i) => {
+        calls.push(i);
+        if (i === 0) doc('#b').remove();
+        return '<u></u>';
+      });
+
+      expect(calls).toEqual([0]);
     });
   });
 
