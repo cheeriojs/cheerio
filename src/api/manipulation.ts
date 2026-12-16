@@ -111,46 +111,145 @@ function _insert(
 }
 
 /**
+ * A walk up from one target that several checks share. `up` maps each node the
+ * walk reached to the child it came from, and `next` is the node to visit next.
+ * Walks start with `up` set to `undefined`, so they all share one object shape.
+ */
+interface AncestorWalk {
+  next: AnyNode | null;
+  up: Map<ParentNode | null, AnyNode> | undefined;
+}
+
+/**
  * Check whether `node` is `target` itself or one of its ancestors.
  *
  * The walk up from `target` stops at `node`'s parent, and after as many steps
- * as `node` has descendants, so it is bounded by the smaller of the two.
+ * as `node` has descendants, so it is bounded by the smaller of the two. Checks
+ * that share a `walk` continue where the last one stopped, so each step up
+ * happens at most once for all of them.
  *
  * @private
  * @param node - The potential ancestor.
  * @param target - The node to start from.
+ * @param walk - Ancestry already visited for this target.
  * @returns Whether `node` is `target` or one of its ancestors.
  */
-function isInclusiveAncestor(node: AnyNode, target: AnyNode): boolean {
+function isInclusiveAncestor(
+  node: AnyNode,
+  target: AnyNode,
+  walk?: AncestorWalk,
+): boolean {
   if (!('children' in node)) return node === target;
+
+  const nodeParent = node.parent;
+  if (nodeParent === target) return false;
+  /*
+   * If the walk reached `nodeParent`, it came from the one child that is on
+   * the path, so `node` is an ancestor only if it is that child.
+   */
+  const visited = walk?.up?.get(nodeParent);
+  if (visited !== undefined) return visited === node;
 
   // Steps through `node`'s descendants in document order, once per step up.
   let descendant: AnyNode | null = node.children[0] ?? null;
+  let current = walk ? walk.next : target;
 
-  for (
-    let current: AnyNode | null = target;
-    current !== null && current !== node.parent;
-    current = current.parent
-  ) {
+  while (current !== null && current !== nodeParent) {
     if (current === node) return true;
     if (descendant === null) return false;
+    descendant = nextDescendant(descendant, node);
 
-    if ('children' in descendant && descendant.children.length > 0) {
-      descendant = descendant.children[0];
-    } else {
-      // Children passed to domhandler's constructors have no `parent`.
-      while (
-        descendant.next === null &&
-        descendant.parent !== node &&
-        descendant.parent !== null
-      ) {
-        descendant = descendant.parent;
-      }
-      descendant = descendant.next;
+    const next: ParentNode | null = current.parent;
+    if (walk) {
+      (walk.up ??= new Map()).set(next, current);
+      walk.next = next;
     }
+    current = next;
   }
 
   return false;
+}
+
+/**
+ * Get the next descendant of `root` after `node`'s subtree in document order.
+ *
+ * @private
+ * @param node - A descendant of `root` whose subtree is skipped.
+ * @param root - The node whose descendants are visited.
+ * @returns The next descendant after `node`, or `null` after the last one.
+ */
+function nextAfterSubtree(node: AnyNode, root: AnyNode): AnyNode | null {
+  let current = node;
+  // Children passed to domhandler's constructors have no `parent`.
+  while (
+    current.next === null &&
+    current.parent !== root &&
+    current.parent !== null
+  ) {
+    current = current.parent;
+  }
+  return current.next;
+}
+
+/**
+ * Get the descendant of `root` that follows `descendant` in document order.
+ *
+ * @private
+ * @param descendant - A descendant of `root`.
+ * @param root - The node whose descendants are visited.
+ * @returns The next descendant, or `null` after the last one.
+ */
+function nextDescendant(descendant: AnyNode, root: AnyNode): AnyNode | null {
+  if ('children' in descendant && descendant.children.length > 0) {
+    return descendant.children[0];
+  }
+  return nextAfterSubtree(descendant, root);
+}
+
+/**
+ * Descendants of some nodes, counted in document order: `count` were seen, and
+ * `next` is the next one, under `nodes[index - 1]`. `skip` holds `nodes` when
+ * there is more than one, so `next` never rests on another content node that a
+ * move between targets can detach from `nodes[index - 1]`.
+ */
+interface DescendantCount {
+  count: number;
+  index: number;
+  next: AnyNode | null;
+  skip: Set<AnyNode> | undefined;
+}
+
+/**
+ * Count one more descendant of `nodes`, skipping other nodes of `nodes`.
+ *
+ * @private
+ * @param nodes - The nodes whose descendants are counted.
+ * @param seen - The count so far.
+ * @returns Whether there was another descendant.
+ */
+function countDescendant(nodes: AnyNode[], seen: DescendantCount): boolean {
+  const { skip } = seen;
+  while (seen.next === null) {
+    if (seen.index === nodes.length) return false;
+    const node = nodes[seen.index++];
+    let next = 'children' in node ? (node.children[0] ?? null) : null;
+    if (skip) {
+      while (next !== null && skip.has(next)) {
+        next = nextAfterSubtree(next, node);
+      }
+    }
+    seen.next = next;
+  }
+  const root = nodes[seen.index - 1];
+  let next = nextDescendant(seen.next, root);
+  if (skip) {
+    while (next !== null && skip.has(next)) {
+      next = nextAfterSubtree(next, root);
+    }
+  }
+  seen.next = next;
+  seen.count++;
+  return true;
 }
 
 /**
@@ -159,8 +258,10 @@ function isInclusiveAncestor(node: AnyNode, target: AnyNode): boolean {
  * identity. Otherwise the first target takes the bounded walk of
  * `isInclusiveAncestor` for each node, and later targets walk up to the nearest
  * node with a known answer, so each node above them is walked once per call,
- * not once per target. The answers hold while `nodes` move only with their
- * subtrees.
+ * not once per target. If the nearest content ancestor is `k` steps above the
+ * target, all `k` nodes on the path below it count toward the bound. The walk
+ * counts descendants only as needed. The answers hold while each node in
+ * `nodes` moves with its remaining descendants.
  *
  * @private
  * @param nodes - The nodes that may contain the targets.
@@ -175,16 +276,29 @@ function containsCheck(nodes: AnyNode[]): (target: AnyNode) => boolean {
   let isFirst = true;
   // Whether one of `nodes` is each walked node or one of its ancestors.
   let known: Map<AnyNode, boolean> | undefined;
+  let seen: DescendantCount | undefined;
   return (target) => {
     if (isFirst) {
       isFirst = false;
-      return nodes.some((node) => isInclusiveAncestor(node, target));
+      const walk: AncestorWalk | undefined =
+        nodes.length > 1 ? { next: target, up: undefined } : undefined;
+      return nodes.some((node) => isInclusiveAncestor(node, target, walk));
     }
     known ??= new Map(nodes.map((node) => [node, true]));
+    seen ??= {
+      count: 0,
+      index: 0,
+      next: null,
+      skip: nodes.length > 1 ? new Set(nodes) : undefined,
+    };
     const walked: AnyNode[] = [];
     let current: AnyNode | null = target;
     while (current && !known.has(current)) {
       walked.push(current);
+      if (walked.length > seen.count && !countDescendant(nodes, seen)) {
+        current = null;
+        break;
+      }
       current = current.parent;
     }
     const isInside = current !== null && known.get(current) === true;
@@ -216,9 +330,15 @@ function uniqueSplice(
   parent: ParentNode,
   isChecked = false,
 ): AnyNode[] {
-  // Skip nodes that contain `parent`: detaching them would detach `parent`.
-  for (let i = newElems.length - 1; !isChecked && i >= 0; i--) {
-    if (isInclusiveAncestor(newElems[i], parent)) newElems.splice(i, 1);
+  if (!isChecked) {
+    // Skip nodes that contain `parent`: detaching them would detach `parent`.
+    const walk: AncestorWalk | undefined =
+      newElems.length > 1 ? { next: parent, up: undefined } : undefined;
+    let kept = 0;
+    for (const node of newElems) {
+      if (!isInclusiveAncestor(node, parent, walk)) newElems[kept++] = node;
+    }
+    if (kept !== newElems.length) newElems.length = kept;
   }
 
   /*

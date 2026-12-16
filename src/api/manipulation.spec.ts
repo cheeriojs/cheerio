@@ -115,9 +115,40 @@ describe('$(...)', () => {
           '<p id="out"><div id="a"><p id="in"></p></div><i></i></p><div id="a"><p id="in"><i></i></p></div>',
       },
       {
+        // Checking `<b>` walks up past `<section>` before `<section>` is checked.
+        name: 'append after a larger node',
+        html: '<div><section><p></p></section></div><b><i></i><i></i></b>',
+        move: (doc: CheerioAPI) => doc('p').append(doc('b'), doc('section')),
+        expected: '<div><section><p><b><i></i><i></i></b></p></section></div>',
+      },
+      {
         name: 'replaceWith',
         html: '<i id="a"></i><i id="b"></i><i id="c"></i>',
         move: (doc: CheerioAPI) => doc('#b').replaceWith(doc('#b')),
+      },
+      {
+        // `<i>` is as many steps below `<b>` as `<b>` has descendants.
+        name: 'replaceWith a later target as deep as the content',
+        html: '<u></u><s></s><b><i></i></b>',
+        move: (doc: CheerioAPI) => doc('u, s, i').replaceWith(doc('b')),
+        expected: '<b><i></i></b>',
+      },
+      {
+        // The nested content is the first child of `<a>`.
+        name: 'replaceWith a later target after content left other content',
+        html: '<x><s></s></x><u></u><a><b><i><i><i></i></i></i></b><c><q><q><q><q><q><q><q><q></q></q></q></q></q></q></q></q></c></a>',
+        move: (doc: CheerioAPI) =>
+          doc('s, u, q:empty').replaceWith(doc('x, a, b')),
+        expected:
+          '<x><s></s></x><a><c><q><q><q><q><q><q><q><q></q></q></q></q></q></q></q></q></c></a><b><i><i><i></i></i></i></b>',
+      },
+      {
+        // Three siblings precede the nested content `#b`.
+        name: 'replaceWith a later target after moving nested content preceded by siblings',
+        html: '<div id="c"><i></i></div><u></u><div id="a"><b></b><b></b><b></b><div id="b"></div><span><span><span><span><span><em></em></span></span></span></span></span></div>',
+        move: (doc: CheerioAPI) => doc('i, u, em').replaceWith(doc('div')),
+        expected:
+          '<div id="c"><i></i></div><div id="a"><b></b><b></b><b></b><span><span><span><span><span><em></em></span></span></span></span></span></div><div id="b"></div>',
       },
       {
         name: 'insertAfter',
@@ -162,6 +193,14 @@ describe('$(...)', () => {
         move: (doc: CheerioAPI) => {
           const inner = doc('div').last();
           for (let i = 0; i < 1000; i++) inner.append(inner.children().first());
+        },
+      },
+      {
+        name: 'moving a child of the innermost element with another node',
+        move: (doc: CheerioAPI) => {
+          const inner = doc('div').last();
+          const section = doc('section');
+          for (let i = 0; i < 1000; i++) inner.append('<b>x</b>', section);
         },
       },
       {
@@ -219,6 +258,121 @@ describe('$(...)', () => {
 
       expect(reads).toBeLessThan(10 * length);
     });
+
+    it.each([
+      {
+        name: 'appending',
+        move: (doc: CheerioAPI) => doc('p').append(doc('div')),
+        inserted: 'p > div',
+      },
+      {
+        name: 'replacing a target with',
+        move: (doc: CheerioAPI) => doc('p').replaceWith(doc('div')),
+        inserted: 'section > div',
+      },
+    ])(
+      'should walk up from the target once when $name nested elements',
+      ({ move, inserted }) => {
+        const length = 1000;
+        const doc = load(
+          `<main>${'<div>'.repeat(length)}${'</div>'.repeat(length)}</main>${'<section>'.repeat(length)}<p></p>${'</section>'.repeat(length)}`,
+        );
+        const divs = doc('div').toArray();
+        let reads = 0;
+        for (const section of doc('section').toArray()) {
+          let { parent } = section;
+          Object.defineProperty(section, 'parent', {
+            get() {
+              reads++;
+              return parent;
+            },
+            set(value: ParentNode | null) {
+              parent = value;
+            },
+          });
+        }
+
+        move(doc);
+
+        expect(reads).toBeLessThanOrEqual(length);
+        const nodes = doc(inserted).toArray();
+        expect(nodes).toHaveLength(length);
+        expect(nodes.every((node, i) => node === divs[i])).toBe(true);
+      },
+    );
+
+    it.each([
+      {
+        name: 'setting the content of',
+        move: (doc: CheerioAPI, targets: Cheerio<Element>) =>
+          targets.html(doc('<b><i></i></b>')),
+        inserted: 1,
+      },
+      {
+        name: 'replacing',
+        move: (doc: CheerioAPI, targets: Cheerio<Element>) =>
+          targets.replaceWith(doc('<b><i></i></b>')),
+        inserted: 1,
+      },
+      {
+        name: 'inserting nodes after',
+        move: (doc: CheerioAPI, targets: Cheerio<Element>) =>
+          doc('<b><i></i></b>').insertAfter(targets),
+        inserted: 2,
+      },
+    ])(
+      'should check later targets within the content size when $name two children of each element',
+      ({ move, inserted }) => {
+        const length = 1000;
+        const doc = load('<div><p></p><p></p>'.repeat(length));
+        const divs = doc('div').toArray();
+        let reads = 0;
+        for (const div of divs) {
+          let { parent } = div;
+          Object.defineProperty(div, 'parent', {
+            get() {
+              reads++;
+              return parent;
+            },
+            set(value: ParentNode | null) {
+              parent = value;
+            },
+          });
+        }
+
+        for (const div of divs) move(doc, doc(div).children('p'));
+
+        expect(reads).toBeLessThanOrEqual(length);
+        expect(doc('b')).toHaveLength(inserted * length);
+      },
+    );
+
+    it('should bound parent reads after nested content moves', () => {
+      const length = 1000;
+      // Moving `<b>` beside `<a>` puts the unrelated `<section>` immediately after it.
+      const doc = load(
+        `<a><b><i><i><i><i></i></i></i></i></b></a><u></u><section>${'<span>'.repeat(length)}${'</span>'.repeat(length)}</section>${'<w>'.repeat(length)}<t></t>${'</w>'.repeat(length)}`,
+      );
+      let reads = 0;
+      for (const w of doc('w').toArray()) {
+        let { parent } = w;
+        Object.defineProperty(w, 'parent', {
+          get() {
+            reads++;
+            return parent;
+          },
+          set(value: ParentNode | null) {
+            parent = value;
+          },
+        });
+      }
+
+      doc('i:empty, u, t').replaceWith(doc('a, b'));
+
+      expect(reads).toBeLessThan(10);
+      expect(doc('t')).toHaveLength(0);
+    });
+
     it('should check the wrappers of nested elements in linear work', () => {
       const length = 1000;
       const doc = load(`${'<div>'.repeat(length)}<i></i>`);
