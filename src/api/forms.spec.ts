@@ -1,5 +1,7 @@
+import type { AnyNode } from 'domhandler';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cheerio, forms } from '../__fixtures__/fixtures.js';
+import type { Cheerio } from '../cheerio.js';
 import type { CheerioAPI } from '../index.js';
 
 describe('$(...)', () => {
@@ -211,6 +213,31 @@ describe('$(...)', () => {
       $('main').remove();
       expect(fragment('form').serializeArray()).toStrictEqual([
         { name: 'inner', value: '2' },
+      ]);
+    });
+
+    it('() : should traverse nested inserted documents iteratively in document order', () => {
+      $ = cheerio.load(
+        '<form id="f"><input name="before" value="1"></form><div id="mount"></div><input form="f" name="after" value="4">',
+      );
+      let cursor: Cheerio<AnyNode> = $('#mount');
+      for (let i = 0; i < 6000; i++) {
+        const layer = cheerio.load('', null, false);
+        cursor.append(layer.root());
+        cursor = layer.root();
+      }
+      const leaf = cheerio.load(
+        '<input form="f" name="nested" value="2"><input form="f" name="second" value="3">',
+        null,
+        false,
+      );
+      cursor.append(leaf.root());
+
+      expect($('#f').serializeArray()).toStrictEqual([
+        { name: 'before', value: '1' },
+        { name: 'nested', value: '2' },
+        { name: 'second', value: '3' },
+        { name: 'after', value: '4' },
       ]);
     });
 

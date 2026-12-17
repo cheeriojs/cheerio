@@ -57,10 +57,8 @@ function pushTagChildren(stack: unknown[], node: AnyNode): void {
   const { children } = node;
   for (let i = children.length - 1; i >= 0; i--) {
     const child = children[i];
-    if (isTag(child)) {
+    if (isTag(child) || (isDocument(child) && !isTemplateContentRoot(child))) {
       stack.push(child);
-    } else if (isDocument(child) && !isTemplateContentRoot(child)) {
-      pushTagChildren(stack, child);
     }
   }
 }
@@ -122,10 +120,17 @@ function getDescendantFormControls(
   isConnected: boolean,
 ): Element[] {
   const controls: Element[] = [];
-  const stack: Element[] = [];
+  const stack: AnyNode[] = [];
   pushTagChildren(stack, form);
 
   for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
+    if (isDocument(item)) {
+      pushTagChildren(stack, item);
+      continue;
+    }
+    if (!isTag(item)) {
+      continue;
+    }
     const { name } = item;
     if (name === 'form' && isHtml(item)) {
       continue;
@@ -161,7 +166,7 @@ function collectDocumentFormControls(
   const firstById = new Map<string, Element>();
   const candidates: CandidateControl[] = [];
   const formStack: Element[] = [];
-  const stack: (Element | typeof exitForm)[] = isTag(root) ? [root] : [];
+  const stack: (AnyNode | typeof exitForm)[] = isTag(root) ? [root] : [];
 
   if (stack.length === 0) {
     pushTagChildren(stack, root);
@@ -170,6 +175,13 @@ function collectDocumentFormControls(
   for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
     if (item === exitForm) {
       formStack.pop();
+      continue;
+    }
+    if (isDocument(item)) {
+      pushTagChildren(stack, item);
+      continue;
+    }
+    if (!isTag(item)) {
       continue;
     }
 
