@@ -2,6 +2,9 @@ import { type AnyNode, type Element, isTag } from 'domhandler';
 import type { Cheerio } from '../cheerio.js';
 import { domEach } from '../utils.js';
 
+const rmsPrefix = /^ms(?=[A-Z])/;
+const rupperCase = /[A-Z]/g;
+
 /**
  * Get the value of a style property for the first element in the set of matched
  * elements.
@@ -108,14 +111,18 @@ function setCss(
 ) {
   if (typeof prop === 'string') {
     const styles = parse(el.attribs['style']);
+    const name = normalizeProp(prop);
 
     const val =
-      typeof value === 'function' ? value.call(el, idx, styles[prop]) : value;
+      typeof value === 'function' ? value.call(el, idx, styles[name]) : value;
 
     if (val === '') {
-      delete styles[prop];
+      delete styles[name];
     } else if (val != null) {
-      styles[prop] = val;
+      // Drop a camelCase spelling left in the attribute, if any, so the
+      // declaration is not duplicated under two names.
+      if (name !== prop) delete styles[prop];
+      styles[name] = val;
     }
 
     el.attribs['style'] = stringify(styles);
@@ -156,28 +163,47 @@ function getCss(
 
   const styles = parse(el.attribs['style']);
   if (typeof prop === 'string') {
-    return styles[prop];
+    return styles[normalizeProp(prop)];
   }
   if (Array.isArray(prop)) {
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
-      if (styles[item] != null) {
+      const value = styles[normalizeProp(item)];
+      if (value != null) {
         if (item === '__proto__') {
           // A plain write to `__proto__` would set the prototype.
           Object.defineProperty(newStyles, item, {
-            value: styles[item],
+            value,
             enumerable: true,
             writable: true,
             configurable: true,
           });
         } else {
-          newStyles[item] = styles[item];
+          newStyles[item] = value;
         }
       }
     }
     return newStyles;
   }
   return { ...styles };
+}
+
+/**
+ * Convert a property name to the hyphenated form used in the `style`
+ * attribute. Like jQuery, `css()` accepts camelCase names (`fontSize`) as
+ * well as hyphenated ones (`font-size`); custom properties (`--my-color`)
+ * are case-sensitive and are left untouched.
+ *
+ * @private
+ * @param prop - Name of the property.
+ * @returns The hyphenated property name.
+ */
+function normalizeProp(prop: string): string {
+  if (prop.startsWith('--')) return prop;
+  if (prop === 'cssFloat' || prop === 'styleFloat') return 'float';
+  return prop
+    .replace(rmsPrefix, '-ms')
+    .replace(rupperCase, (letter) => `-${letter.toLowerCase()}`);
 }
 
 /**

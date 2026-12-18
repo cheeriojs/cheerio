@@ -145,6 +145,53 @@ describe('$(...)', () => {
       expect(el.eq(1).attr('style')).toBe('foo: 0;');
     });
 
+    it('(prop): should accept camelCase property names', () => {
+      const el = cheerio(
+        '<li style="font-size: 12px; background-color: blue; --myColor: red">',
+      );
+      expect(el.css('fontSize')).toBe('12px');
+      expect(el.css('backgroundColor')).toBe('blue');
+      expect(el.css(['fontSize', 'background-color'])).toStrictEqual({
+        fontSize: '12px',
+        'background-color': 'blue',
+      });
+      // Custom properties are case-sensitive and are not converted.
+      expect(el.css('--myColor')).toBe('red');
+      expect(el.css('--my-color')).toBeUndefined();
+    });
+
+    it('(prop, val): should write camelCase names hyphenated', () => {
+      const el = cheerio('<li style="font-size: 12px">');
+      el.css('fontSize', '14px');
+      el.css('backgroundColor', 'blue');
+      el.css({ marginTop: '1px' });
+      expect(el.attr('style')).toBe(
+        'font-size: 14px; background-color: blue; margin-top: 1px;',
+      );
+      el.css('fontSize', '');
+      expect(el.attr('style')).toBe('background-color: blue; margin-top: 1px;');
+    });
+
+    it('(prop, fn): should pass the current value for a camelCase name', () => {
+      const el = cheerio('<li style="font-size: 12px">');
+      el.css('fontSize', (_i, old) => {
+        expect(old).toBe('12px');
+        return '14px';
+      });
+      expect(el.attr('style')).toBe('font-size: 14px;');
+    });
+
+    it('(prop, val): should hyphenate vendor-prefixed names', () => {
+      const el = cheerio('<li>');
+      el.css('WebkitTransform', 'none');
+      el.css('msTransform', 'none');
+      el.css('cssFloat', 'left');
+      expect(el.attr('style')).toBe(
+        '-webkit-transform: none; -ms-transform: none; float: left;',
+      );
+      expect(el.css('WebkitTransform')).toBe('none');
+    });
+
     describe('parser', () => {
       it('should allow any whitespace between declarations', () => {
         const el = cheerio('<li style="one \t:\n 0;\n two \f\r:\v 1">');
