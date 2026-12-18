@@ -293,6 +293,29 @@ describe('$(...)', () => {
       );
     });
 
+    it('(valid key) : should reflect className and htmlFor to their attributes', () => {
+      const $doc = load(
+        '<div class="apple"></div><label for="field">Name</label><span></span>',
+      );
+      expect($doc('div').prop('className')).toBe('apple');
+      expect($doc('label').prop('htmlFor')).toBe('field');
+      // Like the DOM, both default to the empty string when unset.
+      expect($doc('span').prop('className')).toBe('');
+      expect($doc('span').prop('htmlFor')).toBe('');
+
+      $doc('div').prop('className', 'pear');
+      $doc('label').prop('htmlFor', 'other');
+      expect($doc('div').attr('class')).toBe('pear');
+      expect($doc('div').attr('className')).toBeUndefined();
+      expect($doc('label').attr('for')).toBe('other');
+      expect($doc('label').attr('htmlFor')).toBeUndefined();
+
+      $doc('div').prop('className', (i, old) => `${old} fruit`);
+      expect($doc('div').prop('className')).toBe('pear fruit');
+      $doc('div').prop({ className: 'durian' });
+      expect($doc('div').attr('class')).toBe('durian');
+    });
+
     it('(key, value) : should not set the read-only tagName and nodeName aliases', () => {
       checkbox.prop('tagName', 'script');
       checkbox.prop('nodeName', 'script');

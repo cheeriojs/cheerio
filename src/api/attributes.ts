@@ -237,11 +237,22 @@ export function attr<T extends AnyNode>(
  * @param xmlMode - Disable handling of special HTML attributes.
  * @returns The prop's value.
  */
+// DOM properties that reflect an attribute under a different name.
+const propAliases: Record<string, string> = {
+  className: 'class',
+  htmlFor: 'for',
+};
+
 function getProp(
   el: Element,
   name: string,
   xmlMode?: boolean,
 ): string | undefined | boolean | Element[keyof Element] {
+  const alias = propAliases[name];
+  if (alias) {
+    // Like the DOM, these properties default to the empty string.
+    return getAttr(el, alias, xmlMode) ?? '';
+  }
   return name in el && name !== 'name' && name !== 'type'
     ? // @ts-expect-error TS doesn't like us accessing the value directly here.
       (el[name] as string | undefined)
@@ -261,6 +272,11 @@ function getProp(
  */
 function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
   if (name === 'tagName' || name === 'nodeName') return;
+  const alias = propAliases[name];
+  if (alias) {
+    setAttr(el, alias, value == null ? '' : `${value as string}`);
+    return;
+  }
   if (name in el && name !== 'name' && name !== 'type') {
     // @ts-expect-error Overriding value
     el[name] = value;
@@ -326,7 +342,7 @@ export function prop<T extends AnyNode>(
 // biome-ignore lint/style/useUnifiedTypeSignatures: Separate overloads needed for accurate docs
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
-  name: 'tagName' | 'nodeName' | 'name' | 'type',
+  name: 'tagName' | 'nodeName' | 'name' | 'type' | 'className' | 'htmlFor',
 ): string | undefined;
 /**
  * Resolve `href` or `src` of supported elements. Requires the `baseURI` option
