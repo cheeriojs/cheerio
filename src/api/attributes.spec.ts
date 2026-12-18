@@ -890,6 +890,14 @@ describe('$(...)', () => {
       $checkbox.val([]);
       expect($checkbox.prop('checked')).toBe(false);
     });
+    it('(values): on a valueless checkbox with an uppercase type should serialize as "on"', () => {
+      const $ = load('<form><input type="CHECKBOX" name="c"></form>');
+
+      $('input').val(['on']);
+      expect($('input').prop('checked')).toBe(true);
+      expect($('input').attr('value')).toBe('on');
+      expect($('form').serialize()).toBe('c=on');
+    });
     it('(value): on select should match numbers against option values', () => {
       const $select = load(
         '<select><option value="1">a</option><option value="2">b</option></select>',

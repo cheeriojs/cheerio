@@ -75,9 +75,10 @@ function getAttr(
   }
 
   // Mimic DOM with default value for radios/checkboxes
+  const type = elem.attribs['type']?.toLowerCase();
   if (
     elem.name === 'input' &&
-    (elem.attribs['type'] === 'radio' || elem.attribs['type'] === 'checkbox') &&
+    (type === 'radio' || type === 'checkbox') &&
     name === 'value'
   ) {
     return 'on';
