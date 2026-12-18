@@ -2343,6 +2343,36 @@ describe('$(...)', () => {
       expect($fruits.children()).toHaveLength(4);
     });
 
+    it('(fn) : should set html from the function return value', () => {
+      const doc = load('<div><b>x</b></div><div><i>y</i></div>', {}, false);
+      const seen: [number, string][] = [];
+      const thisValues: AnyNode[] = [];
+
+      doc('div').html(function (i, oldHtml) {
+        seen.push([i, oldHtml]);
+        thisValues.push(this);
+        return `${oldHtml}<span>${i}</span>`;
+      });
+
+      expect(seen).toStrictEqual([
+        [0, '<b>x</b>'],
+        [1, '<i>y</i>'],
+      ]);
+      expect(thisValues).toStrictEqual(doc('div').get());
+      expect(doc.html()).toBe(
+        '<div><b>x</b><span>0</span></div><div><i>y</i><span>1</span></div>',
+      );
+    });
+
+    it('(fn) : should skip text nodes', () => {
+      const $text = load(mixedText);
+      const $body = $text($text('body')[0].children);
+
+      $body.html((i, oldHtml) => `${oldHtml}${i}`);
+
+      expect($text('body').html()).toBe('<a>10</a>TEXT<b>22</b>');
+    });
+
     it('(script value) : should add content as text', () => {
       const $data = '<a><b>';
       const $script = $('<script>').html($data) as Cheerio<Element>;

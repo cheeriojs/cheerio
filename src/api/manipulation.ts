@@ -1210,22 +1210,37 @@ export function html<T extends AnyNode>(this: Cheerio<T>): string | null;
  * //=> <li class="mango">Mango</li>
  * ```
  *
- * @param str - The content to replace selection's contents with.
+ * @param str - The content to replace selection's contents with, or a
+ * function returning the new HTML content for each element, called with the
+ * element's index and its current HTML content.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/html/}
  */
 export function html<T extends AnyNode>(
   this: Cheerio<T>,
-  str: string | Cheerio<T>,
+  str:
+    | string
+    | Cheerio<T>
+    | ((this: AnyNode, i: number, oldHtml: string) => string),
 ): Cheerio<T>;
 export function html<T extends AnyNode>(
   this: Cheerio<T>,
-  str?: string | Cheerio<AnyNode>,
+  str?:
+    | string
+    | Cheerio<AnyNode>
+    | ((this: AnyNode, i: number, oldHtml: string) => string),
 ): Cheerio<T> | string | null {
   if (str === undefined) {
     const el = this[0];
     if (!(el && hasChildren(el))) return null;
     return this._render(el.children);
+  }
+
+  if (typeof str === 'function') {
+    return domEach(this, (el, i) => {
+      if (!hasChildren(el)) return;
+      this._make(el).html(str.call(el, i, this._render(el.children)));
+    });
   }
 
   // Only Cheerio content can contain a target; strings are parsed per target.
