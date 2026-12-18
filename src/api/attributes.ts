@@ -18,10 +18,52 @@ const rboolean =
   /^(?:autofocus|autoplay|async|checked|controls|defer|disabled|hidden|loop|multiple|open|readonly|required|scoped|selected)$/i;
 // Matches strings that look like JSON objects or arrays
 const rbrace = /^{[\s\S]*}$|^\[[\s\S]*]$/;
+// Matches strings with non-ASCII characters
+const rnonAscii = /[\u{80}-\u{10FFFF}]/u;
 
 // Tags whose `href`/`src` is resolved against `baseURI`
 const hrefTags = new Set(['a', 'link']);
 const srcTags = new Set(['img', 'iframe', 'audio', 'video', 'source']);
+
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+
+/**
+ * Lowercases a name the way HTML parsers store attribute names. XML documents
+ * keep names as given.
+ *
+ * @private
+ * @param name - Name of the attribute.
+ * @param xmlMode - Disable handling of special HTML attributes.
+ * @returns The lowercased name.
+ */
+function lowerName(name: string, xmlMode: boolean | undefined): string {
+  if (xmlMode) return name;
+  const lower = name.toLowerCase();
+  return lower === name || !rnonAscii.test(name)
+    ? lower
+    : // ASCII only: `toLowerCase` would also fold letters such as the Kelvin sign.
+      name.replace(/[A-Z]/g, (char) => char.toLowerCase());
+}
+
+/**
+ * Gets the key an attribute is stored under. Names on elements in the HTML
+ * namespace are case-insensitive. htmlparser2 sets no namespace, so names on
+ * its elements stay exact.
+ *
+ * @private
+ * @param elem - Element the attribute belongs to.
+ * @param name - Name of the attribute.
+ * @param lower - The name from `lowerName`.
+ * @returns `name` if it is stored or names on `elem` are case-sensitive,
+ *   otherwise `lower`.
+ */
+function attrKey(elem: Element, name: string, lower: string): string {
+  return lower === name ||
+    (elem.attribs && Object.hasOwn(elem.attribs, name)) ||
+    elem.namespace !== HTML_NAMESPACE
+    ? name
+    : lower;
+}
 
 /**
  * Gets a node's attribute. For boolean attributes, it will return the value's
@@ -196,35 +238,53 @@ export function attr<T extends AnyNode>(
     | null
     | ((this: Element, i: number, attrib: string) => string | null),
 ): string | Cheerio<T> | undefined | Record<string, string> {
+  const { xmlMode } = this.options;
   // Set the value (with attr map support)
   if (typeof name === 'object' || value !== undefined) {
     if (typeof value === 'function') {
       if (typeof name !== 'string') {
         throw new TypeError('Bad combination of arguments.');
       }
+      const lower = lowerName(name, xmlMode);
       return domEach(this, (el, i) => {
-        if (isTag(el)) setAttr(el, name, value.call(el, i, el.attribs[name]));
+        if (!isTag(el)) return;
+        const key = attrKey(el, name, lower);
+        setAttr(el, key, value.call(el, i, el.attribs[key]));
       });
     }
+    const lower = typeof name === 'string' ? lowerName(name, xmlMode) : '';
     return domEach(this, (el) => {
       if (!isTag(el)) return;
 
       if (typeof name === 'object') {
         for (const [objName, objValue] of Object.entries(name)) {
-          setAttr(el, objName, objValue);
+          const key = attrKey(el, objName, lowerName(objName, xmlMode));
+          setAttr(el, key, objValue);
         }
       } else {
         if (typeof name !== 'string') {
           throw new TypeError('Bad combination of arguments.');
         }
-        setAttr(el, name, value ?? null);
+        setAttr(el, attrKey(el, name, lower), value ?? null);
       }
     });
   }
 
-  return arguments.length > 1
-    ? this
-    : getAttr(this[0], name, this.options.xmlMode);
+  if (arguments.length > 1) return this;
+
+  const elem = this[0];
+  const result = getAttr(elem, name, xmlMode);
+  if (
+    result !== undefined ||
+    !name ||
+    xmlMode ||
+    !(elem && isTag(elem)) ||
+    elem.namespace !== HTML_NAMESPACE
+  ) {
+    return result;
+  }
+  const lower = lowerName(name, xmlMode);
+  return lower === name ? undefined : getAttr(elem, lower, xmlMode);
 }
 
 /**
@@ -890,10 +950,12 @@ export function removeAttr<T extends AnyNode>(
   name: string,
 ): Cheerio<T> {
   const attrNames = splitNames(name);
+  const { xmlMode } = this.options;
 
   for (const attrName of attrNames) {
+    const lower = lowerName(attrName, xmlMode);
     domEach(this, (elem) => {
-      if (isTag(elem)) removeAttribute(elem, attrName);
+      if (isTag(elem)) removeAttribute(elem, attrKey(elem, attrName, lower));
     });
   }
 
