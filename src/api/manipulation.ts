@@ -111,6 +111,203 @@ function _insert(
 }
 
 /**
+ * A walk up from one target that several checks share. `up` maps each node the
+ * walk reached to the child it came from, and `next` is the node to visit next.
+ * Walks start with `up` set to `undefined`, so they all share one object shape.
+ */
+interface AncestorWalk {
+  next: AnyNode | null;
+  up: Map<ParentNode | null, AnyNode> | undefined;
+}
+
+/**
+ * Check whether `node` is `target` itself or one of its ancestors.
+ *
+ * The walk up from `target` stops at `node`'s parent, and after as many steps
+ * as `node` has descendants, so it is bounded by the smaller of the two. Checks
+ * that share a `walk` continue where the last one stopped, so each step up
+ * happens at most once for all of them.
+ *
+ * @private
+ * @param node - The potential ancestor.
+ * @param target - The node to start from.
+ * @param walk - Ancestry already visited for this target.
+ * @returns Whether `node` is `target` or one of its ancestors.
+ */
+function isInclusiveAncestor(
+  node: AnyNode,
+  target: AnyNode,
+  walk?: AncestorWalk,
+): boolean {
+  if (!('children' in node)) return node === target;
+
+  const nodeParent = node.parent;
+  if (nodeParent === target) return false;
+  /*
+   * If the walk reached `nodeParent`, it came from the one child that is on
+   * the path, so `node` is an ancestor only if it is that child.
+   */
+  const visited = walk?.up?.get(nodeParent);
+  if (visited !== undefined) return visited === node;
+
+  // Steps through `node`'s descendants in document order, once per step up.
+  let descendant: AnyNode | null = node.children[0] ?? null;
+  let current = walk ? walk.next : target;
+
+  while (current !== null && current !== nodeParent) {
+    if (current === node) return true;
+    if (descendant === null) return false;
+    descendant = nextDescendant(descendant, node);
+
+    const next: ParentNode | null = current.parent;
+    if (walk) {
+      (walk.up ??= new Map()).set(next, current);
+      walk.next = next;
+    }
+    current = next;
+  }
+
+  return false;
+}
+
+/**
+ * Get the next descendant of `root` after `node`'s subtree in document order.
+ *
+ * @private
+ * @param node - A descendant of `root` whose subtree is skipped.
+ * @param root - The node whose descendants are visited.
+ * @returns The next descendant after `node`, or `null` after the last one.
+ */
+function nextAfterSubtree(node: AnyNode, root: AnyNode): AnyNode | null {
+  let current = node;
+  // Children passed to domhandler's constructors have no `parent`.
+  while (
+    current.next === null &&
+    current.parent !== root &&
+    current.parent !== null
+  ) {
+    current = current.parent;
+  }
+  return current.next;
+}
+
+/**
+ * Get the descendant of `root` that follows `descendant` in document order.
+ *
+ * @private
+ * @param descendant - A descendant of `root`.
+ * @param root - The node whose descendants are visited.
+ * @returns The next descendant, or `null` after the last one.
+ */
+function nextDescendant(descendant: AnyNode, root: AnyNode): AnyNode | null {
+  if ('children' in descendant && descendant.children.length > 0) {
+    return descendant.children[0];
+  }
+  return nextAfterSubtree(descendant, root);
+}
+
+/**
+ * Descendants of some nodes, counted in document order: `count` were seen, and
+ * `next` is the next one, under `nodes[index - 1]`. `skip` holds `nodes` when
+ * there is more than one, so `next` never rests on another content node that a
+ * move between targets can detach from `nodes[index - 1]`.
+ */
+interface DescendantCount {
+  count: number;
+  index: number;
+  next: AnyNode | null;
+  skip: Set<AnyNode> | undefined;
+}
+
+/**
+ * Count one more descendant of `nodes`, skipping other nodes of `nodes`.
+ *
+ * @private
+ * @param nodes - The nodes whose descendants are counted.
+ * @param seen - The count so far.
+ * @returns Whether there was another descendant.
+ */
+function countDescendant(nodes: AnyNode[], seen: DescendantCount): boolean {
+  const { skip } = seen;
+  while (seen.next === null) {
+    if (seen.index === nodes.length) return false;
+    const node = nodes[seen.index++];
+    let next = 'children' in node ? (node.children[0] ?? null) : null;
+    if (skip) {
+      while (next !== null && skip.has(next)) {
+        next = nextAfterSubtree(next, node);
+      }
+    }
+    seen.next = next;
+  }
+  const root = nodes[seen.index - 1];
+  let next = nextDescendant(seen.next, root);
+  if (skip) {
+    while (next !== null && skip.has(next)) {
+      next = nextAfterSubtree(next, root);
+    }
+  }
+  seen.next = next;
+  seen.count++;
+  return true;
+}
+
+/**
+ * Make a check whether one of `nodes` is a target or one of its ancestors.
+ * Nodes without children can contain only themselves, so they are compared by
+ * identity. Otherwise the first target takes the bounded walk of
+ * `isInclusiveAncestor` for each node, and later targets walk up to the nearest
+ * node with a known answer, so each node above them is walked once per call,
+ * not once per target. If the nearest content ancestor is `k` steps above the
+ * target, all `k` nodes on the path below it count toward the bound. The walk
+ * counts descendants only as needed. The answers hold while each node in
+ * `nodes` moves with its remaining descendants.
+ *
+ * @private
+ * @param nodes - The nodes that may contain the targets.
+ * @returns Whether one of `nodes` is `target` or one of its ancestors.
+ */
+function containsCheck(nodes: AnyNode[]): (target: AnyNode) => boolean {
+  if (
+    nodes.every((node) => !('children' in node) || node.children.length === 0)
+  ) {
+    return (target) => nodes.includes(target);
+  }
+  let isFirst = true;
+  // Whether one of `nodes` is each walked node or one of its ancestors.
+  let known: Map<AnyNode, boolean> | undefined;
+  let seen: DescendantCount | undefined;
+  return (target) => {
+    if (isFirst) {
+      isFirst = false;
+      const walk: AncestorWalk | undefined =
+        nodes.length > 1 ? { next: target, up: undefined } : undefined;
+      return nodes.some((node) => isInclusiveAncestor(node, target, walk));
+    }
+    known ??= new Map(nodes.map((node) => [node, true]));
+    seen ??= {
+      count: 0,
+      index: 0,
+      next: null,
+      skip: nodes.length > 1 ? new Set(nodes) : undefined,
+    };
+    const walked: AnyNode[] = [];
+    let current: AnyNode | null = target;
+    while (current && !known.has(current)) {
+      walked.push(current);
+      if (walked.length > seen.count && !countDescendant(nodes, seen)) {
+        current = null;
+        break;
+      }
+      current = current.parent;
+    }
+    const isInside = current !== null && known.get(current) === true;
+    for (const node of walked) known.set(node, isInside);
+    return isInside;
+  };
+}
+
+/**
  * Modify an array in-place, removing some number of elements and adding new
  * elements directly following them.
  *
@@ -121,6 +318,8 @@ function _insert(
  * @param spliceCount - Number of elements to remove from the array.
  * @param newElems - Elements to insert into the array.
  * @param parent - The parent of the node.
+ * @param isChecked - Whether the caller has checked that no new element
+ *   contains `parent`.
  * @returns The spliced array.
  */
 function uniqueSplice(
@@ -129,7 +328,19 @@ function uniqueSplice(
   spliceCount: number,
   newElems: AnyNode[],
   parent: ParentNode,
+  isChecked = false,
 ): AnyNode[] {
+  if (!isChecked) {
+    // Skip nodes that contain `parent`: detaching them would detach `parent`.
+    const walk: AncestorWalk | undefined =
+      newElems.length > 1 ? { next: parent, up: undefined } : undefined;
+    let kept = 0;
+    for (const node of newElems) {
+      if (!isInclusiveAncestor(node, parent, walk)) newElems[kept++] = node;
+    }
+    if (kept !== newElems.length) newElems.length = kept;
+  }
+
   /*
    * Before splicing in new elements, ensure they do not already appear in the
    * current array.
@@ -316,6 +527,8 @@ function _wrap(
       const [wrapperDom] = this._makeDomArray(wrap, i < lastIdx);
 
       if (!(wrapperDom && hasChildren(wrapperDom))) continue;
+      // A wrapper that contains `el` cannot be moved next to or into it.
+      if (isInclusiveAncestor(wrapperDom, el)) continue;
 
       let elInsertLocation = wrapperDom;
 
@@ -400,7 +613,8 @@ export const wrap: <T extends AnyNode>(
      * The previous operation removed the current element from `parent.children`,
      * so the wrapper can be inserted without removing any additional elements.
      */
-    uniqueSplice(parent.children, index, 0, wrapperDom, parent);
+    // `_wrap` checked the wrapper before `el` moved into it.
+    uniqueSplice(parent.children, index, 0, wrapperDom, parent, true);
   } else {
     removeElement(wrapperDom[0]);
   }
@@ -687,7 +901,9 @@ export function insertAfter<T extends AnyNode>(
     target = this._make<AnyNode>(target);
   }
 
-  const targets = this._makeDomArray(target);
+  // Skip targets inside the selection: they would be removed with it.
+  const contains = containsCheck(this.toArray());
+  const targets = this._makeDomArray(target).filter((el) => !contains(el));
   if (targets.length === 0) return this._make([]);
 
   this.remove();
@@ -708,8 +924,11 @@ export function insertAfter<T extends AnyNode>(
     /* istanbul ignore next */
     if (index === -1) continue;
 
-    // Add cloned `this` element(s) after target element
-    uniqueSplice(siblings, index + 1, 0, clonedSelf, parent);
+    /*
+     * Add cloned `this` element(s) after target element. Fresh clones cannot
+     * contain `parent`.
+     */
+    uniqueSplice(siblings, index + 1, 0, clonedSelf, parent, true);
     clones.push(...clonedSelf);
   }
 
@@ -795,8 +1014,11 @@ export function insertBefore<T extends AnyNode>(
   this: Cheerio<T>,
   target: BasicAcceptedElems<AnyNode>,
 ): Cheerio<T> {
-  const targetArr = this._make<AnyNode>(target);
-
+  // Skip targets inside the selection: they would be removed with it.
+  const contains = containsCheck(this.toArray());
+  const targetArr = this._make<AnyNode>(target).filter(
+    (_, el) => !contains(el),
+  );
   if (targetArr.length === 0) return this._make([]);
 
   this.remove();
@@ -817,8 +1039,11 @@ export function insertBefore<T extends AnyNode>(
     /* istanbul ignore next */
     if (index === -1) return;
 
-    // Add cloned `this` element(s) after target element
-    uniqueSplice(siblings, index, 0, clonedSelf, parent);
+    /*
+     * Add cloned `this` element(s) after target element. Fresh clones cannot
+     * contain `parent`.
+     */
+    uniqueSplice(siblings, index, 0, clonedSelf, parent, true);
     clones.push(...clonedSelf);
   });
 
@@ -885,16 +1110,32 @@ export function replaceWith<T extends AnyNode>(
   this: Cheerio<T>,
   content: AcceptedElems<AnyNode>,
 ): Cheerio<T> {
+  /*
+   * Content that stays the same nodes keeps its check across targets. A
+   * callback can move nodes between calls, so each of its results gets a new
+   * check.
+   */
+  const isCallback = typeof content === 'function';
+  let last: AnyNode[] = [];
+  let contains = containsCheck(last);
   return domEach(this, (el, i) => {
+    if (isCallback && !el.parent) return;
+    const cont = isCallback ? content.call(el, i, el) : content;
     const { parent } = el;
-    if (!parent) {
-      return;
-    }
-
-    const siblings: AnyNode[] = parent.children;
-    const cont =
-      typeof content === 'function' ? content.call(el, i, el) : content;
+    if (!parent) return;
+    const siblings = parent.children;
     const dom = this._makeDomArray(cont);
+
+    if (
+      isCallback ||
+      dom.length !== last.length ||
+      dom.some((node, j) => node !== last[j])
+    ) {
+      last = dom;
+      contains = containsCheck(dom);
+    }
+    // Skip content that contains `el`: detaching it would detach `el`.
+    if (contains(el)) return;
 
     /*
      * In the case that `dom` contains nodes that already exist in other
@@ -905,7 +1146,7 @@ export function replaceWith<T extends AnyNode>(
     const index = siblings.indexOf(el);
 
     // Completely remove old element
-    uniqueSplice(siblings, index, 1, dom, parent);
+    uniqueSplice(siblings, index, 1, dom, parent, true);
 
     if (!dom.includes(el)) {
       el.parent = el.prev = el.next = null;
@@ -992,9 +1233,16 @@ export function html<T extends AnyNode>(
   if (isCheerioContent) {
     while (lastIdx > 0 && !hasChildren(this[lastIdx])) lastIdx--;
   }
+  // Only Cheerio content can contain a target; strings are parsed per target.
+  const contains = isCheerioContent ? containsCheck(str.toArray()) : null;
 
   return domEach(this, (el, i) => {
     if (!hasChildren(el)) return;
+    /*
+     * Earlier targets receive copies, which cannot contain `el`. Skip the last
+     * target if the original content contains it: it cannot be moved into `el`.
+     */
+    if (i === lastIdx && contains?.(el)) return;
     for (const child of el.children) {
       child.next = child.prev = child.parent = null;
     }

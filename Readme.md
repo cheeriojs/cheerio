@@ -207,6 +207,9 @@ development and support.
 <a href="https://Nieuwe-Casinos.net" target="_blank" rel="noopener noreferrer">
             <img height="64px" width="64px" src="https://humble.imgix.net/https%3A%2F%2Fimages.opencollective.com%2Fnieuwecasinos%2Fc67d423%2Flogo.png?ixlib=js-3.8.0&w=64&h=64&fit=fillmax&fill=solid&s=ed55d86b80b1aa8cf89b033020521945" title="Nieuwe-Casinos.net" alt="Nieuwe-Casinos.net"></img>
           </a>
+<a href="https://www.rapidproxy.io/?ref=cheerio" target="_blank" rel="noopener noreferrer">
+            <img height="64px" width="64px" src="https://humble.imgix.net/https%3A%2F%2Fwww.rapidproxy.io%2Fstatic%2Frapidproxy%2Fimages%2Fhd_ft_public%2Frapidproxy_logo.webp?ixlib=js-3.8.0&w=64&h=64&fit=fillmax&fill=solid&rect=0%2C0%2C92%2C92&s=7317259362cd11f1050c21616be6d02f" title="Rapidproxy" alt="Rapidproxy"></img>
+          </a>
 <a href="https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=cheerio_github_sponsor" target="_blank" rel="noopener noreferrer">
             <img height="64px" width="64px" src="https://humble.imgix.net/https%3A%2F%2Fbyteful.com%2Fapple-touch-icon.png?ixlib=js-3.8.0&w=64&h=64&fit=fillmax&fill=solid&s=b79b432995b2f6dab6663b874292022c" title="Byteful" alt="Byteful"></img>
           </a>
