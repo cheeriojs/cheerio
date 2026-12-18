@@ -2328,17 +2328,34 @@ describe('$(...)', () => {
       expect($text('p').children()).toHaveLength(0);
     });
 
-    it('(Cheerio object) : should copy content into an earlier target it contains', () => {
+    it('(Cheerio object) : should copy content into earlier targets it contains', () => {
       const $nested = load(
-        '<section><p id="a"></p><p id="b"></p>TEXT</section>',
+        '<section><p id="a"></p><p id="b"></p><p id="c"></p>TEXT</section>',
       );
+      const supplied = $nested('body').html();
 
       $nested('section').contents().html($nested('section'));
 
-      // `#a` receives a copy; the original contains `#b`, so `#b` is skipped.
+      /*
+       * `#a` and `#b` receive copies of the content as supplied. The original
+       * contains `#c`, so `#c` is skipped.
+       */
       expect($nested('body').html()).toBe(
-        '<section><p id="a"><section><p id="a"></p><p id="b"></p>TEXT</section></p><p id="b"></p>TEXT</section>',
+        `<section><p id="a">${supplied}</p><p id="b">${supplied}</p><p id="c"></p>TEXT</section>`,
       );
+    });
+
+    it('(Cheerio object) : should keep children linked to their target when copying throws', () => {
+      const $doc = load('<p><b></b></p><p></p>');
+      const $content = $doc('<i><u></u></i>');
+      Object.defineProperty($content.find('u')[0], 'attribs', {
+        get() {
+          throw new Error('copy');
+        },
+      });
+
+      expect(() => $doc('p').html($content)).toThrow('copy');
+      expect($doc('b')[0].parent).toBe($doc('p')[0]);
     });
 
     it('(html) : should skip text nodes', () => {
