@@ -1228,19 +1228,38 @@ export function html<T extends AnyNode>(
     return this._render(el.children);
   }
 
+  const isCheerioContent = isCheerio(str);
+  let lastIdx = this.length - 1;
+  if (isCheerioContent) {
+    while (lastIdx > 0 && !hasChildren(this[lastIdx])) lastIdx--;
+  }
   // Only Cheerio content can contain a target; strings are parsed per target.
-  const contains = isCheerio(str) ? containsCheck(str.toArray()) : null;
-  return domEach(this, (el) => {
+  const contains = isCheerioContent ? containsCheck(str.toArray()) : null;
+  /*
+   * Each copy is made from the previous one, which no write in this call
+   * changes, so every copy matches the content as supplied.
+   */
+  let copySource: BasicAcceptedElems<AnyNode> = str;
+
+  return domEach(this, (el, i) => {
     if (!hasChildren(el)) return;
-    // Skip content that contains `el`: it cannot be moved into `el`.
-    if (contains?.(el)) return;
+    /*
+     * Earlier targets receive copies, which cannot contain `el`. Skip the last
+     * target if the original content contains it: it cannot be moved into `el`.
+     */
+    if (i === lastIdx && contains?.(el)) return;
+
+    // Keep the original nodes for the last target that can hold children.
+    const content = isCheerioContent
+      ? i < lastIdx
+        ? (copySource = this._makeDomArray(copySource, true))
+        : str.toArray()
+      : this._parse(`${str}`, this.options, false, el).children;
+
+    // Unlink the old children only now: a copy that throws leaves `el` intact.
     for (const child of el.children) {
       child.next = child.prev = child.parent = null;
     }
-
-    const content = isCheerio(str)
-      ? str.toArray()
-      : this._parse(`${str}`, this.options, false, el).children;
 
     updateDOM(content, el);
   });
