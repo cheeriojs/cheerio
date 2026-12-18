@@ -834,9 +834,36 @@ export function val<T extends AnyNode>(
     case 'button':
     case 'input':
     case 'option': {
-      return querying
-        ? this.attr('value')
-        : this.attr('value', value as string);
+      if (querying) return this.attr('value');
+
+      if (Array.isArray(value)) {
+        /*
+         * Like jQuery, passing an array checks the checkbox/radio inputs
+         * whose value is in the array and unchecks the rest, instead of
+         * overwriting their `value` attribute. Other elements keep the
+         * previous behaviour of receiving the coerced value.
+         */
+        const values = new Set(value.map(String));
+        return domEach(this, (el) => {
+          if (!isTag(el)) return;
+
+          const type =
+            el.name === 'input' ? el.attribs['type']?.toLowerCase() : undefined;
+          if (type === 'checkbox' || type === 'radio') {
+            // A checkbox/radio without a `value` attribute defaults to `on`.
+            const elValue = el.attribs['value'] ?? 'on';
+            if (values.has(elValue)) {
+              el.attribs['checked'] = '';
+            } else {
+              delete el.attribs['checked'];
+            }
+          } else {
+            setAttr(el, 'value', String(value));
+          }
+        });
+      }
+
+      return this.attr('value', value);
     }
   }
 

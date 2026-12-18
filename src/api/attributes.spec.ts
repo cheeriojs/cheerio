@@ -846,6 +846,50 @@ describe('$(...)', () => {
       const element = $('select#multi').val(['1', '3', '4']);
       expect(element.val()).toHaveLength(3);
     });
+    it('(values): on checkboxes should check matching values, not overwrite them', () => {
+      const $checkboxes = load(
+        '<input type="checkbox" name="c" value="a">' +
+          '<input type="checkbox" name="c" value="b" checked>' +
+          '<input type="checkbox" name="c" value="d">',
+      )('input[name="c"]');
+
+      $checkboxes.val(['a', 'd']);
+
+      expect(
+        $checkboxes.map((_, el) => $checkboxes._make(el).prop('checked')).get(),
+      ).toStrictEqual([true, false, true]);
+      // The `value` attributes must be left untouched.
+      expect(
+        $checkboxes.map((_, el) => el.attribs['value']).get(),
+      ).toStrictEqual(['a', 'b', 'd']);
+    });
+    it('(values): on radios should check the matching value only', () => {
+      const $radios = load(
+        '<input type="radio" name="r" value="x">' +
+          '<input type="radio" name="r" value="y" checked>',
+      )('input[name="r"]');
+
+      $radios.val(['x']);
+
+      expect(
+        $radios.map((_, el) => $radios._make(el).prop('checked')).get(),
+      ).toStrictEqual([true, false]);
+      expect($radios.map((_, el) => el.attribs['value']).get()).toStrictEqual([
+        'x',
+        'y',
+      ]);
+    });
+    it('(values): on a valueless checkbox should match the default value "on"', () => {
+      const $checkbox = load('<input type="checkbox" name="c">')(
+        'input[name="c"]',
+      );
+
+      $checkbox.val(['on']);
+      expect($checkbox.prop('checked')).toBe(true);
+
+      $checkbox.val([]);
+      expect($checkbox.prop('checked')).toBe(false);
+    });
     it('(value): on select should match numbers against option values', () => {
       const $select = load(
         '<select><option value="1">a</option><option value="2">b</option></select>',
