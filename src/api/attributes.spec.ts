@@ -655,6 +655,27 @@ describe('$(...)', () => {
       expect($doc('label').attr('for')).toBe('field');
     });
 
+    it('(valid key) : should not reflect className on SVG elements', () => {
+      const $doc = load('<svg><g class="x"></g></svg><div class="y"></div>');
+      /*
+       * SVGElement.className is an SVGAnimatedString, not the HTML
+       * string property, so SVG elements stay on the regular path
+       * while HTML elements in the same document still reflect.
+       */
+      expect($doc('g').prop('className')).toBeUndefined();
+      $doc('g').prop('className', 'z');
+      expect($doc('g').attr('class')).toBe('x');
+      expect($doc('div').prop('className')).toBe('y');
+      $doc('div').prop('className', 'w');
+      expect($doc('div').attr('class')).toBe('w');
+    });
+
+    it('(valid key) : string callbacks keep compiling for literal names', () => {
+      const $doc = load('<a title="hi"></a>');
+      $doc('a').prop('title', (_i, old) => old.toUpperCase());
+      expect($doc('a').attr('title')).toBe('HI');
+    });
+
     it('(valid key) : token list rejects index writes and defineProperty', () => {
       const $doc = load('<output for="a"></output>');
       const list = $doc('output').prop('htmlFor');

@@ -597,7 +597,14 @@ function getPropAlias(
   xmlMode?: boolean,
 ): string | undefined {
   if (xmlMode) return;
-  if (name === 'className') return resolveAttributeName(el, 'class');
+  /*
+   * `className` is a string only on HTML elements; on SVG elements it
+   * is an `SVGAnimatedString`, so foreign-content elements keep the
+   * regular property path.
+   */
+  if (name === 'className' && isHtmlElement(el)) {
+    return resolveAttributeName(el, 'class');
+  }
   /*
    * HTML tag names are ASCII case-insensitive, but htmlparser2 can be
    * configured with lowerCaseTags: false, preserving e.g. <OUTPUT>.
@@ -867,9 +874,7 @@ export function prop<T extends AnyNode, const K extends string>(
     | ((
         this: Element,
         i: number,
-        prop: 'htmlFor' extends K
-          ? string | TokenListProp | undefined
-          : string | boolean | Element[keyof Element] | undefined,
+        prop: 'htmlFor' extends K ? string | TokenListProp | undefined : string,
       ) => string | boolean),
 ): Cheerio<T>;
 /**
