@@ -662,50 +662,70 @@ const breakoutElements = new Set([
   'var',
 ]);
 
+type ElementKind = 'html' | 'svg' | 'mathml' | 'other';
+
+/*
+ * Per-call memo for elementKind. A batch prop() write over nested
+ * elements shares ancestor work through it, so the batch is linear in
+ * the number of elements instead of quadratic in nesting depth. It is
+ * never kept across calls: reparenting or attribute changes between
+ * calls must not serve a stale kind.
+ */
+type ElementKindCache = WeakMap<Element, ElementKind>;
+
+function namespaceKind(namespace: string): ElementKind {
+  return namespace === htmlNamespace
+    ? 'html'
+    : namespace === svgNamespace
+      ? 'svg'
+      : namespace === mathmlNamespace
+        ? 'mathml'
+        : 'other';
+}
+
 /*
  * Which kind of element this is, for property reflection. parse5 sets
  * a namespace on every element; htmlparser2 (cheerio/slim) leaves it
  * unset even for SVG/MathML descendants, so there the kind is inferred
  * from foreign-content ancestry instead.
+ *
+ * An element's kind follows from its parent's kind and tag name, so
+ * walk up to the nearest ancestor whose kind is already known (a
+ * namespace, or the batch cache) and unwind, memoising each element
+ * on the way. Integration points only change the kind of their
+ * descendants: the point itself is still an SVG/MathML element, and
+ * they only apply in their own namespace, so a same-named element in
+ * the other namespace does not reset the context.
  */
-function elementKind(el: Element): 'html' | 'svg' | 'mathml' | 'other' {
-  if (el.namespace) {
-    if (el.namespace === htmlNamespace) return 'html';
-    if (el.namespace === svgNamespace) return 'svg';
-    if (el.namespace === mathmlNamespace) return 'mathml';
-    return 'other';
-  }
-  /*
-   * Walk from the root down, tracking the foreign-content context, so
-   * integration points only apply in their own namespace and nested
-   * <svg>/<math> inside an integration point start a fresh context.
-   * Integration points only change the kind of their descendants: the
-   * point itself is still an SVG/MathML element.
-   */
+function elementKind(el: Element, cache?: ElementKindCache): ElementKind {
+  if (el.namespace) return namespaceKind(el.namespace);
+
   const chain: Element[] = [];
+  let parentKind: ElementKind = 'html';
+  let parent: Element | undefined;
   let node: AnyNode | null = el;
   while (node && isTag(node)) {
+    if (node.namespace) {
+      parentKind = namespaceKind(node.namespace);
+      parent = node;
+      break;
+    }
+    const cached = cache?.get(node);
+    if (cached !== undefined) {
+      parentKind = cached;
+      parent = node;
+      break;
+    }
     chain.push(node);
     node = node.parent;
   }
-  chain.reverse();
 
-  let kind: 'html' | 'svg' | 'mathml' | 'other' = 'html';
-  let parentKind: 'html' | 'svg' | 'mathml' | 'other' = 'html';
-  let parentTagName = '';
-  let parent: Element | undefined;
-  for (const current of chain) {
+  let kind = parentKind;
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const current = chain[i];
     const tagName = current.name.toLowerCase();
-    if (current.namespace) {
-      kind =
-        current.namespace === htmlNamespace
-          ? 'html'
-          : current.namespace === svgNamespace
-            ? 'svg'
-            : current.namespace === mathmlNamespace
-              ? 'mathml'
-              : 'other';
-    } else if (tagName === 'svg') {
+    const parentTagName = parent?.name.toLowerCase() ?? '';
+    if (tagName === 'svg') {
       kind = 'svg';
     } else if (tagName === 'math') {
       kind = 'mathml';
@@ -731,8 +751,8 @@ function elementKind(el: Element): 'html' | 'svg' | 'mathml' | 'other' {
     } else {
       kind = parentKind;
     }
+    cache?.set(current, kind);
     parentKind = kind;
-    parentTagName = tagName;
     parent = current;
   }
   return kind;
@@ -750,8 +770,8 @@ function hasHtmlEncoding(el: Element): boolean {
   return encoding === 'text/html' || encoding === 'application/xhtml+xml';
 }
 
-function isHtmlElement(el: Element): boolean {
-  return elementKind(el) === 'html';
+function isHtmlElement(el: Element, cache?: ElementKindCache): boolean {
+  return elementKind(el, cache) === 'html';
 }
 
 /*
@@ -763,6 +783,7 @@ function getPropAlias(
   el: Element,
   name: string,
   xmlMode?: boolean,
+  cache?: ElementKindCache,
 ): string | undefined {
   if (xmlMode) return;
   /*
@@ -771,7 +792,7 @@ function getPropAlias(
    * property path.
    */
   if (name === 'className') {
-    const kind = elementKind(el);
+    const kind = elementKind(el, cache);
     if (kind === 'html' || kind === 'mathml') {
       return resolveAttributeName(el, 'class');
     }
@@ -786,7 +807,7 @@ function getPropAlias(
   const tagName = el.name.toLowerCase();
   if (
     name === 'htmlFor' &&
-    isHtmlElement(el) &&
+    isHtmlElement(el, cache) &&
     (tagName === 'label' || tagName === 'output')
   ) {
     return resolveAttributeName(el, 'for');
@@ -802,23 +823,25 @@ function getPropAlias(
  * @param el - Element to get the prop of.
  * @param name - Name of the prop.
  * @param xmlMode - Disable handling of special HTML attributes.
+ * @param cache - Batch memo for element kinds.
  * @returns The prop's value.
  */
 function getProp(
   el: Element,
   name: string,
   xmlMode?: boolean,
+  cache: ElementKindCache = new WeakMap(),
 ): string | undefined | boolean | Element[keyof Element] | TokenListProp {
   // <output>.htmlFor is a live DOMTokenList, unlike <label>'s string.
   if (
     name === 'htmlFor' &&
     !xmlMode &&
-    isHtmlElement(el) &&
+    isHtmlElement(el, cache) &&
     el.name.toLowerCase() === 'output'
   ) {
     return getTokenList(el, 'for');
   }
-  const alias = getPropAlias(el, name, xmlMode);
+  const alias = getPropAlias(el, name, xmlMode, cache);
   if (alias) {
     // Like the DOM, these properties default to the empty string.
     return getAttr(el, alias, xmlMode) ?? '';
@@ -839,10 +862,17 @@ function getProp(
  * @param name - The prop's name.
  * @param value - The new value.
  * @param xmlMode - Disable handling of special HTML attributes.
+ * @param cache - Batch memo for element kinds.
  */
-function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
+function setProp(
+  el: Element,
+  name: string,
+  value: unknown,
+  xmlMode?: boolean,
+  cache?: ElementKindCache,
+) {
   if (name === 'tagName' || name === 'nodeName') return;
-  const alias = getPropAlias(el, name, xmlMode);
+  const alias = getPropAlias(el, name, xmlMode, cache);
   if (alias) {
     // Like the DOM, the value is stringified (null becomes "null").
     setAttr(el, alias, `${value as string}`);
@@ -1180,6 +1210,10 @@ export function prop<T extends AnyNode>(
       if (typeof name === 'object') {
         throw new TypeError('Bad combination of arguments.');
       }
+      /*
+       * No batch cache here: the callback may reparent elements or
+       * change the attributes elementKind reads between iterations.
+       */
       return domEach(this, (el, i) => {
         if (isTag(el)) {
           setProp(
@@ -1192,15 +1226,27 @@ export function prop<T extends AnyNode>(
       });
     }
 
+    /*
+     * Share ancestor work across the batch, unless the write itself
+     * can change an element's kind (annotation-xml encoding, or the
+     * attributes that make <font> break out of foreign content).
+     */
+    const cache: ElementKindCache | undefined =
+      typeof name === 'object' &&
+      Object.keys(name).some((key) =>
+        ['encoding', 'color', 'face', 'size'].includes(key.toLowerCase()),
+      )
+        ? undefined
+        : new WeakMap();
     return domEach(this, (el) => {
       if (!isTag(el)) return;
 
       if (typeof name === 'object') {
         for (const [key, val] of Object.entries(name)) {
-          setProp(el, key, val, this.options.xmlMode);
+          setProp(el, key, val, this.options.xmlMode, cache);
         }
       } else {
-        setProp(el, name, value, this.options.xmlMode);
+        setProp(el, name, value, this.options.xmlMode, cache);
       }
     });
   }

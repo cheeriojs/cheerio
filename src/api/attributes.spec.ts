@@ -737,6 +737,37 @@ describe('$(...)', () => {
       expect($math('label').prop('htmlFor')).toBeUndefined();
     });
 
+    it('(valid key) : batch className writes on nested elements stay linear', () => {
+      /*
+       * Unnamespaced (slim) elements infer their kind from ancestry.
+       * A batch write over nested elements must share that ancestor
+       * work: rescanning every ancestor per element is quadratic in
+       * the nesting depth.
+       */
+      const length = 1000;
+      const $doc = loadSlim(
+        `${'<div>'.repeat(length)}${'</div>'.repeat(length)}`,
+      );
+      let reads = 0;
+      for (const div of $doc('div').toArray()) {
+        let { parent } = div;
+        Object.defineProperty(div, 'parent', {
+          get() {
+            reads++;
+            return parent;
+          },
+          set(value: typeof parent) {
+            parent = value;
+          },
+        });
+      }
+
+      $doc('div').prop('className', 'x');
+
+      expect($doc('div.x')).toHaveLength(length);
+      expect(reads).toBeLessThan(10 * length);
+    });
+
     it('(valid key) : integration points only apply in their own namespace', () => {
       /*
        * In unnamespaced (htmlparser2/slim) trees, a MathML text
