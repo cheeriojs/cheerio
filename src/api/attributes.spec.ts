@@ -366,14 +366,66 @@ describe('$(...)', () => {
       expect($doc('output').attr('for')).toBe('z b');
 
       /*
-       * Replace() with an existing token removes the old token and keeps
-       * the existing token at its position (DOMTokenList semantics).
+       * Replace() with an existing token keeps the earlier of the two
+       * positions (DOMTokenList semantics, as in browsers).
        */
       $doc('output').attr('for', 'a x b');
       expect(list.replace('a', 'b')).toBe(true);
-      expect($doc('output').attr('for')).toBe('x b');
-      expect([...list]).toEqual(['x', 'b']);
-      expect(list.value).toBe('x b');
+      expect($doc('output').attr('for')).toBe('b x');
+      expect([...list]).toEqual(['b', 'x']);
+      expect(list.value).toBe('b x');
+      // Same when the existing token is the earlier one.
+      $doc('output').attr('for', 'b x a');
+      expect(list.replace('a', 'b')).toBe(true);
+      expect($doc('output').attr('for')).toBe('b x');
+
+      // Replacing a token with itself still normalises the attribute.
+      $doc('output').attr('for', 'a  a b');
+      expect(list.replace('a', 'a')).toBe(true);
+      expect($doc('output').attr('for')).toBe('a b');
+
+      // Iteration methods mirror DOMTokenList.
+      $doc('output').attr('for', 'a b');
+      const seen: [string, number][] = [];
+      const thisArg = { tag: 'ctx' };
+      list.forEach(function (this: typeof thisArg, value, key, l) {
+        expect(this).toBe(thisArg);
+        expect(l).toBe(list);
+        seen.push([value, key]);
+      }, thisArg);
+      expect(seen).toEqual([
+        ['a', 0],
+        ['b', 1],
+      ]);
+      const entries: [number, string][] = [];
+      for (const entry of list.entries()) entries.push(entry);
+      expect(entries).toEqual([
+        [0, 'a'],
+        [1, 'b'],
+      ]);
+      const keys: number[] = [];
+      for (const key of list.keys()) keys.push(key);
+      expect(keys).toEqual([0, 1]);
+      const values: string[] = [];
+      for (const value of list.values()) values.push(value);
+      expect(values).toEqual(['a', 'b']);
+
+      // The iterator is live: mutations between steps are observed.
+      $doc('output').attr('for', 'a b c');
+      const iterator = list[Symbol.iterator]();
+      expect(iterator.next()).toEqual({ value: 'a', done: false });
+      list.remove('b');
+      list.add('z');
+      expect(iterator.next()).toEqual({ value: 'c', done: false });
+      expect(iterator.next()).toEqual({ value: 'z', done: false });
+      expect(iterator.next().done).toBe(true);
+
+      // The setter callback receives the token list on <output>.
+      $doc('output').attr('for', 'a b');
+      $doc('output').prop('htmlFor', (_i, old) =>
+        typeof old === 'string' || !old ? '' : [...old].join('-'),
+      );
+      expect($doc('output').attr('for')).toBe('a-b');
 
       // Attribute changes are reflected in the same live list.
       $doc('output').attr('for', 'x y');

@@ -245,6 +245,13 @@ interface TokenListProp {
   remove(...tokens: string[]): void;
   toggle(token: string, force?: boolean): boolean;
   replace(oldToken: string, newToken: string): boolean;
+  forEach(
+    callbackfn: (value: string, key: number, list: TokenListProp) => void,
+    thisArg?: unknown,
+  ): void;
+  entries(): IterableIterator<[number, string]>;
+  keys(): IterableIterator<number>;
+  values(): IterableIterator<string>;
   toString(): string;
   [Symbol.iterator](): IterableIterator<string>;
   [index: number]: string | undefined;
@@ -287,6 +294,9 @@ function validateToken(token: string): void {
 }
 
 class AttributeTokenList implements TokenListProp {
+  // The proxy handed to callers, so callbacks receive the same object.
+  private proxyRef?: TokenListProp;
+
   constructor(
     private readonly el: Element,
     private readonly attrName: string,
@@ -303,6 +313,10 @@ class AttributeTokenList implements TokenListProp {
 
   private write(tokens: string[]): void {
     setAttr(this.el, this.resolvedAttrName(), tokens.join(' '));
+  }
+
+  attachProxy(list: TokenListProp): void {
+    this.proxyRef = list;
   }
 
   get length(): number {
@@ -357,26 +371,74 @@ class AttributeTokenList implements TokenListProp {
     const current = this.tokens();
     const index = current.indexOf(oldToken);
     if (index === -1) return false;
-    if (oldToken === newToken) return true;
-    if (current.includes(newToken)) {
-      /*
-       * The replacement already exists: remove the old token and keep the
-       * existing token at its position, as DOMTokenList.replace does.
-       */
-      this.write(current.filter((token) => token !== oldToken));
-    } else {
-      current[index] = newToken;
+    if (oldToken === newToken) {
+      // Still run the update steps, so duplicates are normalised away.
       this.write(current);
+      return true;
     }
+    const newIndex = current.indexOf(newToken);
+    if (newIndex === -1) {
+      current[index] = newToken;
+    } else if (newIndex > index) {
+      /*
+       * The replacement already exists later in the list: DOMTokenList
+       * keeps the earlier of the two positions, so the new token takes
+       * the old token's slot and its later occurrence is removed.
+       */
+      current[index] = newToken;
+      current.splice(newIndex, 1);
+    } else {
+      // The replacement is earlier: it keeps its position.
+      current.splice(index, 1);
+    }
+    this.write(current);
     return true;
+  }
+
+  forEach(
+    callbackfn: (value: string, key: number, list: TokenListProp) => void,
+    thisArg?: unknown,
+  ): void {
+    for (let i = 0; ; i++) {
+      const current = this.tokens();
+      if (i >= current.length) return;
+      callbackfn.call(thisArg, current[i], i, this.proxyRef ?? this);
+    }
+  }
+
+  *entries(): IterableIterator<[number, string]> {
+    for (let i = 0; ; i++) {
+      const current = this.tokens();
+      if (i >= current.length) return;
+      yield [i, current[i]];
+    }
+  }
+
+  *keys(): IterableIterator<number> {
+    for (let i = 0; ; i++) {
+      if (i >= this.tokens().length) return;
+      yield i;
+    }
+  }
+
+  *values(): IterableIterator<string> {
+    yield* this[Symbol.iterator]();
   }
 
   toString(): string {
     return this.value;
   }
 
-  [Symbol.iterator](): IterableIterator<string> {
-    return this.tokens()[Symbol.iterator]();
+  /*
+   * Live iterator: like a browser DOMTokenList, each step reads the
+   * current tokens, so mutations between steps are observed.
+   */
+  *[Symbol.iterator](): IterableIterator<string> {
+    for (let i = 0; ; i++) {
+      const current = this.tokens();
+      if (i >= current.length) return;
+      yield current[i];
+    }
   }
 
   [index: number]: string | undefined;
@@ -401,6 +463,7 @@ function getTokenList(el: Element, attrName: string): TokenListProp {
           : value;
       },
     });
+    target.attachProxy(list);
     tokenLists.set(el, list);
   }
   return list;
@@ -551,6 +614,27 @@ export function prop<T extends AnyNode>(
   this: Cheerio<T>,
   name: 'htmlFor',
 ): string | TokenListProp | undefined;
+/**
+ * Set the `htmlFor` property. The callback receives the current value: a
+ * string on <label>, a live token list on <output>.
+ *
+ * @param name - Name of the property.
+ * @param value - Value to set the property to.
+ * @returns The instance itself.
+ */
+export function prop<T extends AnyNode>(
+  this: Cheerio<T>,
+  name: 'htmlFor',
+  value:
+    | string
+    | boolean
+    | null
+    | ((
+        this: Element,
+        i: number,
+        prop: string | TokenListProp | undefined,
+      ) => string | boolean),
+): Cheerio<T>;
 /**
  * Resolve `href` or `src` of supported elements. Requires the `baseURI` option
  * to be set, and a global `URL` object to be part of the environment.
