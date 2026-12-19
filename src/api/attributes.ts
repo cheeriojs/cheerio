@@ -576,14 +576,66 @@ function getTokenList(el: Element, attrName: string): TokenListProp {
 }
 
 const htmlNamespace = 'http://www.w3.org/1999/xhtml';
+const svgNamespace = 'http://www.w3.org/2000/svg';
+const mathmlNamespace = 'http://www.w3.org/1998/Math/MathML';
 
 /*
- * Whether an element is in the HTML namespace. Elements without a
- * namespace (htmlparser2) count as HTML; foreign-content elements
- * (SVG/MathML from parse5) do not have HTML element properties.
+ * Ancestors below which content is HTML again, even inside foreign
+ * content: the HTML integration points (SVG `foreignObject`, `desc`
+ * and `title`, and MathML `annotation-xml` with an HTML encoding) and
+ * the MathML text integration points.
  */
+const htmlIntegrationPoints = new Set([
+  'foreignobject',
+  'desc',
+  'title',
+  'mi',
+  'mo',
+  'mn',
+  'ms',
+  'mtext',
+  'mglyph',
+  'malignmark',
+]);
+
+/*
+ * Which kind of element this is, for property reflection. parse5 sets
+ * a namespace on every element; htmlparser2 (cheerio/slim) leaves it
+ * unset even for SVG/MathML descendants, so there the kind is inferred
+ * from foreign-content ancestry instead.
+ */
+function elementKind(el: Element): 'html' | 'svg' | 'mathml' | 'other' {
+  if (el.namespace) {
+    if (el.namespace === htmlNamespace) return 'html';
+    if (el.namespace === svgNamespace) return 'svg';
+    if (el.namespace === mathmlNamespace) return 'mathml';
+    return 'other';
+  }
+  let node: AnyNode | null = el;
+  let isSelf = true;
+  while (node && isTag(node)) {
+    const tagName = node.name.toLowerCase();
+    if (tagName === 'svg') return 'svg';
+    if (tagName === 'math') return 'mathml';
+    /*
+     * Integration points only change the kind of their descendants:
+     * the point itself is still an SVG/MathML element.
+     */
+    if (!isSelf && htmlIntegrationPoints.has(tagName)) return 'html';
+    if (!isSelf && tagName === 'annotation-xml') {
+      const encoding = node.attribs['encoding']?.toLowerCase();
+      if (encoding === 'text/html' || encoding === 'application/xhtml+xml') {
+        return 'html';
+      }
+    }
+    isSelf = false;
+    node = node.parent;
+  }
+  return 'html';
+}
+
 function isHtmlElement(el: Element): boolean {
-  return (el.namespace ?? htmlNamespace) === htmlNamespace;
+  return elementKind(el) === 'html';
 }
 
 /*
@@ -598,12 +650,16 @@ function getPropAlias(
 ): string | undefined {
   if (xmlMode) return;
   /*
-   * `className` is a string only on HTML elements; on SVG elements it
-   * is an `SVGAnimatedString`, so foreign-content elements keep the
-   * regular property path.
+   * `className` is a string on HTML and MathML elements; on SVG
+   * elements it is an `SVGAnimatedString`, so those keep the regular
+   * property path.
    */
-  if (name === 'className' && isHtmlElement(el)) {
-    return resolveAttributeName(el, 'class');
+  if (name === 'className') {
+    const kind = elementKind(el);
+    if (kind === 'html' || kind === 'mathml') {
+      return resolveAttributeName(el, 'class');
+    }
+    return;
   }
   /*
    * HTML tag names are ASCII case-insensitive, but htmlparser2 can be

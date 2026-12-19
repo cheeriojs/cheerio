@@ -11,6 +11,7 @@ import {
   vegetables,
 } from '../__fixtures__/fixtures.js';
 import { type Cheerio, type CheerioAPI, load } from '../index.js';
+import { load as loadSlim } from '../slim.js';
 import type { TokenListProp } from './attributes.js';
 
 function withClass(attr: string) {
@@ -668,6 +669,47 @@ describe('$(...)', () => {
       expect($doc('div').prop('className')).toBe('y');
       $doc('div').prop('className', 'w');
       expect($doc('div').attr('class')).toBe('w');
+    });
+
+    it('(valid key) : should reflect className on MathML elements', () => {
+      const $doc = load('<math class="x"><mi class="y">a</mi></math>');
+      /*
+       * Unlike SVG, MathML elements inherit the string `className`
+       * property, so it reflects the `class` attribute.
+       */
+      expect($doc('math').prop('className')).toBe('x');
+      expect($doc('mi').prop('className')).toBe('y');
+      $doc('math').prop('className', 'z');
+      expect($doc('math').attr('class')).toBe('z');
+      expect($doc('math').attr('className')).toBeUndefined();
+    });
+
+    it('(valid key) : should not reflect on unnamespaced foreign content', () => {
+      /*
+       * Htmlparser2 (cheerio/slim) leaves `namespace` unset even for
+       * SVG descendants, so foreign content is recognised from the
+       * element's ancestry instead.
+       */
+      const $doc = loadSlim(
+        '<svg><g class="x"></g><output for="a b"></output>' +
+          '<label for="field"></label>' +
+          '<foreignObject><div class="y"><output for="c"></output></div>' +
+          '</foreignObject></svg>' +
+          '<math class="m"><mi class="n"></mi></math>',
+      );
+      expect($doc('g').prop('className')).toBeUndefined();
+      $doc('g').prop('className', 'z');
+      expect($doc('g').attr('class')).toBe('x');
+      expect($doc('svg > output').prop('htmlFor')).toBeUndefined();
+      expect($doc('svg > label').prop('htmlFor')).toBeUndefined();
+      // HTML inside an integration point reflects again.
+      expect($doc('div').prop('className')).toBe('y');
+      expect($doc('div output').prop('htmlFor')).toMatchObject({
+        value: 'c',
+      });
+      // MathML className is a string, namespaced or not.
+      expect($doc('math').prop('className')).toBe('m');
+      expect($doc('mi').prop('className')).toBe('n');
     });
 
     it('(valid key) : string callbacks keep compiling for literal names', () => {
