@@ -358,7 +358,6 @@ class AttributeTokenList implements TokenListProp {
   }
 
   contains(token: string): boolean {
-    validateToken(token);
     return this.tokens().includes(token);
   }
 

@@ -345,14 +345,19 @@ describe('$(...)', () => {
       expect(list[1]).toBe('b');
       expect(list.contains('a')).toBe(true);
       expect(list.contains('c')).toBe(false);
-      // Contains() validates tokens like the mutating methods do.
-      expect(() => list.contains('')).toThrowError(
+      /*
+       * Unlike the mutating methods, contains() does not validate:
+       * empty or whitespace-containing tokens simply return false,
+       * matching DOMTokenList.contains in browsers.
+       */
+      expect(list.contains('')).toBe(false);
+      expect(list.contains('a b')).toBe(false);
+      expect(list.contains('a\tb')).toBe(false);
+      // The mutating methods still reject such tokens.
+      expect(() => list.add('')).toThrowError(
         expect.objectContaining({ name: 'SyntaxError' }),
       );
-      expect(() => list.contains('a b')).toThrowError(
-        expect.objectContaining({ name: 'InvalidCharacterError' }),
-      );
-      expect(() => list.contains('a\tb')).toThrowError(
+      expect(() => list.add('a b')).toThrowError(
         expect.objectContaining({ name: 'InvalidCharacterError' }),
       );
       expect([...list]).toEqual(['a', 'b']);
