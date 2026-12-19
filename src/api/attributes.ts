@@ -13,7 +13,7 @@ import { camelCase, cssCase, domEach } from '../utils.js';
 const rspace = /\s+/;
 const rhtmlSpace = /[\t\n\f\r ]/;
 const rhtmlSpaces = /[\t\n\f\r ]+/;
-const rindex = /^\d+$/;
+const rindex = /^(?:0|[1-9]\d*)$/;
 const dataAttrPrefix = 'data-';
 
 // Attributes that are booleans
@@ -236,7 +236,7 @@ export function attr<T extends AnyNode>(
  *
  * @private
  */
-interface TokenListProp {
+export interface TokenListProp {
   length: number;
   value: string;
   item(index: number): string | null;
@@ -253,6 +253,7 @@ interface TokenListProp {
   keys(): IterableIterator<number>;
   values(): IterableIterator<string>;
   toString(): string;
+  toJSON(): string;
   [Symbol.iterator](): IterableIterator<string>;
   [index: number]: string | undefined;
 }
@@ -331,7 +332,15 @@ class AttributeTokenList implements TokenListProp {
   private write(tokens: string[]): void {
     const name = this.resolvedAttrName();
     const raw = tokens.join(' ');
-    setAttr(this.el, name, raw);
+    /*
+     * DOMTokenList update steps: if the attribute is absent and the
+     * token set is empty, leave the attribute absent instead of
+     * creating it with an empty value. An attribute that already
+     * exists (even if it becomes empty) is written as usual.
+     */
+    if (tokens.length > 0 || Object.hasOwn(this.el.attribs ?? {}, name)) {
+      setAttr(this.el, name, raw);
+    }
     this.cacheName = name;
     this.cacheRaw = raw;
     this.cacheTokens = [...tokens];
@@ -394,7 +403,14 @@ class AttributeTokenList implements TokenListProp {
     const index = current.indexOf(oldToken);
     if (index === -1) return false;
     if (oldToken === newToken) {
-      // Still run the update steps, so duplicates are normalised away.
+      /*
+       * Still run the update steps, so duplicates are normalised away:
+       * the DOM replace() steps replace the token in the (deduplicated)
+       * token set and then run the update steps unconditionally when
+       * the token is present, serialising the set back to the
+       * attribute. Browsers and jsdom therefore rewrite
+       * for="a  a b" to for="a b" for replace('a', 'a').
+       */
       this.write(current);
       return true;
     }
@@ -451,6 +467,10 @@ class AttributeTokenList implements TokenListProp {
     return this.value;
   }
 
+  toJSON(): string {
+    return this.value;
+  }
+
   /*
    * Live iterator: like a browser DOMTokenList, each step reads the
    * current tokens, so mutations between steps are observed.
@@ -484,6 +504,28 @@ function getTokenList(el: Element, attrName: string): TokenListProp {
           ? (value as (...args: unknown[]) => unknown).bind(obj)
           : value;
       },
+      has(obj, prop) {
+        if (typeof prop === 'string' && rindex.test(prop)) {
+          return Number(prop) < obj.length;
+        }
+        return Reflect.has(obj, prop);
+      },
+      getOwnPropertyDescriptor(obj, prop) {
+        if (typeof prop === 'string' && rindex.test(prop)) {
+          const index = Number(prop);
+          if (index >= obj.length) return;
+          return {
+            value: obj.item(index),
+            writable: false,
+            enumerable: true,
+            configurable: true,
+          };
+        }
+        return Reflect.getOwnPropertyDescriptor(obj, prop);
+      },
+      ownKeys(obj) {
+        return Array.from({ length: obj.length }, (_, i) => String(i));
+      },
     });
     target.attachProxy(list);
     tokenLists.set(el, list);
@@ -503,7 +545,14 @@ function getPropAlias(
 ): string | undefined {
   if (xmlMode) return;
   if (name === 'className') return resolveAttributeName(el, 'class');
-  if (name === 'htmlFor' && (el.name === 'label' || el.name === 'output')) {
+  /*
+   * HTML tag names are ASCII case-insensitive, but htmlparser2 can be
+   * configured with lowerCaseTags: false, preserving e.g. <OUTPUT>.
+   * Normalise before comparing (XML mode returned above and stays
+   * case-sensitive).
+   */
+  const tagName = el.name.toLowerCase();
+  if (name === 'htmlFor' && (tagName === 'label' || tagName === 'output')) {
     return resolveAttributeName(el, 'for');
   }
   return;
@@ -525,7 +574,7 @@ function getProp(
   xmlMode?: boolean,
 ): string | undefined | boolean | Element[keyof Element] | TokenListProp {
   // <output>.htmlFor is a live DOMTokenList, unlike <label>'s string.
-  if (name === 'htmlFor' && el.name === 'output' && !xmlMode) {
+  if (name === 'htmlFor' && !xmlMode && el.name.toLowerCase() === 'output') {
     return getTokenList(el, 'for');
   }
   const alias = getPropAlias(el, name, xmlMode);
@@ -625,6 +674,22 @@ export function prop<T extends AnyNode>(
   this: Cheerio<T>,
   name: 'tagName' | 'nodeName' | 'name' | 'type' | 'className',
 ): string | undefined;
+/**
+ * Set the `className` property.
+ *
+ * @param name - Name of the property.
+ * @param value - Value to set the property to.
+ * @returns The instance itself.
+ */
+export function prop<T extends AnyNode>(
+  this: Cheerio<T>,
+  name: 'className',
+  value:
+    | string
+    | boolean
+    | null
+    | ((this: Element, i: number, prop: string) => string | boolean),
+): Cheerio<T>;
 /**
  * Get the `htmlFor` property: a string on <label>, a live token list on
  * <output>.
@@ -732,7 +797,11 @@ export function prop<T extends AnyNode>(
     | string
     | boolean
     | null
-    | ((this: Element, i: number, prop: string) => string | boolean),
+    | ((
+        this: Element,
+        i: number,
+        prop: string | TokenListProp | undefined,
+      ) => string | boolean),
 ): Cheerio<T>;
 /**
  * Get a property of an element.
@@ -740,7 +809,10 @@ export function prop<T extends AnyNode>(
  * @param name - The property's name.
  * @returns The property's value.
  */
-export function prop<T extends AnyNode>(this: Cheerio<T>, name: string): string;
+export function prop<T extends AnyNode>(
+  this: Cheerio<T>,
+  name: string,
+): string | TokenListProp;
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
   name: string | Record<string, string | Element[keyof Element] | boolean>,

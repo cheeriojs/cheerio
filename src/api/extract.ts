@@ -31,7 +31,13 @@ type ExtractedValue<V extends ExtractValue> = V extends [
           ? ExtractedMap<U> | undefined
           : U extends ExtractDescriptorFn
             ? ReturnType<U> | undefined
-            : ReturnType<typeof prop> | undefined
+            : /*
+               * Descriptor values are prop() names: most extract as
+               * strings, but 'htmlFor' on <output> is a live token
+               * list. ReturnType picks prop's last (catch-all string
+               * key) overload, which includes the token list.
+               */
+              ReturnType<typeof prop> | undefined
         : never
       : never;
 

@@ -1,10 +1,16 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import * as fixtures from '../__fixtures__/fixtures.js';
 import { load } from '../load-parse.js';
+import type { TokenListProp } from './attributes.js';
 
 interface RedSelObject {
   red: string | undefined;
   sel: string | undefined;
+}
+
+interface RedSelPropObject {
+  red: string | TokenListProp | undefined;
+  sel: string | TokenListProp | undefined;
 }
 
 interface RedSelMultipleObject {
@@ -60,7 +66,7 @@ describe('$.extract', () => {
         red: { selector: '.red' },
         sel: { selector: '.sel' },
       }),
-    ).toEqualTypeOf<RedSelObject>();
+    ).toEqualTypeOf<RedSelPropObject>();
     expect(
       $root.extract({
         red: { selector: '.red' },
@@ -99,7 +105,7 @@ describe('$.extract', () => {
         red: { selector: '.red', value: 'outerHTML' },
         sel: { selector: '.sel', value: 'tagName' },
       }),
-    ).toEqualTypeOf<RedSelObject>();
+    ).toEqualTypeOf<RedSelPropObject>();
     expect(
       $root.extract({
         red: { selector: '.red', value: 'outerHTML' },
@@ -116,7 +122,7 @@ describe('$.extract', () => {
       $root.extract({
         red: [{ selector: '.red', value: 'outerHTML' }],
       }),
-    ).toEqualTypeOf<{ red: string[] }>();
+    ).toEqualTypeOf<{ red: (string | TokenListProp)[] }>();
     expect(
       $root.extract({
         red: [{ selector: '.red', value: 'outerHTML' }],
@@ -308,9 +314,27 @@ describe('$.extract', () => {
 
   it('should handle missing href properties without errors (#4239)', () => {
     const $ = load(fixtures.eleven);
-    expect<{ links: string[] }>(
+    expect<{ links: (string | TokenListProp)[] }>(
       $.extract({ links: [{ selector: 'li', value: 'href' }] }),
     ).toStrictEqual({ links: [] });
+  });
+
+  it('should extract htmlFor as a token list that serialises to JSON', () => {
+    const $ = load('<output for="a b"></output><label for="field"></label>');
+    const extracted = $.extract({
+      outputFor: { selector: 'output', value: 'htmlFor' },
+      labelFor: { selector: 'label', value: 'htmlFor' },
+      outer: { selector: 'output', value: 'outerHTML' },
+    });
+    expectTypeOf(extracted).toEqualTypeOf<{
+      outputFor: string | TokenListProp | undefined;
+      labelFor: string | TokenListProp | undefined;
+      outer: string | TokenListProp | undefined;
+    }>();
+    expect(extracted.labelFor).toBe('field');
+    expect(JSON.stringify(extracted)).toBe(
+      String.raw`{"outputFor":"a b","labelFor":"field","outer":"<output for=\"a b\"></output>"}`,
+    );
   });
 
   it('should ignore inherited properties of the map', () => {
