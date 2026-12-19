@@ -1,5 +1,11 @@
 import { createServer, type RequestListener, type Server } from 'node:http';
 import { Writable } from 'node:stream';
+import {
+  Agent,
+  getGlobalDispatcher,
+  interceptors,
+  setGlobalDispatcher,
+} from 'undici';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as cheerio from './index.js';
 
@@ -115,7 +121,7 @@ describe('decodeStream', () => {
 });
 
 describe('fromURL', () => {
-  let server: Server | undefined;
+  const servers: Server[] = [];
 
   function createTestServer(
     contentType: string,
@@ -126,10 +132,11 @@ describe('fromURL', () => {
     },
   ): Promise<number> {
     return new Promise((resolve, reject) => {
-      server = createServer(handler);
+      const server = createServer(handler);
+      servers.push(server);
 
       server.listen(0, () => {
-        const address = server?.address();
+        const address = server.address();
 
         if (typeof address === 'string' || address == null) {
           reject(new Error('Failed to get port'));
@@ -140,17 +147,18 @@ describe('fromURL', () => {
     });
   }
 
-  afterEach(
-    async () =>
-      new Promise<void>((resolve, reject) => {
-        if (server) {
-          server.close((err) => (err ? reject(err) : resolve()));
-          server = undefined;
-        } else {
-          resolve();
-        }
-      }),
-  );
+  afterEach(async () => {
+    const openServers = [...servers];
+    servers.length = 0;
+    await Promise.all(
+      openServers.map(
+        (server) =>
+          new Promise<void>((resolve, reject) =>
+            server.close((err) => (err ? reject(err) : resolve())),
+          ),
+      ),
+    );
+  });
 
   it('should fetch UTF-8 HTML', async () => {
     const port = await createTestServer('text/html', TEST_HTML);
@@ -222,6 +230,60 @@ describe('fromURL', () => {
     expect($('a').prop('href')).toBe(`http://localhost:${port}/final/link`);
   });
 
+  it('should follow cross-origin redirects', async () => {
+    let targetRequestUrl: string | undefined;
+    const targetPort = await createTestServer(
+      'text/html',
+      TEST_HTML,
+      (req, res) => {
+        targetRequestUrl = req.url;
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end(TEST_HTML);
+      },
+    );
+    const originPort = await createTestServer('text/html', '', (_req, res) => {
+      res.writeHead(302, {
+        Location: `http://localhost:${targetPort}/final/path`,
+      });
+      res.end();
+    });
+
+    const $ = await cheerio.fromURL(`http://localhost:${originPort}/start`);
+
+    expect(targetRequestUrl).toBe('/final/path');
+    expect($.html()).toBe(
+      `<html><head></head><body>${TEST_HTML}</body></html>`,
+    );
+    expect($('a').prop('href')).toBe(
+      `http://localhost:${targetPort}/final/link`,
+    );
+  });
+
+  it('should not fetch from the original origin after a cross-origin redirect', async () => {
+    const targetPort = await createTestServer(
+      'text/html',
+      '<p>target origin</p><a href="page">target</a>',
+    );
+    const originPort = await createTestServer('text/html', '', (req, res) => {
+      if (req.url === '/start') {
+        res.writeHead(302, {
+          Location: `http://localhost:${targetPort}/final/path`,
+        });
+        res.end();
+      } else {
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end('<p>original origin</p>');
+      }
+    });
+
+    const $ = await cheerio.fromURL(`http://localhost:${originPort}/start`);
+
+    expect($('p').text()).toBe('target origin');
+    expect($('a').prop('href')).toBe(
+      `http://localhost:${targetPort}/final/page`,
+    );
+  });
+
   it('should set `baseURI` to the requested URL when there is no redirect', async () => {
     const port = await createTestServer(
       'text/html',
@@ -234,5 +296,69 @@ describe('fromURL', () => {
       `http://localhost:${port}/dir/link`,
     );
     expect($('#rooted').prop('href')).toBe(`http://localhost:${port}/link`);
+  });
+
+  it('should ignore `requestOptions.origin` and fetch from the requested URL', async () => {
+    let otherOriginHit = false;
+    const expectedPort = await createTestServer(
+      'text/html',
+      '<p>expected origin</p><a href="link">expected</a>',
+    );
+    const otherPort = await createTestServer(
+      'text/html',
+      '<p>other origin</p><a href="link">other</a>',
+      (_req, res) => {
+        otherOriginHit = true;
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end('<p>other origin</p><a href="link">other</a>');
+      },
+    );
+
+    const $ = await cheerio.fromURL(
+      `http://localhost:${expectedPort}/dir/page`,
+      {
+        requestOptions: {
+          method: 'GET',
+          origin: `http://localhost:${otherPort}`,
+        },
+      },
+    );
+
+    expect(otherOriginHit).toBe(false);
+    expect($('p').text()).toBe('expected origin');
+    expect($('a').prop('href')).toBe(
+      `http://localhost:${expectedPort}/dir/link`,
+    );
+  });
+
+  it('should preserve redirected `baseURI` when the global dispatcher already composes a redirect interceptor', async () => {
+    const targetPort = await createTestServer(
+      'text/html',
+      '<p>target origin</p><a href="page">target</a>',
+    );
+    const originPort = await createTestServer('text/html', '', (_req, res) => {
+      res.writeHead(302, {
+        Location: `http://localhost:${targetPort}/final/path`,
+      });
+      res.end();
+    });
+
+    const originalDispatcher = getGlobalDispatcher();
+    const customDispatcher = new Agent().compose(
+      interceptors.redirect({ maxRedirections: 5 }),
+    );
+    setGlobalDispatcher(customDispatcher);
+
+    try {
+      const $ = await cheerio.fromURL(`http://localhost:${originPort}/start`);
+
+      expect($('p').text()).toBe('target origin');
+      expect($('a').prop('href')).toBe(
+        `http://localhost:${targetPort}/final/page`,
+      );
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
+      await customDispatcher.close();
+    }
   });
 });

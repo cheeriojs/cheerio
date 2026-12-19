@@ -203,6 +203,17 @@ const defaultRequestOptions: UndiciStreamOptions = {
   },
 };
 
+/*
+ * Disable any redirect interceptor already composed on the global dispatcher
+ * so `fromURL`'s redirect interceptor handles redirects and populates
+ * `res.context.history` with the final URL for `baseURI`.
+ */
+const disableInnerRedirects: undici.Dispatcher.DispatcherComposeInterceptor =
+  (dispatch) => (opts, handler) => {
+    const nextOpts = { ...opts, maxRedirections: 0 };
+    return dispatch(nextOpts, handler);
+  };
+
 /**
  * `fromURL` loads a document from a URL.
  *
@@ -232,7 +243,7 @@ export async function fromURL(
   } = options;
   let undiciStream: Promise<undici.Dispatcher.StreamData<unknown>> | undefined;
 
-  const { Client, errors, interceptors } = await import('undici');
+  const { errors, getGlobalDispatcher, interceptors } = await import('undici');
 
   // Add headers if none were supplied.
   const urlObject = typeof url === 'string' ? new URL(url) : url;
@@ -240,11 +251,15 @@ export async function fromURL(
     headers: defaultRequestOptions.headers,
     path: urlObject.pathname + urlObject.search,
     ...requestOptions,
+    origin: urlObject.origin,
   };
 
   const promise = new Promise<CheerioAPI>((resolve, reject) => {
-    undiciStream = new Client(urlObject.origin)
-      .compose(interceptors.redirect({ maxRedirections: 5 }))
+    undiciStream = getGlobalDispatcher()
+      .compose(
+        disableInnerRedirects,
+        interceptors.redirect({ maxRedirections: 5 }),
+      )
       .stream(streamOptions, (res) => {
         if (res.statusCode < 200 || res.statusCode >= 300) {
           throw new errors.ResponseError('Response Error', res.statusCode, {
