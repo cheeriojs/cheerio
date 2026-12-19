@@ -4,6 +4,7 @@ import { domEach } from '../utils.js';
 
 const rmsPrefix = /^ms(?=[A-Z])/;
 const rupperCase = /[A-Z]/g;
+const rcamelCase = /[a-z][A-Z]/;
 
 /**
  * Get the value of a style property for the first element in the set of matched
@@ -114,13 +115,14 @@ function setCss(
     const name = normalizeProp(prop);
 
     const val =
-      typeof value === 'function' ? value.call(el, idx, styles[name]) : value;
+      typeof value === 'function'
+        ? value.call(el, idx, styles[name] ?? styles[prop])
+        : value;
 
     if (val === '') {
       delete styles[name];
+      delete styles[prop];
     } else if (val != null) {
-      // Drop a camelCase spelling left in the attribute, if any, so the
-      // declaration is not duplicated under two names.
       if (name !== prop) delete styles[prop];
       styles[name] = val;
     }
@@ -163,12 +165,12 @@ function getCss(
 
   const styles = parse(el.attribs['style']);
   if (typeof prop === 'string') {
-    return styles[normalizeProp(prop)];
+    return styles[normalizeProp(prop)] ?? styles[prop];
   }
   if (Array.isArray(prop)) {
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
-      const value = styles[normalizeProp(item)];
+      const value = styles[normalizeProp(item)] ?? styles[item];
       if (value != null) {
         if (item === '__proto__') {
           // A plain write to `__proto__` would set the prototype.
@@ -191,16 +193,18 @@ function getCss(
 /**
  * Convert a property name to the hyphenated form used in the `style`
  * attribute. Like jQuery, `css()` accepts camelCase names (`fontSize`) as
- * well as hyphenated ones (`font-size`); custom properties (`--my-color`)
- * are case-sensitive and are left untouched.
+ * well as hyphenated ones (`font-size`). Only names that mix lower and upper
+ * case are converted, so names that worked before (`FONT-SIZE`, `font-Size`,
+ * `COLOR`) keep working as-is; custom properties (`--my-color`) are
+ * case-sensitive and are left untouched.
  *
  * @private
  * @param prop - Name of the property.
  * @returns The hyphenated property name.
  */
 function normalizeProp(prop: string): string {
-  if (prop.startsWith('--')) return prop;
-  if (prop === 'cssFloat' || prop === 'styleFloat') return 'float';
+  if (prop.startsWith('--') || !rcamelCase.test(prop)) return prop;
+  if (prop === 'cssFloat') return 'float';
   return prop
     .replace(rmsPrefix, '-ms')
     .replace(rupperCase, (letter) => `-${letter.toLowerCase()}`);

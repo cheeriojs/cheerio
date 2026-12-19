@@ -190,6 +190,58 @@ describe('$(...)', () => {
         '-webkit-transform: none; -ms-transform: none; float: left;',
       );
       expect(el.css('WebkitTransform')).toBe('none');
+      expect(el.css('msTransform')).toBe('none');
+    });
+
+    it('(prop): should not convert names without a lower-to-upper transition', () => {
+      const el = cheerio(
+        '<li style="FONT-SIZE: 12px; font-Size: 10px; COLOR: red">',
+      );
+      expect(el.css('FONT-SIZE')).toBe('12px');
+      expect(el.css('font-Size')).toBe('10px');
+      expect(el.css('COLOR')).toBe('red');
+      el.css('COLOR', 'blue');
+      expect(el.attr('style')).toBe(
+        'FONT-SIZE: 12px; font-Size: 10px; COLOR: blue;',
+      );
+      el.css('FONT-SIZE', '');
+      expect(el.attr('style')).toBe('font-Size: 10px; COLOR: blue;');
+    });
+
+    it('(prop): should read declarations written in camelCase', () => {
+      const el = cheerio('<li style="fontSize: 12px; backgroundColor: blue">');
+      expect(el.css('fontSize')).toBe('12px');
+      expect(el.css(['fontSize', 'backgroundColor'])).toStrictEqual({
+        fontSize: '12px',
+        backgroundColor: 'blue',
+      });
+    });
+
+    it('(prop, val): should replace and clear camelCase declarations', () => {
+      const el = cheerio('<li style="fontSize: 12px; color: red">');
+      el.css('fontSize', '14px');
+      expect(el.attr('style')).toBe('color: red; font-size: 14px;');
+
+      const el2 = cheerio('<li style="fontSize: 12px; color: red">');
+      el2.css('fontSize', '');
+      expect(el2.attr('style')).toBe('color: red;');
+    });
+
+    it('(prop, fn): should pass the value of a camelCase declaration', () => {
+      const el = cheerio('<li style="fontSize: 12px">');
+      el.css('fontSize', (_i, old) => {
+        expect(old).toBe('12px');
+        return '14px';
+      });
+      expect(el.attr('style')).toBe('font-size: 14px;');
+    });
+
+    it('(prop, val): should not treat styleFloat as float', () => {
+      const el = cheerio('<li>');
+      el.css('styleFloat', 'left');
+      expect(el.attr('style')).toBe('style-float: left;');
+      expect(el.css('float')).toBeUndefined();
+      expect(el.css('styleFloat')).toBe('left');
     });
 
     describe('parser', () => {
