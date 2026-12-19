@@ -596,17 +596,6 @@ export function wrapAll<T extends AnyNode>(
   return this;
 }
 
-function isSelfOrAncestor(target: AnyNode, candidate: AnyNode): boolean {
-  for (
-    let ancestor: AnyNode | null = target;
-    ancestor;
-    ancestor = ancestor.parent
-  ) {
-    if (ancestor === candidate) return true;
-  }
-  return false;
-}
-
 type SiblingInsertCallback<T extends AnyNode> = (
   this: AnyNode,
   i: number,
@@ -652,16 +641,31 @@ function _insertSibling<T extends AnyNode>(
     /* istanbul ignore next */
     if (index === -1) return;
 
-    const dom = selection._makeDomArray(domSrc, i < lastIdx);
-
     /*
-     * Drop the target and its ancestors so inserting cannot create a cycle,
-     * while preserving valid siblings passed in the same call.
+     * Inserting the same node again moves it to its last position. Resolve
+     * identities before cloning so each target gets the same sibling order.
      */
-    const insertable = dom.filter((node) => !isSelfOrAncestor(el, node));
-    if (insertable.length === 0) return;
+    const sources = Array.isArray(domSrc) ? domSrc : [domSrc];
+    const insertable = new Map<AnyNode, boolean>();
+    for (const source of sources) {
+      // Strings are already parsed into fresh nodes for each target.
+      const clone = i < lastIdx && typeof source !== 'string';
+      for (const node of selection._makeDomArray(source)) {
+        insertable.delete(node);
+        insertable.set(node, clone);
+      }
+    }
 
-    uniqueSplice(siblings, index + offset, 0, insertable, parent);
+    // Drop the target and its ancestors to avoid creating a cycle.
+    for (let node: AnyNode | null = el; node; node = node.parent) {
+      insertable.delete(node);
+    }
+    if (insertable.size === 0) return;
+
+    const dom = Array.from(insertable, ([node, clone]) =>
+      clone ? cloneNode(node, true) : node,
+    );
+    uniqueSplice(siblings, index + offset, 0, dom, parent);
   });
 }
 

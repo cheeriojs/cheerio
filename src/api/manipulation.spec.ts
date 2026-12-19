@@ -31,6 +31,39 @@ describe('$(...)', () => {
   );
 
   describe('insertion sibling links', () => {
+    it.each(['before', 'after'] as const)(
+      '.%s should insert a repeated node only once next to a text node',
+      (method) => {
+        const $ = load('<p>TEXT</p>');
+        const text = $('p').contents();
+        const b = $('<b>x</b>')[0];
+
+        text[method](b, b);
+
+        expect($('p').contents()).toHaveLength(2);
+        expect(b.parent).toBe($('p')[0]);
+        expect(b.prev).toBe(method === 'before' ? null : text[0]);
+        expect(b.next).toBe(method === 'before' ? text[0] : null);
+        expect($(b).prevAll()).toHaveLength(0);
+      },
+    );
+
+    it('should keep the last occurrence of a repeated node before cloning', () => {
+      const $ = load('<p>TEXT</p><p><!--marker--></p>');
+      const b = $('<b>x</b>')[0];
+      const i = $('<i>y</i>')[0];
+
+      $('p').contents().after(b, i, b);
+
+      expect($('body').html()).toBe(
+        '<p>TEXT<i>y</i><b>x</b></p><p><!--marker--><i>y</i><b>x</b></p>',
+      );
+      expect($('b')[0]).not.toBe(b);
+      expect($('b')[1]).toBe(b);
+      expect(b.prev).toBe(i);
+      expect(i.next).toBe(b);
+    });
+
     it.each([
       {
         name: 'append the last child again',
