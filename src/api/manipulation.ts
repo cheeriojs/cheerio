@@ -1244,7 +1244,6 @@ export function html<T extends AnyNode>(
     if (!(el && hasChildren(el))) return null;
     return this._render(el.children);
   }
-
   if (typeof str === 'function') {
     return domEach(this, (el, i) => {
       const value = str.call(el, i, this._make(el).html());
