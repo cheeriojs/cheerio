@@ -303,6 +303,47 @@ describe('$(...)', () => {
       expect(el.attr('style')).toBe('color: red;');
     });
 
+    it('(prop, val): should leave hyphenated names unchanged', () => {
+      const el = cheerio('<li style="font-sIze: 1px">');
+      expect(el.css('font-sIze')).toBe('1px');
+      el.css('font-sIze', '2px');
+      expect(el.attr('style')).toBe('font-sIze: 2px;');
+      el.css('font-sIze', '');
+      expect(el.attr('style')).toBe('');
+    });
+
+    it('(prop, val): should map lowercase vendor names to prefixed names', () => {
+      const el = cheerio(
+        '<li style="-webkit-transform: none; -moz-transform: none">',
+      );
+      expect(el.css('webkitTransform')).toBe('none');
+      expect(el.css('mozTransform')).toBe('none');
+      el.css('webkitTransform', 'rotate(1deg)');
+      el.css('mozTransform', 'rotate(2deg)');
+      expect(el.attr('style')).toBe(
+        '-webkit-transform: rotate(1deg); -moz-transform: rotate(2deg);',
+      );
+      el.css('webkitTransform', '');
+      el.css('-moz-transform', '');
+      expect(el.attr('style')).toBe('');
+
+      const el2 = cheerio(
+        '<li style="webkitTransform: none; mozTransform: none; color: red">',
+      );
+      expect(el2.css('-webkit-transform')).toBe('none');
+      expect(el2.css('-moz-transform')).toBe('none');
+      el2.css('-webkit-transform', '');
+      el2.css('-moz-transform', '');
+      expect(el2.attr('style')).toBe('color: red;');
+    });
+
+    it('(prop): should not alias names that do not round-trip', () => {
+      const el = cheerio('<li style="font-Size: 10px; color: red">');
+      expect(el.css('font--size')).toBeUndefined();
+      el.css('font--size', '');
+      expect(el.attr('style')).toBe('font-Size: 10px; color: red;');
+    });
+
     describe('parser', () => {
       it('should allow any whitespace between declarations', () => {
         const el = cheerio('<li style="one \t:\n 0;\n two \f\r:\v 1">');

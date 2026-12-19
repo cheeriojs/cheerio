@@ -3,6 +3,8 @@ import type { Cheerio } from '../cheerio.js';
 import { domEach } from '../utils.js';
 
 const rmsPrefix = /^ms(?=[A-Z])/;
+const rwebkitPrefix = /^webkit(?=[A-Z])/;
+const rmozPrefix = /^moz(?=[A-Z])/;
 const rupperCase = /[A-Z]/g;
 const rcamelCase = /[a-z][A-Z]/;
 /*
@@ -205,7 +207,8 @@ function getCss(
  * Convert a property name to the hyphenated form used in the `style`
  * attribute. Like jQuery, `css()` accepts camelCase names (`fontSize`) as
  * well as hyphenated ones (`font-size`). Only names that mix lower and upper
- * case are converted, so names that worked before (`FONT-SIZE`, `font-Size`,
+ * case are converted, and already-hyphenated names are left unchanged, so
+ * names that worked before (`FONT-SIZE`, `font-Size`, `font-sIze`,
  * `COLOR`) keep working as-is; custom properties (`--my-color`) are
  * case-sensitive and are left untouched.
  *
@@ -216,6 +219,7 @@ function getCss(
 function normalizeProp(prop: string): string {
   if (
     prop.startsWith('--') ||
+    prop.includes('-') ||
     !(rcamelCase.test(prop) || roperaPrefix.test(prop))
   ) {
     return prop;
@@ -223,6 +227,8 @@ function normalizeProp(prop: string): string {
   if (prop === 'cssFloat') return 'float';
   return prop
     .replace(rmsPrefix, '-ms')
+    .replace(rwebkitPrefix, '-webkit')
+    .replace(rmozPrefix, '-moz')
     .replace(rupperCase, (letter) => `-${letter.toLowerCase()}`);
 }
 
@@ -237,20 +243,29 @@ function normalizeProp(prop: string): string {
  */
 function camelCaseName(name: string): string {
   if (name.startsWith('--')) return name;
-  /*
-   * `msTransform` is the camelCase form of `-ms-transform`, not of
-   * `ms-transform`, so a leading `ms-` has no camelCase alias. (The other
-   * vendor spellings round-trip: `webkitTransform` <-> `webkit-transform`.)
-   */
-  if (name.startsWith('ms-')) return name;
   if (name === 'float') return 'cssFloat';
   const camel = name.replace(rhyphenLower, (_match, letter: string) =>
     letter.toUpperCase(),
   );
-  // `-ms-transform` camelCases to `msTransform`, not `MsTransform`.
-  return camel.startsWith('Ms') && name.startsWith('-ms-')
-    ? `ms${camel.slice(2)}`
-    : camel;
+  /*
+   * Vendor prefixes camelCase with a lowercase vendor name:
+   * `-ms-transform` -> `msTransform`, `-webkit-transform` ->
+   * `webkitTransform`, `-moz-transform` -> `mozTransform`.
+   */
+  let alias = camel;
+  if (name.startsWith('-ms-') && camel.startsWith('Ms')) {
+    alias = `ms${camel.slice(2)}`;
+  } else if (name.startsWith('-webkit-') && camel.startsWith('Webkit')) {
+    alias = `webkit${camel.slice(6)}`;
+  } else if (name.startsWith('-moz-') && camel.startsWith('Moz')) {
+    alias = `moz${camel.slice(3)}`;
+  }
+  /*
+   * Keep the alias only if it normalizes back to `name`. This rejects
+   * e.g. `font-Size` for `font--size`, and `msTransform` for
+   * `ms-transform` (it is the camelCase form of `-ms-transform`).
+   */
+  return normalizeProp(alias) === name ? alias : name;
 }
 
 /**
