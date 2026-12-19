@@ -227,6 +227,24 @@ export function attr<T extends AnyNode>(
     : getAttr(this[0], name, this.options.xmlMode);
 }
 
+/*
+ * DOM properties that reflect an attribute under a different name.
+ * `htmlFor` only exists on <label> and <output> in browsers; other
+ * elements, and XML documents, keep the regular attribute path.
+ */
+function getPropAlias(
+  el: Element,
+  name: string,
+  xmlMode?: boolean,
+): string | undefined {
+  if (xmlMode) return;
+  if (name === 'className') return 'class';
+  if (name === 'htmlFor' && (el.name === 'label' || el.name === 'output')) {
+    return 'for';
+  }
+  return;
+}
+
 /**
  * Gets a node's prop.
  *
@@ -237,18 +255,12 @@ export function attr<T extends AnyNode>(
  * @param xmlMode - Disable handling of special HTML attributes.
  * @returns The prop's value.
  */
-// DOM properties that reflect an attribute under a different name.
-const propAliases: Record<string, string> = {
-  className: 'class',
-  htmlFor: 'for',
-};
-
 function getProp(
   el: Element,
   name: string,
   xmlMode?: boolean,
 ): string | undefined | boolean | Element[keyof Element] {
-  const alias = propAliases[name];
+  const alias = getPropAlias(el, name, xmlMode);
   if (alias) {
     // Like the DOM, these properties default to the empty string.
     return getAttr(el, alias, xmlMode) ?? '';
@@ -272,9 +284,10 @@ function getProp(
  */
 function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
   if (name === 'tagName' || name === 'nodeName') return;
-  const alias = propAliases[name];
+  const alias = getPropAlias(el, name, xmlMode);
   if (alias) {
-    setAttr(el, alias, value == null ? '' : `${value as string}`);
+    // Like the DOM, the value is stringified (null becomes "null").
+    setAttr(el, alias, `${value as string}`);
     return;
   }
   if (name in el && name !== 'name' && name !== 'type') {

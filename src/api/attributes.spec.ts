@@ -295,25 +295,54 @@ describe('$(...)', () => {
 
     it('(valid key) : should reflect className and htmlFor to their attributes', () => {
       const $doc = load(
-        '<div class="apple"></div><label for="field">Name</label><span></span>',
+        '<div class="apple"></div><label for="field">Name</label>' +
+          '<output for="field"></output><span></span>',
       );
       expect($doc('div').prop('className')).toBe('apple');
       expect($doc('label').prop('htmlFor')).toBe('field');
+      expect($doc('output').prop('htmlFor')).toBe('field');
       // Like the DOM, both default to the empty string when unset.
       expect($doc('span').prop('className')).toBe('');
-      expect($doc('span').prop('htmlFor')).toBe('');
+      expect(load('<label></label>')('label').prop('htmlFor')).toBe('');
+      // `htmlFor` only exists on <label> and <output> in browsers.
+      expect($doc('span').prop('htmlFor')).toBeUndefined();
 
       $doc('div').prop('className', 'pear');
       $doc('label').prop('htmlFor', 'other');
+      $doc('span').prop('htmlFor', 'other');
       expect($doc('div').attr('class')).toBe('pear');
       expect($doc('div').attr('className')).toBeUndefined();
       expect($doc('label').attr('for')).toBe('other');
       expect($doc('label').attr('htmlFor')).toBeUndefined();
+      expect($doc('span').attr('for')).toBeUndefined();
 
-      $doc('div').prop('className', (i, old) => `${old} fruit`);
+      $doc('div').prop('className', (_i, old) => `${old} fruit`);
       expect($doc('div').prop('className')).toBe('pear fruit');
       $doc('div').prop({ className: 'durian' });
       expect($doc('div').attr('class')).toBe('durian');
+
+      // Like the DOM, setting className to null stringifies it.
+      $doc('div').prop('className', null);
+      expect($doc('div').prop('className')).toBe('null');
+
+      // Inherited Object names must not be treated as aliases.
+      expect($doc('div').prop('toString')).not.toBe('');
+      $doc('div').prop('constructor', 'x');
+      expect($doc('div').attr('constructor')).toBeUndefined();
+      expect($doc('div').prop('outerHTML')).not.toContain('[native code]');
+    });
+
+    it('(valid key) : should not reflect className and htmlFor in XML mode', () => {
+      const $xml = load('<label for="field" class="apple" />', {
+        xml: true,
+      });
+      expect($xml('label').prop('className')).toBeUndefined();
+      expect($xml('label').prop('htmlFor')).toBeUndefined();
+
+      $xml('label').prop('className', 'pear');
+      $xml('label').prop('htmlFor', 'other');
+      expect($xml('label').attr('class')).toBe('apple');
+      expect($xml('label').attr('for')).toBe('field');
     });
 
     it('(key, value) : should not set the read-only tagName and nodeName aliases', () => {
