@@ -345,6 +345,16 @@ describe('$(...)', () => {
       expect(list[1]).toBe('b');
       expect(list.contains('a')).toBe(true);
       expect(list.contains('c')).toBe(false);
+      // Contains() validates tokens like the mutating methods do.
+      expect(() => list.contains('')).toThrowError(
+        expect.objectContaining({ name: 'SyntaxError' }),
+      );
+      expect(() => list.contains('a b')).toThrowError(
+        expect.objectContaining({ name: 'InvalidCharacterError' }),
+      );
+      expect(() => list.contains('a\tb')).toThrowError(
+        expect.objectContaining({ name: 'InvalidCharacterError' }),
+      );
       expect([...list]).toEqual(['a', 'b']);
       expect(list.value).toBe('a b');
       expect(list.toString()).toBe('a b');
@@ -419,6 +429,18 @@ describe('$(...)', () => {
       expect(iterator.next()).toEqual({ value: 'c', done: false });
       expect(iterator.next()).toEqual({ value: 'z', done: false });
       expect(iterator.next().done).toBe(true);
+
+      /*
+       * Direct attribute changes between steps are observed too (the
+       * parsed-token cache invalidates when the raw value changes).
+       */
+      $doc('output').attr('for', 'a b c');
+      const live = list[Symbol.iterator]();
+      expect(live.next()).toEqual({ value: 'a', done: false });
+      $doc('output').attr('for', 'a x');
+      expect(live.next()).toEqual({ value: 'x', done: false });
+      expect(live.next().done).toBe(true);
+      expect([...list]).toEqual(['a', 'x']);
 
       // The setter callback receives the token list on <output>.
       $doc('output').attr('for', 'a b');

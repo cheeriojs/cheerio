@@ -296,6 +296,15 @@ function validateToken(token: string): void {
 class AttributeTokenList implements TokenListProp {
   // The proxy handed to callers, so callbacks receive the same object.
   private proxyRef?: TokenListProp;
+  /*
+   * Parsed-token cache, keyed by the resolved attribute name and its raw
+   * value. Every access re-reads the attribute and only reparses when it
+   * changed, so iteration stays live (mutations between steps are
+   * observed) without reparsing on every step.
+   */
+  private cacheName?: string;
+  private cacheRaw?: string;
+  private cacheTokens?: string[];
 
   constructor(
     private readonly el: Element,
@@ -306,13 +315,26 @@ class AttributeTokenList implements TokenListProp {
     return resolveAttributeName(this.el, this.attrName);
   }
 
-  private tokens(): string[] {
-    const raw = getAttr(this.el, this.resolvedAttrName(), false) ?? '';
-    return [...new Set(raw.split(rhtmlSpaces).filter(Boolean))];
+  private tokens(): readonly string[] {
+    const name = this.resolvedAttrName();
+    const raw = getAttr(this.el, name, false) ?? '';
+    if (this.cacheTokens && this.cacheName === name && this.cacheRaw === raw) {
+      return this.cacheTokens;
+    }
+    const tokens = [...new Set(raw.split(rhtmlSpaces).filter(Boolean))];
+    this.cacheName = name;
+    this.cacheRaw = raw;
+    this.cacheTokens = tokens;
+    return tokens;
   }
 
   private write(tokens: string[]): void {
-    setAttr(this.el, this.resolvedAttrName(), tokens.join(' '));
+    const name = this.resolvedAttrName();
+    const raw = tokens.join(' ');
+    setAttr(this.el, name, raw);
+    this.cacheName = name;
+    this.cacheRaw = raw;
+    this.cacheTokens = [...tokens];
   }
 
   attachProxy(list: TokenListProp): void {
@@ -336,12 +358,13 @@ class AttributeTokenList implements TokenListProp {
   }
 
   contains(token: string): boolean {
+    validateToken(token);
     return this.tokens().includes(token);
   }
 
   add(...tokens: string[]): void {
     for (const token of tokens) validateToken(token);
-    const current = this.tokens();
+    const current = [...this.tokens()];
     for (const token of tokens) {
       if (!current.includes(token)) current.push(token);
     }
@@ -368,7 +391,7 @@ class AttributeTokenList implements TokenListProp {
   replace(oldToken: string, newToken: string): boolean {
     validateToken(oldToken);
     validateToken(newToken);
-    const current = this.tokens();
+    const current = [...this.tokens()];
     const index = current.indexOf(oldToken);
     if (index === -1) return false;
     if (oldToken === newToken) {
