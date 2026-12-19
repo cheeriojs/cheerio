@@ -1,5 +1,11 @@
 import { createServer, type RequestListener, type Server } from 'node:http';
 import { Writable } from 'node:stream';
+import {
+  Agent,
+  getGlobalDispatcher,
+  interceptors,
+  setGlobalDispatcher,
+} from 'undici';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as cheerio from './index.js';
 
@@ -290,5 +296,69 @@ describe('fromURL', () => {
       `http://localhost:${port}/dir/link`,
     );
     expect($('#rooted').prop('href')).toBe(`http://localhost:${port}/link`);
+  });
+
+  it('should ignore `requestOptions.origin` and fetch from the requested URL', async () => {
+    let otherOriginHit = false;
+    const expectedPort = await createTestServer(
+      'text/html',
+      '<p>expected origin</p><a href="link">expected</a>',
+    );
+    const otherPort = await createTestServer(
+      'text/html',
+      '<p>other origin</p><a href="link">other</a>',
+      (_req, res) => {
+        otherOriginHit = true;
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end('<p>other origin</p><a href="link">other</a>');
+      },
+    );
+
+    const $ = await cheerio.fromURL(
+      `http://localhost:${expectedPort}/dir/page`,
+      {
+        requestOptions: {
+          method: 'GET',
+          origin: `http://localhost:${otherPort}`,
+        },
+      },
+    );
+
+    expect(otherOriginHit).toBe(false);
+    expect($('p').text()).toBe('expected origin');
+    expect($('a').prop('href')).toBe(
+      `http://localhost:${expectedPort}/dir/link`,
+    );
+  });
+
+  it('should preserve redirected `baseURI` when the global dispatcher already composes a redirect interceptor', async () => {
+    const targetPort = await createTestServer(
+      'text/html',
+      '<p>target origin</p><a href="page">target</a>',
+    );
+    const originPort = await createTestServer('text/html', '', (_req, res) => {
+      res.writeHead(302, {
+        Location: `http://localhost:${targetPort}/final/path`,
+      });
+      res.end();
+    });
+
+    const originalDispatcher = getGlobalDispatcher();
+    const customDispatcher = new Agent().compose(
+      interceptors.redirect({ maxRedirections: 5 }),
+    );
+    setGlobalDispatcher(customDispatcher);
+
+    try {
+      const $ = await cheerio.fromURL(`http://localhost:${originPort}/start`);
+
+      expect($('p').text()).toBe('target origin');
+      expect($('a').prop('href')).toBe(
+        `http://localhost:${targetPort}/final/page`,
+      );
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
+      await customDispatcher.close();
+    }
   });
 });
