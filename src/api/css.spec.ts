@@ -337,6 +337,36 @@ describe('$(...)', () => {
       expect(el2.attr('style')).toBe('color: red;');
     });
 
+    it('(prop, val): should read and clear capitalized vendor declarations', () => {
+      const el = cheerio(
+        '<li style="WebkitTransform: none; MozTransform: none; ' +
+          'MsTransform: none; color: red">',
+      );
+      expect(el.css('-webkit-transform')).toBe('none');
+      expect(el.css('webkitTransform')).toBe('none');
+      expect(el.css(['-moz-transform', '-ms-transform'])).toStrictEqual({
+        '-moz-transform': 'none',
+        '-ms-transform': 'none',
+      });
+      el.css('-webkit-transform', (_i, old) => {
+        expect(old).toBe('none');
+        return 'rotate(1deg)';
+      });
+      expect(el.attr('style')).not.toContain('WebkitTransform');
+      expect(el.css('-webkit-transform')).toBe('rotate(1deg)');
+      el.css('-moz-transform', '');
+      el.css('msTransform', '');
+      expect(el.attr('style')).toBe(
+        'color: red; -webkit-transform: rotate(1deg);',
+      );
+
+      const el2 = cheerio('<li style="WebkitTransform: none; color: red">');
+      el2.css('webkitTransform', 'rotate(2deg)');
+      expect(el2.attr('style')).toBe(
+        'color: red; -webkit-transform: rotate(2deg);',
+      );
+    });
+
     it('(prop): should not alias names that do not round-trip', () => {
       const el = cheerio('<li style="font-Size: 10px; color: red">');
       expect(el.css('font--size')).toBeUndefined();

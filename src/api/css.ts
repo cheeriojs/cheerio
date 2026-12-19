@@ -122,19 +122,25 @@ function setCss(
     const styles = parse(el.attribs['style']);
     const name = normalizeProp(prop);
 
-    const alternate = camelCaseName(name);
+    const alternates = camelCaseNames(name);
     const val =
       typeof value === 'function'
-        ? value.call(el, idx, styles[prop] ?? styles[name] ?? styles[alternate])
+        ? value.call(
+            el,
+            idx,
+            styles[prop] ?? styles[name] ?? alternateValue(styles, alternates),
+          )
         : value;
 
     if (val === '') {
       delete styles[name];
       delete styles[prop];
-      delete styles[alternate];
+      for (const alternate of alternates) delete styles[alternate];
     } else if (val != null) {
       if (name !== prop) delete styles[prop];
-      if (alternate !== name) delete styles[alternate];
+      for (const alternate of alternates) {
+        if (alternate !== name) delete styles[alternate];
+      }
       styles[name] = val;
     }
 
@@ -177,13 +183,20 @@ function getCss(
   const styles = parse(el.attribs['style']);
   if (typeof prop === 'string') {
     const name = normalizeProp(prop);
-    return styles[prop] ?? styles[name] ?? styles[camelCaseName(name)];
+    return (
+      styles[prop] ??
+      styles[name] ??
+      alternateValue(styles, camelCaseNames(name))
+    );
   }
   if (Array.isArray(prop)) {
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
       const name = normalizeProp(item);
-      const value = styles[item] ?? styles[name] ?? styles[camelCaseName(name)];
+      const value =
+        styles[item] ??
+        styles[name] ??
+        alternateValue(styles, camelCaseNames(name));
       if (value != null) {
         if (item === '__proto__') {
           // A plain write to `__proto__` would set the prototype.
@@ -233,24 +246,29 @@ function normalizeProp(prop: string): string {
 }
 
 /**
- * The camelCase spelling of a hyphenated property name, as an earlier
- * `css()` call may have written it into the `style` attribute. Reads fall
- * back to it and writes remove it, whichever spelling the caller used.
+ * The camelCase spellings of a hyphenated property name, as an earlier
+ * `css()` call may have written them into the `style` attribute. Reads
+ * fall back to them and writes remove them, whichever spelling the
+ * caller used. Vendor prefixes have two spellings (`webkitTransform`
+ * and the legacy `WebkitTransform`); both are kept.
  *
  * @private
  * @param name - Hyphenated name of the property.
- * @returns The camelCase spelling.
+ * @returns The camelCase spellings.
  */
-function camelCaseName(name: string): string {
-  if (name.startsWith('--')) return name;
-  if (name === 'float') return 'cssFloat';
+function camelCaseNames(name: string): string[] {
+  if (name.startsWith('--')) return [name];
+  if (name === 'float') return ['cssFloat'];
   const camel = name.replace(rhyphenLower, (_match, letter: string) =>
     letter.toUpperCase(),
   );
   /*
    * Vendor prefixes camelCase with a lowercase vendor name:
    * `-ms-transform` -> `msTransform`, `-webkit-transform` ->
-   * `webkitTransform`, `-moz-transform` -> `mozTransform`.
+   * `webkitTransform`, `-moz-transform` -> `mozTransform`. The
+   * capitalized forms (`MsTransform`, `WebkitTransform`,
+   * `MozTransform`) normalize to the same property, so declarations
+   * written with them are aliases too.
    */
   let alias = camel;
   if (name.startsWith('-ms-') && camel.startsWith('Ms')) {
@@ -261,11 +279,30 @@ function camelCaseName(name: string): string {
     alias = `moz${camel.slice(3)}`;
   }
   /*
-   * Keep the alias only if it normalizes back to `name`. This rejects
+   * Keep an alias only if it normalizes back to `name`. This rejects
    * e.g. `font-Size` for `font--size`, and `msTransform` for
    * `ms-transform` (it is the camelCase form of `-ms-transform`).
    */
-  return normalizeProp(alias) === name ? alias : name;
+  const names = [...new Set([alias, camel])].filter(
+    (candidate) => normalizeProp(candidate) === name,
+  );
+  return names.length > 0 ? names : [name];
+}
+
+/**
+ * The value of the first alternate spelling present in `styles`.
+ *
+ * @private
+ * @param styles - Parsed styles.
+ * @param alternates - Alternate spellings to look up.
+ * @returns The value, if any alternate is present.
+ */
+function alternateValue(
+  styles: Record<string, string>,
+  alternates: string[],
+): string | undefined {
+  const alternate = alternates.find((candidate) => candidate in styles);
+  return alternate === undefined ? undefined : styles[alternate];
 }
 
 /**
