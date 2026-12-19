@@ -396,6 +396,53 @@ describe('$(...)', () => {
       expect(empty.value).toBe('field');
     });
 
+    it('(valid key) : should reflect case-preserved class and for attributes', () => {
+      const $doc = load(
+        '<div CLASS="apple"></div><label FOR="field">Name</label>' +
+          '<output FOR="a b"></output><span></span>',
+        {
+          xml: {
+            xmlMode: false,
+            lowerCaseAttributeNames: false,
+          },
+        },
+      );
+
+      expect($doc('div').prop('className')).toBe('apple');
+      expect($doc('label').prop('htmlFor')).toBe('field');
+
+      $doc('div').prop('className', 'pear');
+      $doc('label').prop('htmlFor', 'other');
+      expect($doc('div').attr('CLASS')).toBe('pear');
+      expect($doc('div').attr('class')).toBeUndefined();
+      expect($doc('label').attr('FOR')).toBe('other');
+      expect($doc('label').attr('for')).toBeUndefined();
+
+      const list = $doc('output').prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+      expect(list.value).toBe('a b');
+      list.add('c');
+      expect($doc('output').attr('FOR')).toBe('a b c');
+      expect($doc('output').attr('for')).toBeUndefined();
+
+      $doc('output').prop('htmlFor', 'p q');
+      expect($doc('output').attr('FOR')).toBe('p q');
+      expect($doc('output').attr('for')).toBeUndefined();
+
+      // Attributes that do not exist yet use the canonical lowercase name.
+      $doc('span').prop('className', 'new');
+      expect($doc('span').attr('class')).toBe('new');
+      const $label = load('<label></label>', {
+        xml: {
+          xmlMode: false,
+          lowerCaseAttributeNames: false,
+        },
+      });
+      $label('label').prop('htmlFor', 'field');
+      expect($label('label').attr('for')).toBe('field');
+    });
+
     it('(valid key) : should not reflect className and htmlFor in XML mode', () => {
       const $xml = load('<label for="field" class="apple" />', {
         xml: true,

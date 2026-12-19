@@ -256,6 +256,24 @@ function tokenError(name: string, message: string): Error {
   return err;
 }
 
+/*
+ * HTML attribute names are ASCII case-insensitive, but htmlparser2 can be
+ * configured to preserve their original case. Resolve a canonical name to
+ * the existing attribute's actual key so reflection does not miss it or
+ * create a second attribute that differs only by case.
+ */
+function resolveAttributeName(el: Element, canonicalName: string): string {
+  if (!el.attribs || Object.hasOwn(el.attribs, canonicalName)) {
+    return canonicalName;
+  }
+
+  return (
+    Object.keys(el.attribs).find(
+      (name) => name.toLowerCase() === canonicalName,
+    ) ?? canonicalName
+  );
+}
+
 function validateToken(token: string): void {
   if (token === '') {
     throw tokenError('SyntaxError', 'The token provided must not be empty.');
@@ -274,13 +292,17 @@ class AttributeTokenList implements TokenListProp {
     private readonly attrName: string,
   ) {}
 
+  private resolvedAttrName(): string {
+    return resolveAttributeName(this.el, this.attrName);
+  }
+
   private tokens(): string[] {
-    const raw = getAttr(this.el, this.attrName, false) ?? '';
+    const raw = getAttr(this.el, this.resolvedAttrName(), false) ?? '';
     return [...new Set(raw.split(rhtmlSpaces).filter(Boolean))];
   }
 
   private write(tokens: string[]): void {
-    setAttr(this.el, this.attrName, tokens.join(' '));
+    setAttr(this.el, this.resolvedAttrName(), tokens.join(' '));
   }
 
   get length(): number {
@@ -288,11 +310,11 @@ class AttributeTokenList implements TokenListProp {
   }
 
   get value(): string {
-    return getAttr(this.el, this.attrName, false) ?? '';
+    return getAttr(this.el, this.resolvedAttrName(), false) ?? '';
   }
 
   set value(value: string) {
-    setAttr(this.el, this.attrName, `${value}`);
+    setAttr(this.el, this.resolvedAttrName(), `${value}`);
   }
 
   item(index: number): string | null {
@@ -395,9 +417,9 @@ function getPropAlias(
   xmlMode?: boolean,
 ): string | undefined {
   if (xmlMode) return;
-  if (name === 'className') return 'class';
+  if (name === 'className') return resolveAttributeName(el, 'class');
   if (name === 'htmlFor' && (el.name === 'label' || el.name === 'output')) {
-    return 'for';
+    return resolveAttributeName(el, 'for');
   }
   return;
 }
