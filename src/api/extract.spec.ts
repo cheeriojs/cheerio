@@ -33,6 +33,23 @@ describe('$.extract', () => {
     expect(simpleExtract).toStrictEqual({ foo: undefined });
   });
 
+  it('should preserve Object.prototype member names as result keys', () => {
+    const $ = load(fixtures.eleven);
+    const $root = $.root();
+    const map: Record<string, string | [string]> = {
+      ['__proto__']: ['.red'] as [string],
+      ['constructor']: '.sel',
+    };
+
+    const result = $root.extract(map);
+    expect(Object.hasOwn(result, '__proto__')).toBe(true);
+    expect(
+      Object.getOwnPropertyDescriptor(result, '__proto__')?.value,
+    ).toStrictEqual(['Four', 'Five', 'Nine']);
+    expect(Object.hasOwn(result, 'constructor')).toBe(true);
+    expect(result['constructor']).toBe('Three');
+  });
+
   it('should extract values for existing selectors', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();

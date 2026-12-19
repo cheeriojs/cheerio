@@ -53,6 +53,19 @@ function getExtractDescr(
   };
 }
 
+function setResult(
+  ret: Record<string, unknown>,
+  key: string,
+  value: unknown,
+): void {
+  Object.defineProperty(ret, key, {
+    value,
+    enumerable: true,
+    configurable: true,
+    writable: true,
+  });
+}
+
 /**
  * Extract multiple values from a document, and store them in an object.
  *
@@ -82,13 +95,17 @@ export function extract<M extends ExtractMap, T extends AnyNode>(
           : (el: Element) => this._make(el).extract(value);
 
     if (isArray) {
-      ret[key] = this._findBySelector(selector, Number.POSITIVE_INFINITY)
-        .toArray()
-        .map((el) => fn(el, key, ret))
-        .filter((value) => value != null);
+      setResult(
+        ret,
+        key,
+        this._findBySelector(selector, Number.POSITIVE_INFINITY)
+          .toArray()
+          .map((el) => fn(el, key, ret))
+          .filter((value) => value != null),
+      );
     } else {
       const $ = this._findBySelector(selector, 1);
-      ret[key] = $.length > 0 ? fn($[0], key, ret) : undefined;
+      setResult(ret, key, $.length > 0 ? fn($[0], key, ret) : undefined);
     }
   }
 
