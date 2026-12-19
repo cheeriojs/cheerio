@@ -231,10 +231,6 @@ describe('$(...)', () => {
           }
         },
       },
-      {
-        name: 'setting an ancestor as the content of the elements',
-        move: (doc: CheerioAPI) => doc('div').html(doc('div').first()),
-      },
     ])('should stay linear when $name of a deep chain', ({ move }) => {
       const length = 1000;
       const doc = load(
@@ -306,7 +302,7 @@ describe('$(...)', () => {
         name: 'setting the content of',
         move: (doc: CheerioAPI, targets: Cheerio<Element>) =>
           targets.html(doc('<b><i></i></b>')),
-        inserted: 1,
+        inserted: 2,
       },
       {
         name: 'replacing',
@@ -416,7 +412,7 @@ describe('$(...)', () => {
       {
         name: 'setting their content to one node without children',
         move: (doc: CheerioAPI) => doc('p').html(doc('<b></b>')),
-        expected: '<p></p><p><b></b></p>',
+        expected: '<p><b></b></p><p><b></b></p>',
       },
     ])('should not read above the targets when $name', ({ move, expected }) => {
       const doc = load('<main><p>1</p><p>2</p></main>');
@@ -2309,6 +2305,59 @@ describe('$(...)', () => {
       expect(tested).toBe(3);
     });
 
+    it('(Cheerio object) : should copy the content for each element in selection', () => {
+      const $fruits = $('li');
+      const $durian = $('<div class="durian">Durian</div>');
+      $fruits.html($durian);
+      expect($('.durian')).toHaveLength(3);
+      $fruits.each(function () {
+        expect($(this).children()).toHaveLength(1);
+        expect($(this).html()).toBe('<div class="durian">Durian</div>');
+      });
+      // The last target receives the original node
+      expect($fruits.last().children()[0]).toBe($durian[0]);
+    });
+
+    it('(Cheerio object) : should move the content into the last target with children', () => {
+      const $text = load('<div></div>TEXT<p><b>moved</b></p>');
+      const $b = $text('b');
+
+      $text('body').contents().slice(0, 2).html($b);
+
+      expect($text('div').children()[0]).toBe($b[0]);
+      expect($text('p').children()).toHaveLength(0);
+    });
+
+    it('(Cheerio object) : should copy content into earlier targets it contains', () => {
+      const $nested = load(
+        '<section><p id="a"></p><p id="b"></p><p id="c"></p>TEXT</section>',
+      );
+      const supplied = $nested('body').html();
+
+      $nested('section').contents().html($nested('section'));
+
+      /*
+       * `#a` and `#b` receive copies of the content as supplied. The original
+       * contains `#c`, so `#c` is skipped.
+       */
+      expect($nested('body').html()).toBe(
+        `<section><p id="a">${supplied}</p><p id="b">${supplied}</p><p id="c"></p>TEXT</section>`,
+      );
+    });
+
+    it('(Cheerio object) : should keep children linked to their target when copying throws', () => {
+      const $doc = load('<p><b></b></p><p></p>');
+      const $content = $doc('<i><u></u></i>');
+      Object.defineProperty($content.find('u')[0], 'attribs', {
+        get() {
+          throw new Error('copy');
+        },
+      });
+
+      expect(() => $doc('p').html($content)).toThrow('copy');
+      expect($doc('b')[0].parent).toBe($doc('p')[0]);
+    });
+
     it('(html) : should skip text nodes', () => {
       const $text = load(mixedText);
       const $body = $text($text('body')[0].children);
@@ -2345,7 +2394,7 @@ describe('$(...)', () => {
 
     it('(fn) : should set html from the function return value', () => {
       const doc = load('<div><b>x</b></div><div><i>y</i></div>', {}, false);
-      const seen: [number, string][] = [];
+      const seen: [number, string | null][] = [];
       const thisValues: AnyNode[] = [];
 
       doc('div').html(function (i, oldHtml) {
@@ -2364,13 +2413,44 @@ describe('$(...)', () => {
       );
     });
 
-    it('(fn) : should skip text nodes', () => {
+    it('(fn) : should call the function for text nodes but skip writing to them', () => {
       const $text = load(mixedText);
       const $body = $text($text('body')[0].children);
+      const seen: [number, string | null][] = [];
+      const thisValues: AnyNode[] = [];
 
-      $body.html((i, oldHtml) => `${oldHtml}${i}`);
+      $body.html(function (i, oldHtml) {
+        seen.push([i, oldHtml]);
+        thisValues.push(this);
+        return `${oldHtml}${i}`;
+      });
 
+      expect(seen).toStrictEqual([
+        [0, '1'],
+        [1, null],
+        [2, '2'],
+      ]);
+      expect(thisValues).toStrictEqual($body.get());
+      expect(thisValues[1].type).toBe('text');
       expect($text('body').html()).toBe('<a>10</a>TEXT<b>22</b>');
+    });
+
+    it('(fn) : should empty the element on null and skip it on undefined', () => {
+      const doc = load(
+        '<div><b>x</b></div><div><i>y</i></div><div><u>z</u></div>',
+        {},
+        false,
+      );
+
+      doc('div').html((i) => {
+        if (i === 0) return null;
+        if (i === 1) return;
+        return '<span>2</span>';
+      });
+
+      expect(doc.html()).toBe(
+        '<div></div><div><i>y</i></div><div><span>2</span></div>',
+      );
     });
 
     it('(script value) : should add content as text', () => {
