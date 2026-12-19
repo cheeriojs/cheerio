@@ -12,6 +12,13 @@ const rcamelCase = /[a-z][A-Z]/;
  * are plain property names and must not match.
  */
 const roperaPrefix = /^O[A-Z][a-z]/;
+/*
+ * Capitalized vendor names (`WebkitTransform`, `MozTransform`,
+ * `MsTransform`, `KhtmlTransform`); other PascalCase names are not
+ * vendor names and must not gain a leading dash.
+ */
+const rcapitalizedVendor = /^(?:Webkit|Moz|Ms|Khtml)[A-Z]/;
+const rcapitalized = /^[A-Z]/;
 const rhyphenLower = /-([a-z])/g;
 
 /**
@@ -222,7 +229,8 @@ function getCss(
  * well as hyphenated ones (`font-size`). Only names that mix lower and upper
  * case are converted, and already-hyphenated names are left unchanged, so
  * names that worked before (`FONT-SIZE`, `font-Size`, `font-sIze`,
- * `COLOR`) keep working as-is; custom properties (`--my-color`) are
+ * `COLOR`, `FontSize`) keep working as-is; only capitalized vendor
+ * names (`WebkitTransform`) gain the leading dash; custom properties (`--my-color`) are
  * case-sensitive and are left untouched.
  *
  * @private
@@ -233,7 +241,10 @@ function normalizeProp(prop: string): string {
   if (
     prop.startsWith('--') ||
     prop.includes('-') ||
-    !(rcamelCase.test(prop) || roperaPrefix.test(prop))
+    !(rcamelCase.test(prop) || roperaPrefix.test(prop)) ||
+    (rcapitalized.test(prop) &&
+      !rcapitalizedVendor.test(prop) &&
+      !roperaPrefix.test(prop))
   ) {
     return prop;
   }

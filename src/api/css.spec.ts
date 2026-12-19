@@ -367,6 +367,23 @@ describe('$(...)', () => {
       );
     });
 
+    it('(prop, val): should not hyphenate PascalCase names into vendor names', () => {
+      /*
+       * Only capitalized vendor names (`WebkitTransform`) take a leading
+       * dash. A PascalCase name that worked before (`FontSize`) must keep
+       * its exact spelling instead of becoming the bogus `-font-size`.
+       */
+      const el = cheerio('<li style="FontSize: 9px; color: red">');
+      expect(el.css('FontSize')).toBe('9px');
+      el.css('FontSize', '12px');
+      expect(el.attr('style')).toBe('FontSize: 12px; color: red;');
+      expect(el.css('font-size')).toBeUndefined();
+      el.css('BackgroundColor', 'blue');
+      expect(el.attr('style')).toContain('BackgroundColor: blue;');
+      el.css('FontSize', '');
+      expect(el.attr('style')).not.toContain('FontSize');
+    });
+
     it('(prop): should not alias names that do not round-trip', () => {
       const el = cheerio('<li style="font-Size: 10px; color: red">');
       expect(el.css('font--size')).toBeUndefined();
