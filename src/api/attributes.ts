@@ -254,6 +254,7 @@ export interface TokenListProp {
   keys(): IterableIterator<number>;
   values(): IterableIterator<string>;
   toString(): string;
+  toJSON(): string;
   [Symbol.iterator](): IterableIterator<string>;
   [index: number]: string | undefined;
 }
@@ -401,7 +402,12 @@ class AttributeTokenList implements TokenListProp {
     const index = current.indexOf(oldToken);
     if (index === -1) return false;
     if (oldToken === newToken) {
-      // Still run the update steps, so duplicates are normalised away.
+      /*
+       * Still run the update steps, so duplicates are normalised away:
+       * replace() runs the update steps whenever the token is present,
+       * serialising the deduplicated token set (DOM spec; jsdom and
+       * browsers rewrite for="a  a b" to for="a b" here).
+       */
       this.write(current);
       return true;
     }
@@ -455,6 +461,10 @@ class AttributeTokenList implements TokenListProp {
   }
 
   toString(): string {
+    return this.value;
+  }
+
+  toJSON(): string {
     return this.value;
   }
 
@@ -552,7 +562,14 @@ function getPropAlias(
 ): string | undefined {
   if (xmlMode) return;
   if (name === 'className') return resolveAttributeName(el, 'class');
-  if (name === 'htmlFor' && (el.name === 'label' || el.name === 'output')) {
+  /*
+   * HTML tag names are ASCII case-insensitive, but htmlparser2 can be
+   * configured with lowerCaseTags: false, preserving e.g. <OUTPUT>.
+   * Normalise before comparing (XML mode returned above and stays
+   * case-sensitive).
+   */
+  const tagName = el.name.toLowerCase();
+  if (name === 'htmlFor' && (tagName === 'label' || tagName === 'output')) {
     return resolveAttributeName(el, 'for');
   }
   return;
@@ -574,7 +591,7 @@ function getProp(
   xmlMode?: boolean,
 ): string | undefined | boolean | Element[keyof Element] | TokenListProp {
   // <output>.htmlFor is a live DOMTokenList, unlike <label>'s string.
-  if (name === 'htmlFor' && el.name === 'output' && !xmlMode) {
+  if (name === 'htmlFor' && !xmlMode && el.name.toLowerCase() === 'output') {
     return getTokenList(el, 'for');
   }
   const alias = getPropAlias(el, name, xmlMode);

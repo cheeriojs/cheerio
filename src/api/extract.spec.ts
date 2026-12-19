@@ -329,8 +329,8 @@ describe('$.extract', () => {
     expectTypeOf(result).toEqualTypeOf<{
       ids: string | TokenListProp | undefined;
     }>();
-    // The token list serialises like a browser DOMTokenList.
-    expect(JSON.stringify(result)).toBe('{"ids":{"0":"a","1":"b"}}');
+    // The token list serialises via toJSON to its attribute value.
+    expect(JSON.stringify(result)).toBe('{"ids":"a b"}');
   });
 
   it('should ignore inherited properties of the map', () => {

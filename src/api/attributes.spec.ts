@@ -1,5 +1,5 @@
 import type { Element } from 'domhandler';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import {
   cheerio,
   chocolates,
@@ -11,6 +11,7 @@ import {
   vegetables,
 } from '../__fixtures__/fixtures.js';
 import { type Cheerio, type CheerioAPI, load } from '../index.js';
+import type { TokenListProp } from './attributes.js';
 
 function withClass(attr: string) {
   return cheerio(`<div class="${attr}"></div>`);
@@ -495,11 +496,14 @@ describe('$(...)', () => {
       });
 
       /*
-       * Serialising exposes only the indices, like a browser DOMTokenList,
-       * and does not reach the element internals (which form a cycle).
+       * `toJSON` returns the attribute value, so serialising does not
+       * reach the element internals (which form a cycle).
        */
-      expect(JSON.stringify(list)).toBe('{"0":"a","1":"b"}');
-      expect(JSON.stringify({ ids: list })).toBe('{"ids":{"0":"a","1":"b"}}');
+      expect(list.toJSON()).toBe('a b');
+      expect(JSON.stringify(list)).toBe('"a b"');
+      expect(JSON.stringify({ ids: list })).toBe('{"ids":"a b"}');
+      expect('01' in list).toBe(false);
+      expect(Object.getOwnPropertyDescriptor(list, '2')).toBeUndefined();
     });
 
     it('(valid key) : token list keeps an absent for attribute absent', () => {
@@ -512,7 +516,9 @@ describe('$(...)', () => {
       expect($doc('output').attr('for')).toBeUndefined();
       list.remove();
       list.add();
+      expect(list.toggle('missing', false)).toBe(false);
       expect($doc('output').attr('for')).toBeUndefined();
+      expect($doc('output').prop('outerHTML')).not.toContain('for=');
 
       // Once present, emptying the set keeps the (empty) attribute.
       list.add('field');
@@ -565,6 +571,59 @@ describe('$(...)', () => {
       });
       $label('label').prop('htmlFor', 'field');
       expect($label('label').attr('for')).toBe('field');
+    });
+
+    it('(valid key) : should reflect htmlFor for uppercase tag names', () => {
+      const $doc = load(
+        '<OUTPUT FOR="a b"></OUTPUT><LABEL FOR="field">Name</LABEL>',
+        {
+          xml: {
+            xmlMode: false,
+            lowerCaseTags: false,
+            lowerCaseAttributeNames: false,
+          },
+        },
+      );
+      const $output = $doc('*').eq(0);
+      const $label = $doc('*').eq(1);
+      expect($label.prop('htmlFor')).toBe('field');
+
+      const list = $output.prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+      expect([...list]).toEqual(['a', 'b']);
+      list.add('c');
+      expect($output.attr('FOR')).toBe('a b c');
+      expect($output.attr('for')).toBeUndefined();
+
+      $label.prop('htmlFor', 'other');
+      expect($label.attr('FOR')).toBe('other');
+      $output.prop('htmlFor', 'p q');
+      expect($output.attr('FOR')).toBe('p q');
+
+      // XML mode stays case-sensitive.
+      const $xml = load('<OUTPUT FOR="a b"></OUTPUT>', { xml: true });
+      expect($xml('*').eq(0).prop('htmlFor')).toBeUndefined();
+    });
+
+    it('(valid key) : catch-all prop typing should include the token list', () => {
+      const $doc = load('<output for="a b"></output>');
+      const name = 'htmlFor' as string;
+      expectTypeOf($doc('output').prop(name)).toEqualTypeOf<
+        string | TokenListProp
+      >();
+      expectTypeOf($doc('output').prop('htmlFor')).toEqualTypeOf<
+        string | TokenListProp | undefined
+      >();
+      const list = $doc('output').prop(name);
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+      expect([...list]).toEqual(['a', 'b']);
+
+      $doc('output').prop(name, (_i, old) =>
+        typeof old === 'string' || !old ? '' : [...old].join('-'),
+      );
+      expect($doc('output').attr('for')).toBe('a-b');
     });
 
     it('(valid key) : should not reflect className and htmlFor in XML mode', () => {
