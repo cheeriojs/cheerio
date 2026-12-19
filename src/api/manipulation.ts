@@ -818,6 +818,79 @@ export function wrapAll<T extends AnyNode>(
   return this;
 }
 
+type SiblingInsertCallback<T extends AnyNode> = (
+  this: AnyNode,
+  i: number,
+  html: T extends ParentNode ? string : string | undefined,
+) => BasicAcceptedElems<AnyNode>;
+
+function _insertSibling<T extends AnyNode>(
+  selection: Cheerio<T>,
+  elems: [SiblingInsertCallback<T>] | BasicAcceptedElems<AnyNode>[],
+  offset: 0 | 1,
+): Cheerio<T> {
+  const lastIdx = selection.length - 1;
+
+  return domEach(selection, (el, i) => {
+    if (!el.parent) {
+      return;
+    }
+
+    const domSrc =
+      typeof elems[0] === 'function'
+        ? (
+            elems[0] as (
+              this: AnyNode,
+              i: number,
+              html: string | undefined,
+            ) => BasicAcceptedElems<AnyNode>
+          ).call(
+            el,
+            i,
+            hasChildren(el) ? selection._render(el.children) : undefined,
+          )
+        : (elems as BasicAcceptedElems<AnyNode>[]);
+
+    const { parent } = el;
+    if (!parent) {
+      return;
+    }
+
+    const siblings: AnyNode[] = parent.children;
+    const index = siblings.indexOf(el);
+
+    // If not found, move on
+    /* istanbul ignore next */
+    if (index === -1) return;
+
+    /*
+     * Inserting the same node again moves it to its last position. Resolve
+     * identities before cloning so each target gets the same sibling order.
+     */
+    const sources = Array.isArray(domSrc) ? domSrc : [domSrc];
+    const insertable = new Map<AnyNode, boolean>();
+    for (const source of sources) {
+      // Strings are already parsed into fresh nodes for each target.
+      const clone = i < lastIdx && typeof source !== 'string';
+      for (const node of selection._makeDomArray(source)) {
+        insertable.delete(node);
+        insertable.set(node, clone);
+      }
+    }
+
+    // Drop the target and its ancestors to avoid creating a cycle.
+    for (let node: AnyNode | null = el; node; node = node.parent) {
+      insertable.delete(node);
+    }
+    if (insertable.size === 0) return;
+
+    const dom = Array.from(insertable, ([node, clone]) =>
+      clone ? cloneNode(node, true) : node,
+    );
+    uniqueSplice(siblings, index + offset, 0, dom, parent);
+  });
+}
+
 /**
  * Insert content next to each element in the set of matched elements.
  *
@@ -842,34 +915,9 @@ export function wrapAll<T extends AnyNode>(
  */
 export function after<T extends AnyNode>(
   this: Cheerio<T>,
-  ...elems:
-    | [(this: AnyNode, i: number, html: string) => BasicAcceptedElems<AnyNode>]
-    | BasicAcceptedElems<AnyNode>[]
+  ...elems: [SiblingInsertCallback<T>] | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
-  const lastIdx = this.length - 1;
-
-  return domEach(this, (el, i) => {
-    if (!(hasChildren(el) && el.parent)) {
-      return;
-    }
-
-    const siblings: AnyNode[] = el.parent.children;
-    const index = siblings.indexOf(el);
-
-    // If not found, move on
-    /* istanbul ignore next */
-    if (index === -1) return;
-
-    const domSrc =
-      typeof elems[0] === 'function'
-        ? elems[0].call(el, i, this._render(el.children))
-        : (elems as BasicAcceptedElems<AnyNode>[]);
-
-    const dom = this._makeDomArray(domSrc, i < lastIdx);
-
-    // Add element after `this` element
-    uniqueSplice(siblings, index + 1, 0, dom, el.parent);
-  });
+  return _insertSibling(this, elems, 1);
 }
 
 /**
@@ -959,34 +1007,9 @@ export function insertAfter<T extends AnyNode>(
  */
 export function before<T extends AnyNode>(
   this: Cheerio<T>,
-  ...elems:
-    | [(this: AnyNode, i: number, html: string) => BasicAcceptedElems<AnyNode>]
-    | BasicAcceptedElems<AnyNode>[]
+  ...elems: [SiblingInsertCallback<T>] | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
-  const lastIdx = this.length - 1;
-
-  return domEach(this, (el, i) => {
-    if (!(hasChildren(el) && el.parent)) {
-      return;
-    }
-
-    const siblings: AnyNode[] = el.parent.children;
-    const index = siblings.indexOf(el);
-
-    // If not found, move on
-    /* istanbul ignore next */
-    if (index === -1) return;
-
-    const domSrc =
-      typeof elems[0] === 'function'
-        ? elems[0].call(el, i, this._render(el.children))
-        : (elems as BasicAcceptedElems<AnyNode>[]);
-
-    const dom = this._makeDomArray(domSrc, i < lastIdx);
-
-    // Add element before `el` element
-    uniqueSplice(siblings, index, 0, dom, el.parent);
-  });
+  return _insertSibling(this, elems, 0);
 }
 
 /**
