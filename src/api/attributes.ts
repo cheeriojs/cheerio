@@ -335,8 +335,17 @@ class AttributeTokenList implements TokenListProp {
     const current = this.tokens();
     const index = current.indexOf(oldToken);
     if (index === -1) return false;
-    current[index] = newToken;
-    this.write([...new Set(current)]);
+    if (oldToken === newToken) return true;
+    if (current.includes(newToken)) {
+      /*
+       * The replacement already exists: remove the old token and keep the
+       * existing token at its position, as DOMTokenList.replace does.
+       */
+      this.write(current.filter((token) => token !== oldToken));
+    } else {
+      current[index] = newToken;
+      this.write(current);
+    }
     return true;
   }
 

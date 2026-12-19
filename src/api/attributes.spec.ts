@@ -359,6 +359,22 @@ describe('$(...)', () => {
       expect(list.toggle('b', true)).toBe(true);
       expect($doc('output').attr('for')).toBe('c b');
 
+      // Replace() with a new token keeps the old token's position.
+      expect(list.replace('c', 'z')).toBe(true);
+      expect($doc('output').attr('for')).toBe('z b');
+      expect(list.replace('missing', 'z')).toBe(false);
+      expect($doc('output').attr('for')).toBe('z b');
+
+      /*
+       * Replace() with an existing token removes the old token and keeps
+       * the existing token at its position (DOMTokenList semantics).
+       */
+      $doc('output').attr('for', 'a x b');
+      expect(list.replace('a', 'b')).toBe(true);
+      expect($doc('output').attr('for')).toBe('x b');
+      expect([...list]).toEqual(['x', 'b']);
+      expect(list.value).toBe('x b');
+
       // Attribute changes are reflected in the same live list.
       $doc('output').attr('for', 'x y');
       expect(list.length).toBe(2);
