@@ -283,7 +283,9 @@ function resolveAttributeName(el: Element, canonicalName: string): string {
   );
 }
 
-function validateToken(token: string): void {
+function validateToken(token: string): string {
+  // DOMString conversion, as browsers apply to DOMTokenList arguments.
+  token = `${token}`;
   if (token === '') {
     throw tokenError('SyntaxError', 'The token provided must not be empty.');
   }
@@ -293,6 +295,7 @@ function validateToken(token: string): void {
       `The token provided ('${token}') contains HTML space characters, which are not valid in tokens.`,
     );
   }
+  return token;
 }
 
 class AttributeTokenList implements TokenListProp {
@@ -307,6 +310,8 @@ class AttributeTokenList implements TokenListProp {
   private cacheName?: string;
   private cacheRaw?: string;
   private cacheTokens?: string[];
+
+  readonly [Symbol.toStringTag] = 'DOMTokenList';
 
   constructor(
     private readonly el: Element,
@@ -362,15 +367,22 @@ class AttributeTokenList implements TokenListProp {
   }
 
   item(index: number): string | null {
-    return this.tokens()[index] ?? null;
+    /*
+     * WebIDL unsigned long conversion: NaN/infinity become 0, fractions
+     * truncate, and the result wraps modulo 2^32.
+     */
+    const truncated = Math.trunc(index);
+    const int = Number.isFinite(truncated) ? truncated : 0;
+    const unsigned = ((int % 2 ** 32) + 2 ** 32) % 2 ** 32;
+    return this.tokens()[unsigned] ?? null;
   }
 
   contains(token: string): boolean {
-    return this.tokens().includes(token);
+    return this.tokens().includes(`${token}`);
   }
 
   add(...tokens: string[]): void {
-    for (const token of tokens) validateToken(token);
+    tokens = tokens.map((token) => validateToken(token));
     const current = [...this.tokens()];
     for (const token of tokens) {
       if (!current.includes(token)) current.push(token);
@@ -379,12 +391,12 @@ class AttributeTokenList implements TokenListProp {
   }
 
   remove(...tokens: string[]): void {
-    for (const token of tokens) validateToken(token);
+    tokens = tokens.map((token) => validateToken(token));
     this.write(this.tokens().filter((token) => !tokens.includes(token)));
   }
 
   toggle(token: string, force?: boolean): boolean {
-    validateToken(token);
+    token = validateToken(token);
     const current = this.tokens();
     const present = current.includes(token);
     if (force === true || (!present && force === undefined)) {
@@ -396,8 +408,8 @@ class AttributeTokenList implements TokenListProp {
   }
 
   replace(oldToken: string, newToken: string): boolean {
-    validateToken(oldToken);
-    validateToken(newToken);
+    oldToken = validateToken(oldToken);
+    newToken = validateToken(newToken);
     const current = [...this.tokens()];
     const index = current.indexOf(oldToken);
     if (index === -1) return false;
@@ -594,8 +606,60 @@ const htmlIntegrationPoints = new Set([
   'mn',
   'ms',
   'mtext',
-  'mglyph',
-  'malignmark',
+]);
+
+/*
+ * Breakout elements leave foreign content in the HTML parser, so parse5
+ * gives them (and their descendants) the HTML namespace even when they
+ * appear inside <svg>/<math>. Htmlparser2 keeps them nested, so the
+ * ancestry walk treats them as HTML. `font` only breaks out with a
+ * `color`, `face` or `size` attribute.
+ */
+const breakoutElements = new Set([
+  'b',
+  'big',
+  'blockquote',
+  'body',
+  'br',
+  'center',
+  'code',
+  'dd',
+  'div',
+  'dl',
+  'dt',
+  'em',
+  'embed',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'head',
+  'hr',
+  'i',
+  'img',
+  'li',
+  'listing',
+  'menu',
+  'meta',
+  'nobr',
+  'ol',
+  'p',
+  'pre',
+  'ruby',
+  's',
+  'small',
+  'span',
+  'strong',
+  'strike',
+  'sub',
+  'sup',
+  'table',
+  'tt',
+  'u',
+  'ul',
+  'var',
 ]);
 
 /*
@@ -617,6 +681,15 @@ function elementKind(el: Element): 'html' | 'svg' | 'mathml' | 'other' {
     const tagName = node.name.toLowerCase();
     if (tagName === 'svg') return 'svg';
     if (tagName === 'math') return 'mathml';
+    if (breakoutElements.has(tagName)) return 'html';
+    if (
+      tagName === 'font' &&
+      Object.keys(node.attribs).some((name) =>
+        ['color', 'face', 'size'].includes(name.toLowerCase()),
+      )
+    ) {
+      return 'html';
+    }
     /*
      * Integration points only change the kind of their descendants:
      * the point itself is still an SVG/MathML element.

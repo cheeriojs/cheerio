@@ -712,6 +712,58 @@ describe('$(...)', () => {
       expect($doc('mi').prop('className')).toBe('n');
     });
 
+    it('(valid key) : should reflect on breakout elements in unnamespaced foreign content', () => {
+      /*
+       * Breakout elements (`div`, `p`, `span`, ...) leave foreign content
+       * in the HTML parser, so parse5 gives them the HTML namespace.
+       * Htmlparser2 keeps them nested under <svg>/<math>; reflection must
+       * still match the namespaced result.
+       */
+      const $doc = loadSlim(
+        '<svg><div class="y"></div><p class="z"></p>' +
+          '<span><label for="field"></label></span><g class="x"></g></svg>' +
+          '<math><div><label for="other"></label></div></math>',
+      );
+      expect($doc('div').eq(0).prop('className')).toBe('y');
+      expect($doc('p').prop('className')).toBe('z');
+      expect($doc('span label').prop('htmlFor')).toBe('field');
+      expect($doc('math label').prop('htmlFor')).toBe('other');
+      // Non-breakout SVG content still does not reflect.
+      expect($doc('g').prop('className')).toBeUndefined();
+      // `mglyph` is not a MathML text integration point.
+      const $math = loadSlim(
+        '<math><mglyph><label for="field"></label></mglyph></math>',
+      );
+      expect($math('label').prop('htmlFor')).toBeUndefined();
+    });
+
+    it('(valid key) : token list converts arguments like DOMTokenList', () => {
+      const $doc = load('<output for="a b"></output>');
+      const list = $doc('output').prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+      // WebIDL unsigned long conversion for item().
+      expect(list.item(1.9)).toBe('b');
+      expect(list.item(Number.NaN)).toBe('a');
+      expect(list.item(-1)).toBeNull();
+      // DOMString conversion for tokens, as JS callers may pass non-strings.
+      const loose = list as unknown as {
+        add(token: unknown): void;
+        contains(token: unknown): boolean;
+        remove(token: unknown): void;
+      };
+      loose.add(123);
+      expect($doc('output').attr('for')).toBe('a b 123');
+      expect(list.item(2)).toBe('123');
+      expect(loose.contains(123)).toBe(true);
+      expect(list.contains('123')).toBe(true);
+      loose.remove(123);
+      expect($doc('output').attr('for')).toBe('a b');
+      expect(Object.prototype.toString.call(list)).toBe(
+        '[object DOMTokenList]',
+      );
+    });
+
     it('(valid key) : string callbacks keep compiling for literal names', () => {
       const $doc = load('<a title="hi"></a>');
       $doc('a').prop('title', (_i, old) => old.toUpperCase());
