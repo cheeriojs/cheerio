@@ -219,6 +219,34 @@ describe('$(...)', () => {
         },
       ]);
     });
+
+    it('() : should exclude disabled options and disabled optgroup options in selects', () => {
+      const $multiForm = cheerio.load(
+        '<form><select name="choice" multiple>' +
+          '<option selected disabled value="a">a</option>' +
+          '<optgroup disabled><option selected value="b">b</option></optgroup>' +
+          '<option selected value="c">c</option>' +
+          '</select></form>',
+      )('form');
+      expect($multiForm.serializeArray()).toStrictEqual([
+        { name: 'choice', value: 'c' },
+      ]);
+
+      const $singleDisabled = cheerio.load(
+        '<form><select name="choice">' +
+          '<option selected disabled value="a">a</option>' +
+          '</select></form>',
+      )('form');
+      expect($singleDisabled.serializeArray()).toStrictEqual([]);
+
+      const $singleDisabledGroup = cheerio.load(
+        '<form><select name="choice">' +
+          '<optgroup disabled><option selected value="b">b</option></optgroup>' +
+          '<option value="c">c</option>' +
+          '</select></form>',
+      )('form');
+      expect($singleDisabledGroup.serializeArray()).toStrictEqual([]);
+    });
   });
 
   describe('.serialize', () => {
@@ -240,6 +268,25 @@ describe('$(...)', () => {
 
     it("() : should encode spaces as +'s", () => {
       expect($('form#spaces').serialize()).toBe('fruit=Blood+orange');
+    });
+
+    it('() : should exclude disabled options and disabled optgroup options in selects', () => {
+      const $multiForm = cheerio.load(
+        '<form><select name="choice" multiple>' +
+          '<option selected disabled value="a">a</option>' +
+          '<optgroup disabled><option selected value="b">b</option></optgroup>' +
+          '<option selected value="c">c</option>' +
+          '</select></form>',
+      )('form');
+      expect($multiForm.serialize()).toBe('choice=c');
+
+      const $singleDisabledGroup = cheerio.load(
+        '<form><select name="choice">' +
+          '<optgroup disabled><option selected value="b">b</option></optgroup>' +
+          '<option value="c">c</option>' +
+          '</select></form>',
+      )('form');
+      expect($singleDisabledGroup.serialize()).toBe('');
     });
   });
 });

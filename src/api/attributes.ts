@@ -742,6 +742,17 @@ export function data<T extends AnyNode>(
   return readData(dataEl, name);
 }
 
+function isOptionDisabled(el: Element): boolean {
+  if ('disabled' in el.attribs) return true;
+  const { parent } = el;
+  return (
+    parent != null &&
+    isTag(parent) &&
+    parent.name === 'optgroup' &&
+    'disabled' in parent.attribs
+  );
+}
+
 /**
  * Method for getting the value of the first element in the matched set (input,
  * select, or textarea). Note: Support for `map`, and `function` has not been
@@ -796,8 +807,9 @@ export function val<T extends AnyNode>(
       return this.text(value as string);
     }
     case 'select': {
+      const isMultiple = this.attr('multiple') != null;
       if (!querying) {
-        if (this.attr('multiple') == null && typeof value === 'object') {
+        if (!isMultiple && typeof value === 'object') {
           return this;
         }
 
@@ -817,19 +829,29 @@ export function val<T extends AnyNode>(
           const optionValue = el.attribs['value'] ?? text(el.children);
           if (values.includes(optionValue)) {
             el.attribs['selected'] = '';
+            if (!isMultiple) break;
           }
         }
 
         return this;
       }
 
-      const option = this._make(element).find('option:selected');
+      const options = this._make(element).find('option:selected').toArray();
 
-      return this.attr('multiple')
-        ? option
-            .toArray()
-            .map((el) => getAttr(el, 'value', this.options.xmlMode) ?? '')
-        : option.attr('value');
+      if (isMultiple) {
+        return options
+          .filter((el) => !isOptionDisabled(el))
+          .map((el) => getAttr(el, 'value', this.options.xmlMode) ?? '');
+      }
+
+      const selected =
+        options.find((el) => 'selected' in el.attribs) ?? options[0];
+
+      if (!selected || isOptionDisabled(selected)) {
+        return;
+      }
+
+      return getAttr(selected, 'value', this.options.xmlMode);
     }
     case 'button':
     case 'input':
