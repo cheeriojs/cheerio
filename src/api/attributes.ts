@@ -531,6 +531,16 @@ function getTokenList(el: Element, attrName: string): TokenListProp {
         // Setters (value) must run on the target, like the getters.
         return Reflect.set(obj, prop, value, obj);
       },
+      preventExtensions() {
+        /*
+         * Like jsdom's DOMTokenList proxy: extension prevention is
+         * refused, so the target stays extensible and the `ownKeys`
+         * invariant (only live indices are reported) keeps holding.
+         * Object.freeze/seal therefore throw instead of leaving a
+         * non-extensible target whose keys cannot be enumerated.
+         */
+        return false;
+      },
       defineProperty() {
         /*
          * No own properties can be defined: a non-configurable key on
@@ -675,7 +685,8 @@ function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
   }
 }
 
-interface StyleProp {
+/** Parsed CSS style object returned by `prop('style')`. */
+export interface StyleProp {
   length: number;
   [key: string]: string | number;
   [index: number]: string;
@@ -856,7 +867,9 @@ export function prop<T extends AnyNode, const K extends string>(
     | ((
         this: Element,
         i: number,
-        prop: 'htmlFor' extends K ? string | TokenListProp | undefined : string,
+        prop: 'htmlFor' extends K
+          ? string | TokenListProp | undefined
+          : string | boolean | Element[keyof Element] | undefined,
       ) => string | boolean),
 ): Cheerio<T>;
 /**
@@ -870,6 +883,43 @@ export function prop<T extends AnyNode, const K extends string>(
   this: Cheerio<T>,
   name: K,
 ): 'htmlFor' extends K ? string | TokenListProp : string;
+/**
+ * Get a property of an element, with a single explicit type argument
+ * (e.g. `prop<Element>('customName')`).
+ *
+ * @param name - The property's name.
+ * @returns The property's value.
+ */
+export function prop<T extends AnyNode>(
+  this: Cheerio<T>,
+  name: string,
+): string | boolean | Element[keyof Element] | TokenListProp | undefined;
+/**
+ * Set a property of an element, with a single explicit type argument
+ * (e.g. `prop<Element>('customName', 'value')`).
+ *
+ * @param name - The property's name.
+ * @param value - Value to set the property to.
+ * @returns The instance itself.
+ */
+export function prop<T extends AnyNode>(
+  this: Cheerio<T>,
+  name: string,
+  value:
+    | string
+    | boolean
+    | null
+    | ((
+        this: Element,
+        i: number,
+        prop:
+          | string
+          | boolean
+          | Element[keyof Element]
+          | TokenListProp
+          | undefined,
+      ) => string | boolean),
+): Cheerio<T>;
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
   name: string | Record<string, string | Element[keyof Element] | boolean>,

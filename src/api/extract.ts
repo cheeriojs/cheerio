@@ -1,6 +1,6 @@
 import type { AnyNode, Element } from 'domhandler';
 import type { Cheerio } from '../cheerio.js';
-import type { TokenListProp } from './attributes.js';
+import type { StyleProp, TokenListProp } from './attributes.js';
 
 type ExtractDescriptorFn = (
   el: Element,
@@ -20,15 +20,33 @@ type ExtractValue = string | ExtractDescriptor | [string | ExtractDescriptor];
 export type ExtractMap = Record<string, ExtractValue>;
 
 /*
- * `prop(value)` returns a token list only for `htmlFor` on <output>, so a
- * literal property name keeps the precise string type. Any value type
- * that permits `htmlFor` (a plain `string`, a template literal type, a
- * union) includes the token list. No value means the `textContent`
- * default.
+ * `prop(value)` returns a token list only for `htmlFor` on <output> and a
+ * style object only for `style`, so a literal property name keeps the
+ * precise string type. Any value type that permits `htmlFor`/`style` (a
+ * plain `string`, a template literal type, a union) includes those types.
  */
 type ExtractedPropValue<U> = 'htmlFor' extends U
-  ? string | TokenListProp | undefined
-  : string | undefined;
+  ? 'style' extends U
+    ? string | TokenListProp | StyleProp | undefined
+    : string | TokenListProp | undefined
+  : 'style' extends U
+    ? string | StyleProp | undefined
+    : string | undefined;
+
+/*
+ * The result for a descriptor `value`. An absent/undefined value falls
+ * back to the `textContent` default at runtime, so `undefined` in the
+ * declared type contributes `string | undefined`. Distributes over
+ * unions, so optional values (`value?: 'htmlFor'`, `value?: string`,
+ * optional callbacks/nested maps) keep their possible result types.
+ */
+type ExtractedDescriptorValue<U> = U extends undefined
+  ? string | undefined
+  : U extends ExtractMap
+    ? ExtractedMap<U> | undefined
+    : U extends ExtractDescriptorFn
+      ? ReturnType<U> | undefined
+      : ExtractedPropValue<U>;
 
 type ExtractedValue<V extends ExtractValue> = V extends readonly [
   string | ExtractDescriptor,
@@ -43,8 +61,11 @@ type ExtractedValue<V extends ExtractValue> = V extends readonly [
           : U extends ExtractDescriptorFn
             ? ReturnType<U> | undefined
             : ExtractedPropValue<U>
-        : // No value: the `textContent` default.
-          string | undefined
+        : 'value' extends keyof V
+          ? // Optional value: may be absent (textContent default) or present.
+            ExtractedDescriptorValue<V['value']>
+          : // No value: the `textContent` default.
+            string | undefined
       : never;
 
 /** Result type computed from an {@link ExtractMap}. */

@@ -684,6 +684,34 @@ describe('$(...)', () => {
       expect([...list]).toEqual(['b', 'c']);
     });
 
+    it('(valid key) : token list refuses extension prevention like jsdom', () => {
+      const $doc = load('<output for="a b"></output>');
+      const list = $doc('output').prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+
+      expect(() => Object.preventExtensions(list)).toThrowError(TypeError);
+      expect(() => Object.freeze(list)).toThrowError(TypeError);
+      expect(() => Object.seal(list)).toThrowError(TypeError);
+      // The target stayed extensible, so enumeration keeps working.
+      expect(Object.isExtensible(list)).toBe(true);
+      expect(Object.keys(list)).toEqual(['0', '1']);
+      expect({ ...list }).toEqual({ 0: 'a', 1: 'b' });
+      list.add('c');
+      expect(Object.keys(list)).toEqual(['0', '1', '2']);
+    });
+
+    it('(valid key) : single-type-argument prop overloads compile', () => {
+      const $doc = load('<div customname="v"></div>');
+      expect($doc('div').prop<Element>('customname')).toBe('v');
+      $doc('div').prop<Element>('customname', 'w');
+      expect($doc('div').prop<Element>('customname')).toBe('w');
+      $doc('div').prop<Element>('customname', (_i, old) =>
+        typeof old === 'string' ? `${old}!` : 'x',
+      );
+      expect($doc('div').attr('customname')).toBe('w!');
+    });
+
     it('(valid key) : literal prop names keep their string type', () => {
       const $doc = load('<a href="/x"></a><output for="a"></output>');
       expectTypeOf($doc('a').prop('href')).toEqualTypeOf<string | undefined>();

@@ -1,7 +1,8 @@
+import type { Element } from 'domhandler';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import * as fixtures from '../__fixtures__/fixtures.js';
 import { load } from '../load-parse.js';
-import type { TokenListProp } from './attributes.js';
+import type { StyleProp, TokenListProp } from './attributes.js';
 
 interface RedSelObject {
   red: string | undefined;
@@ -332,7 +333,9 @@ describe('$.extract', () => {
     const value = 'htmlFor' as string;
     expectTypeOf(
       $.extract({ ids: { selector: 'output', value } }),
-    ).toEqualTypeOf<{ ids: string | TokenListProp | undefined }>();
+    ).toEqualTypeOf<{
+      ids: string | TokenListProp | StyleProp | undefined;
+    }>();
     const templated = 'htmlFor' as `html${string}`;
     expectTypeOf(
       $.extract({ ids: { selector: 'output', value: templated } }),
@@ -340,6 +343,53 @@ describe('$.extract', () => {
     expect(
       JSON.stringify($.extract({ ids: { selector: 'output', value } })),
     ).toBe('{"ids":"a b"}');
+  });
+
+  it('should type style and optional descriptor values precisely', () => {
+    const $ = load('<output for="a b" style="color: red">text</output>');
+    expectTypeOf(
+      $.extract({ css: { selector: 'output', value: 'style' } }),
+    ).toEqualTypeOf<{ css: string | StyleProp | undefined }>();
+
+    const optionalHtmlFor: { selector: string; value?: 'htmlFor' } = {
+      selector: 'output',
+      value: 'htmlFor',
+    };
+    expectTypeOf($.extract({ ids: optionalHtmlFor })).toEqualTypeOf<{
+      ids: string | TokenListProp | undefined;
+    }>();
+
+    const optionalString: { selector: string; value?: string } = {
+      selector: 'output',
+      value: 'htmlFor',
+    };
+    expectTypeOf($.extract({ ids: optionalString })).toEqualTypeOf<{
+      ids: string | TokenListProp | StyleProp | undefined;
+    }>();
+
+    const optionalFn: {
+      selector: string;
+      value?: (el: Element) => number;
+    } = { selector: 'output', value: () => 1 };
+    expectTypeOf($.extract({ n: optionalFn })).toEqualTypeOf<{
+      n: string | number | undefined;
+    }>();
+
+    const optionalNested: {
+      selector: string;
+      value?: { inner: string };
+    } = { selector: 'output', value: { inner: 'output' } };
+    expectTypeOf($.extract({ o: optionalNested })).toEqualTypeOf<{
+      o: string | { inner: string | undefined } | undefined;
+    }>();
+
+    // No value key at all: the textContent default stays a string.
+    expectTypeOf($.extract({ t: { selector: 'output' } })).toEqualTypeOf<{
+      t: string | undefined;
+    }>();
+    expect($.extract({ t: { selector: 'output' } })).toStrictEqual({
+      t: 'text',
+    });
   });
 
   it('should ignore inherited properties of the map', () => {
