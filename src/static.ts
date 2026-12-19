@@ -242,7 +242,7 @@ export function contains(container: AnyNode, contained: AnyNode): boolean {
  *   selectors to be used to extract the values.
  * @returns An object containing the extracted values.
  */
-export function extract<M extends ExtractMap>(
+export function extract<const M extends ExtractMap>(
   this: CheerioAPI,
   map: M,
 ): ExtractedMap<M> {

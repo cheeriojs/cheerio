@@ -11,6 +11,9 @@ import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
 const rspace = /\s+/;
+const rhtmlSpace = /[\t\n\f\r ]/;
+const rhtmlSpaces = /[\t\n\f\r ]+/;
+const rindex = /^\d+$/;
 const dataAttrPrefix = 'data-';
 
 // Attributes that are booleans
@@ -228,6 +231,398 @@ export function attr<T extends AnyNode>(
 }
 
 /**
+ * A live token list reflecting a space-separated attribute, mirroring the
+ * DOMTokenList browsers expose for <output>'s `htmlFor`.
+ *
+ * @private
+ */
+/** Live token list returned by `prop('htmlFor')` on <output> elements. */
+export interface TokenListProp {
+  length: number;
+  value: string;
+  item(index: number): string | null;
+  contains(token: string): boolean;
+  add(...tokens: string[]): void;
+  remove(...tokens: string[]): void;
+  toggle(token: string, force?: boolean): boolean;
+  replace(oldToken: string, newToken: string): boolean;
+  forEach(
+    callbackfn: (value: string, key: number, list: TokenListProp) => void,
+    thisArg?: unknown,
+  ): void;
+  entries(): IterableIterator<[number, string]>;
+  keys(): IterableIterator<number>;
+  values(): IterableIterator<string>;
+  toString(): string;
+  toJSON(): string;
+  [Symbol.iterator](): IterableIterator<string>;
+  [index: number]: string | undefined;
+}
+
+function tokenError(name: string, message: string): Error {
+  const err = new Error(message);
+  Object.defineProperty(err, 'name', { value: name });
+  return err;
+}
+
+/*
+ * HTML attribute names are ASCII case-insensitive, but htmlparser2 can be
+ * configured to preserve their original case. Resolve a canonical name to
+ * the existing attribute's actual key so reflection does not miss it or
+ * create a second attribute that differs only by case.
+ */
+function resolveAttributeName(el: Element, canonicalName: string): string {
+  if (!el.attribs || Object.hasOwn(el.attribs, canonicalName)) {
+    return canonicalName;
+  }
+
+  return (
+    Object.keys(el.attribs).find(
+      (name) => name.toLowerCase() === canonicalName,
+    ) ?? canonicalName
+  );
+}
+
+function validateToken(token: string): void {
+  if (token === '') {
+    throw tokenError('SyntaxError', 'The token provided must not be empty.');
+  }
+  if (rhtmlSpace.test(token)) {
+    throw tokenError(
+      'InvalidCharacterError',
+      `The token provided ('${token}') contains HTML space characters, which are not valid in tokens.`,
+    );
+  }
+}
+
+class AttributeTokenList implements TokenListProp {
+  // The proxy handed to callers, so callbacks receive the same object.
+  private proxyRef?: TokenListProp;
+  /*
+   * Parsed-token cache, keyed by the resolved attribute name and its raw
+   * value. Every access re-reads the attribute and only reparses when it
+   * changed, so iteration stays live (mutations between steps are
+   * observed) without reparsing on every step.
+   */
+  private cacheName?: string;
+  private cacheRaw?: string;
+  private cacheTokens?: string[];
+
+  constructor(
+    private readonly el: Element,
+    private readonly attrName: string,
+  ) {}
+
+  private resolvedAttrName(): string {
+    return resolveAttributeName(this.el, this.attrName);
+  }
+
+  private tokens(): readonly string[] {
+    const name = this.resolvedAttrName();
+    const raw = getAttr(this.el, name, false) ?? '';
+    if (this.cacheTokens && this.cacheName === name && this.cacheRaw === raw) {
+      return this.cacheTokens;
+    }
+    const tokens = [...new Set(raw.split(rhtmlSpaces).filter(Boolean))];
+    this.cacheName = name;
+    this.cacheRaw = raw;
+    this.cacheTokens = tokens;
+    return tokens;
+  }
+
+  private write(tokens: string[]): void {
+    const name = this.resolvedAttrName();
+    const raw = tokens.join(' ');
+    /*
+     * DOMTokenList update steps: an empty token set does not create the
+     * attribute when it is absent (e.g. remove() of a missing token).
+     */
+    if (tokens.length > 0 || getAttr(this.el, name, false) !== undefined) {
+      setAttr(this.el, name, raw);
+    }
+    this.cacheName = name;
+    this.cacheRaw = raw;
+    this.cacheTokens = [...tokens];
+  }
+
+  attachProxy(list: TokenListProp): void {
+    this.proxyRef = list;
+  }
+
+  get length(): number {
+    return this.tokens().length;
+  }
+
+  get value(): string {
+    return getAttr(this.el, this.resolvedAttrName(), false) ?? '';
+  }
+
+  set value(value: string) {
+    setAttr(this.el, this.resolvedAttrName(), `${value}`);
+  }
+
+  item(index: number): string | null {
+    return this.tokens()[index] ?? null;
+  }
+
+  contains(token: string): boolean {
+    return this.tokens().includes(token);
+  }
+
+  add(...tokens: string[]): void {
+    for (const token of tokens) validateToken(token);
+    const current = [...this.tokens()];
+    for (const token of tokens) {
+      if (!current.includes(token)) current.push(token);
+    }
+    this.write(current);
+  }
+
+  remove(...tokens: string[]): void {
+    for (const token of tokens) validateToken(token);
+    this.write(this.tokens().filter((token) => !tokens.includes(token)));
+  }
+
+  toggle(token: string, force?: boolean): boolean {
+    validateToken(token);
+    const current = this.tokens();
+    const present = current.includes(token);
+    if (force === true || (!present && force === undefined)) {
+      if (!present) this.write([...current, token]);
+      return true;
+    }
+    if (present) this.write(current.filter((t) => t !== token));
+    return false;
+  }
+
+  replace(oldToken: string, newToken: string): boolean {
+    validateToken(oldToken);
+    validateToken(newToken);
+    const current = [...this.tokens()];
+    const index = current.indexOf(oldToken);
+    if (index === -1) return false;
+    if (oldToken === newToken) {
+      /*
+       * Still run the update steps, so duplicates are normalised away:
+       * replace() runs the update steps whenever the token is present,
+       * serialising the deduplicated token set (DOM spec; jsdom and
+       * browsers rewrite for="a  a b" to for="a b" here).
+       */
+      this.write(current);
+      return true;
+    }
+    const newIndex = current.indexOf(newToken);
+    if (newIndex === -1) {
+      current[index] = newToken;
+    } else if (newIndex > index) {
+      /*
+       * The replacement already exists later in the list: DOMTokenList
+       * keeps the earlier of the two positions, so the new token takes
+       * the old token's slot and its later occurrence is removed.
+       */
+      current[index] = newToken;
+      current.splice(newIndex, 1);
+    } else {
+      // The replacement is earlier: it keeps its position.
+      current.splice(index, 1);
+    }
+    this.write(current);
+    return true;
+  }
+
+  forEach(
+    callbackfn: (value: string, key: number, list: TokenListProp) => void,
+    thisArg?: unknown,
+  ): void {
+    for (let i = 0; ; i++) {
+      const current = this.tokens();
+      if (i >= current.length) return;
+      callbackfn.call(thisArg, current[i], i, this.proxyRef ?? this);
+    }
+  }
+
+  *entries(): IterableIterator<[number, string]> {
+    for (let i = 0; ; i++) {
+      const current = this.tokens();
+      if (i >= current.length) return;
+      yield [i, current[i]];
+    }
+  }
+
+  *keys(): IterableIterator<number> {
+    for (let i = 0; ; i++) {
+      if (i >= this.tokens().length) return;
+      yield i;
+    }
+  }
+
+  *values(): IterableIterator<string> {
+    yield* this[Symbol.iterator]();
+  }
+
+  toString(): string {
+    return this.value;
+  }
+
+  toJSON(): string {
+    return this.value;
+  }
+
+  /*
+   * Live iterator: like a browser DOMTokenList, each step reads the
+   * current tokens, so mutations between steps are observed.
+   */
+  *[Symbol.iterator](): IterableIterator<string> {
+    for (let i = 0; ; i++) {
+      const current = this.tokens();
+      if (i >= current.length) return;
+      yield current[i];
+    }
+  }
+
+  [index: number]: string | undefined;
+}
+
+// Browsers return the same token list object for an element every time.
+const tokenLists = new WeakMap<Element, TokenListProp>();
+
+function getTokenList(el: Element, attrName: string): TokenListProp {
+  let list = tokenLists.get(el);
+  if (!list) {
+    const target = new AttributeTokenList(el, attrName);
+    /*
+     * Support indexed properties (list[0], `0 in list`, enumeration) like
+     * a real DOMTokenList. Only the indices are own enumerable properties,
+     * so serialising the list does not reach the element internals.
+     */
+    const isIndex = (obj: AttributeTokenList, prop: string | symbol) =>
+      typeof prop === 'string' &&
+      rindex.test(prop) &&
+      String(Number(prop)) === prop &&
+      Number(prop) < obj.length;
+    const internals = new Set([
+      'el',
+      'attrName',
+      'proxyRef',
+      'cacheName',
+      'cacheRaw',
+      'cacheTokens',
+    ]);
+    list = new Proxy(target, {
+      get(obj, prop) {
+        if (typeof prop === 'string' && internals.has(prop)) return;
+        if (isIndex(obj, prop)) {
+          return obj.item(Number(prop)) ?? undefined;
+        }
+        // Getters must run on the target, not the proxy hiding internals.
+        const value = Reflect.get(obj, prop, obj) as unknown;
+        return typeof value === 'function'
+          ? (value as (...args: unknown[]) => unknown).bind(obj)
+          : value;
+      },
+      set(obj, prop, value) {
+        /*
+         * Only `value` is writable, like a browser DOMTokenList. Index
+         * writes must not create fields on the target: they would stay
+         * visible after the token is removed, while `length` and
+         * iteration move on.
+         */
+        if (prop !== 'value') return false;
+        // Setters (value) must run on the target, like the getters.
+        return Reflect.set(obj, prop, value, obj);
+      },
+      preventExtensions() {
+        /*
+         * Like jsdom's DOMTokenList proxy: extension prevention is
+         * refused, so the target stays extensible and the `ownKeys`
+         * invariant (only live indices are reported) keeps holding.
+         * Object.freeze/seal therefore throw instead of leaving a
+         * non-extensible target whose keys cannot be enumerated.
+         */
+        return false;
+      },
+      defineProperty() {
+        /*
+         * No own properties can be defined: a non-configurable key on
+         * the target would break the `ownKeys` proxy invariant, since
+         * only the live indices are reported.
+         */
+        return false;
+      },
+      has(obj, prop) {
+        if (typeof prop === 'string' && internals.has(prop)) return false;
+        return isIndex(obj, prop) || Reflect.has(obj, prop);
+      },
+      getOwnPropertyDescriptor(obj, prop) {
+        if (typeof prop === 'string' && internals.has(prop)) return;
+        if (isIndex(obj, prop)) {
+          return {
+            value: obj.item(Number(prop)),
+            writable: false,
+            enumerable: true,
+            configurable: true,
+          };
+        }
+        return Reflect.getOwnPropertyDescriptor(obj, prop);
+      },
+      ownKeys(obj) {
+        return Array.from({ length: obj.length }, (_v, i) => String(i));
+      },
+    });
+    target.attachProxy(list);
+    tokenLists.set(el, list);
+  }
+  return list;
+}
+
+const htmlNamespace = 'http://www.w3.org/1999/xhtml';
+
+/*
+ * Whether an element is in the HTML namespace. Elements without a
+ * namespace (htmlparser2) count as HTML; foreign-content elements
+ * (SVG/MathML from parse5) do not have HTML element properties.
+ */
+function isHtmlElement(el: Element): boolean {
+  return (el.namespace ?? htmlNamespace) === htmlNamespace;
+}
+
+/*
+ * DOM properties that reflect an attribute under a different name.
+ * `htmlFor` only exists on <label> and <output> in browsers; other
+ * elements, and XML documents, keep the regular attribute path.
+ */
+function getPropAlias(
+  el: Element,
+  name: string,
+  xmlMode?: boolean,
+): string | undefined {
+  if (xmlMode) return;
+  /*
+   * `className` is a string only on HTML elements; on SVG elements it
+   * is an `SVGAnimatedString`, so foreign-content elements keep the
+   * regular property path.
+   */
+  if (name === 'className' && isHtmlElement(el)) {
+    return resolveAttributeName(el, 'class');
+  }
+  /*
+   * HTML tag names are ASCII case-insensitive, but htmlparser2 can be
+   * configured with lowerCaseTags: false, preserving e.g. <OUTPUT>.
+   * Normalise before comparing (XML mode returned above and stays
+   * case-sensitive).
+   */
+  const tagName = el.name.toLowerCase();
+  if (
+    name === 'htmlFor' &&
+    isHtmlElement(el) &&
+    (tagName === 'label' || tagName === 'output')
+  ) {
+    return resolveAttributeName(el, 'for');
+  }
+  return;
+}
+
+/**
  * Gets a node's prop.
  *
  * @private
@@ -241,7 +636,21 @@ function getProp(
   el: Element,
   name: string,
   xmlMode?: boolean,
-): string | undefined | boolean | Element[keyof Element] {
+): string | undefined | boolean | Element[keyof Element] | TokenListProp {
+  // <output>.htmlFor is a live DOMTokenList, unlike <label>'s string.
+  if (
+    name === 'htmlFor' &&
+    !xmlMode &&
+    isHtmlElement(el) &&
+    el.name.toLowerCase() === 'output'
+  ) {
+    return getTokenList(el, 'for');
+  }
+  const alias = getPropAlias(el, name, xmlMode);
+  if (alias) {
+    // Like the DOM, these properties default to the empty string.
+    return getAttr(el, alias, xmlMode) ?? '';
+  }
   return name in el && name !== 'name' && name !== 'type'
     ? // @ts-expect-error TS doesn't like us accessing the value directly here.
       (el[name] as string | undefined)
@@ -261,6 +670,12 @@ function getProp(
  */
 function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
   if (name === 'tagName' || name === 'nodeName') return;
+  const alias = getPropAlias(el, name, xmlMode);
+  if (alias) {
+    // Like the DOM, the value is stringified (null becomes "null").
+    setAttr(el, alias, `${value as string}`);
+    return;
+  }
   if (name in el && name !== 'name' && name !== 'type') {
     // @ts-expect-error Overriding value
     el[name] = value;
@@ -277,7 +692,8 @@ function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
   }
 }
 
-interface StyleProp {
+/** Parsed CSS style object returned by `prop('style')`. */
+export interface StyleProp {
   length: number;
   [key: string]: string | number;
   [index: number]: string;
@@ -326,8 +742,60 @@ export function prop<T extends AnyNode>(
 // biome-ignore lint/style/useUnifiedTypeSignatures: Separate overloads needed for accurate docs
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
-  name: 'tagName' | 'nodeName' | 'name' | 'type',
+  name: 'tagName' | 'nodeName' | 'name' | 'type' | 'className',
 ): string | undefined;
+/**
+ * Get the `htmlFor` property: a string on <label>, a live token list on
+ * <output>.
+ *
+ * @param name - Name of the property.
+ * @returns The property's value.
+ */
+export function prop<T extends AnyNode>(
+  this: Cheerio<T>,
+  name: 'htmlFor',
+): string | TokenListProp | undefined;
+/**
+ * Set the `htmlFor` property. The callback receives the current value: a
+ * string on <label>, a live token list on <output>.
+ *
+ * @param name - Name of the property.
+ * @param value - Value to set the property to.
+ * @returns The instance itself.
+ */
+export function prop<T extends AnyNode>(
+  this: Cheerio<T>,
+  name: 'htmlFor',
+  value:
+    | string
+    | boolean
+    | null
+    | ((
+        this: Element,
+        i: number,
+        prop: string | TokenListProp | undefined,
+      ) => string | boolean),
+): Cheerio<T>;
+/**
+ * Set the `className` property. The callback receives the current value.
+ *
+ * @param name - Name of the property.
+ * @param value - Value to set the property to.
+ * @returns The instance itself.
+ */
+export function prop<T extends AnyNode>(
+  this: Cheerio<T>,
+  name: 'className',
+  value:
+    | string
+    | boolean
+    | null
+    | ((
+        this: Element,
+        i: number,
+        prop: string | undefined,
+      ) => string | boolean),
+): Cheerio<T>;
 /**
  * Resolve `href` or `src` of supported elements. Requires the `baseURI` option
  * to be set, and a global `URL` object to be part of the environment.
@@ -396,6 +864,49 @@ export function prop<T extends AnyNode>(
  * @param value - Value to set the property to.
  * @returns The instance itself.
  */
+export function prop<T extends AnyNode, const K extends string>(
+  this: Cheerio<T>,
+  name: K,
+  value:
+    | string
+    | boolean
+    | null
+    | ((
+        this: Element,
+        i: number,
+        prop: 'htmlFor' extends K ? string | TokenListProp | undefined : string,
+      ) => string | boolean),
+): Cheerio<T>;
+/**
+ * Get a property of an element. Note that `htmlFor` on an <output> element
+ * returns a live token list rather than a string.
+ *
+ * @param name - The property's name.
+ * @returns The property's value.
+ */
+export function prop<T extends AnyNode, const K extends string>(
+  this: Cheerio<T>,
+  name: K,
+): 'htmlFor' extends K ? string | TokenListProp : string;
+/**
+ * Get a property of an element, with a single explicit type argument
+ * (e.g. `prop<Element>('customName')`).
+ *
+ * @param name - The property's name.
+ * @returns The property's value.
+ */
+export function prop<T extends AnyNode>(
+  this: Cheerio<T>,
+  name: string,
+): string | boolean | Element[keyof Element] | TokenListProp | undefined;
+/**
+ * Set a property of an element, with a single explicit type argument
+ * (e.g. `prop<Element>('customName', 'value')`).
+ *
+ * @param name - The property's name.
+ * @param value - Value to set the property to.
+ * @returns The instance itself.
+ */
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
   name: string,
@@ -403,15 +914,17 @@ export function prop<T extends AnyNode>(
     | string
     | boolean
     | null
-    | ((this: Element, i: number, prop: string) => string | boolean),
+    | ((
+        this: Element,
+        i: number,
+        prop:
+          | string
+          | boolean
+          | Element[keyof Element]
+          | TokenListProp
+          | undefined,
+      ) => string | boolean),
 ): Cheerio<T>;
-/**
- * Get a property of an element.
- *
- * @param name - The property's name.
- * @returns The property's value.
- */
-export function prop<T extends AnyNode>(this: Cheerio<T>, name: string): string;
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
   name: string | Record<string, string | Element[keyof Element] | boolean>,
@@ -423,7 +936,8 @@ export function prop<T extends AnyNode>(
   | undefined
   | null
   | Element[keyof Element]
-  | StyleProp {
+  | StyleProp
+  | TokenListProp {
   if (typeof name === 'string' && value === undefined) {
     const el = this[0];
 

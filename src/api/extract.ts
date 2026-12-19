@@ -1,6 +1,6 @@
 import type { AnyNode, Element } from 'domhandler';
 import type { Cheerio } from '../cheerio.js';
-import type { prop } from './attributes.js';
+import type { StyleProp, TokenListProp } from './attributes.js';
 
 type ExtractDescriptorFn = (
   el: Element,
@@ -19,25 +19,58 @@ type ExtractValue = string | ExtractDescriptor | [string | ExtractDescriptor];
 /** Descriptor map used by {@link extract}. */
 export type ExtractMap = Record<string, ExtractValue>;
 
-type ExtractedValue<V extends ExtractValue> = V extends [
+/*
+ * `prop(value)` returns a token list only for `htmlFor` on <output> and a
+ * style object only for `style`, so a literal property name keeps the
+ * precise string type. Any value type that permits `htmlFor`/`style` (a
+ * plain `string`, a template literal type, a union) includes those types.
+ */
+type ExtractedPropValue<U> = 'htmlFor' extends U
+  ? 'style' extends U
+    ? string | TokenListProp | StyleProp | undefined
+    : string | TokenListProp | undefined
+  : 'style' extends U
+    ? string | StyleProp | undefined
+    : string | undefined;
+
+/*
+ * The result for a descriptor `value`. An absent/undefined value falls
+ * back to the `textContent` default at runtime, so `undefined` in the
+ * declared type contributes `string | undefined`. Distributes over
+ * unions, so optional values (`value?: 'htmlFor'`, `value?: string`,
+ * optional callbacks/nested maps) keep their possible result types.
+ */
+type ExtractedDescriptorValue<U> = U extends undefined
+  ? string | undefined
+  : U extends ExtractMap
+    ? ExtractedMap<U> | undefined
+    : U extends ExtractDescriptorFn
+      ? ReturnType<U> | undefined
+      : ExtractedPropValue<U>;
+
+type ExtractedValue<V extends ExtractValue> = V extends readonly [
   string | ExtractDescriptor,
 ]
   ? NonNullable<ExtractedValue<V[0]>>[]
   : V extends string
     ? string | undefined
     : V extends ExtractDescriptor
-      ? V['value'] extends infer U
+      ? V extends { value: infer U }
         ? U extends ExtractMap
           ? ExtractedMap<U> | undefined
           : U extends ExtractDescriptorFn
             ? ReturnType<U> | undefined
-            : ReturnType<typeof prop> | undefined
-        : never
+            : ExtractedPropValue<U>
+        : 'value' extends keyof V
+          ? // Optional value: may be absent (textContent default) or present.
+            ExtractedDescriptorValue<V['value']>
+          : // No value: the `textContent` default.
+            string | undefined
       : never;
 
 /** Result type computed from an {@link ExtractMap}. */
 export type ExtractedMap<M extends ExtractMap> = {
-  [key in keyof M]: ExtractedValue<M[key]>;
+  -readonly [key in keyof M]: ExtractedValue<M[key]>;
 };
 
 function getExtractDescr(
@@ -61,7 +94,7 @@ function getExtractDescr(
  *   selectors to be used to extract the values.
  * @returns An object containing the extracted values.
  */
-export function extract<M extends ExtractMap, T extends AnyNode>(
+export function extract<const M extends ExtractMap, T extends AnyNode>(
   this: Cheerio<T>,
   map: M,
 ): ExtractedMap<M> {

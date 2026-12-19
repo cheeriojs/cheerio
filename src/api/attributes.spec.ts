@@ -1,5 +1,5 @@
 import type { Element } from 'domhandler';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import {
   cheerio,
   chocolates,
@@ -11,6 +11,7 @@ import {
   vegetables,
 } from '../__fixtures__/fixtures.js';
 import { type Cheerio, type CheerioAPI, load } from '../index.js';
+import type { TokenListProp } from './attributes.js';
 
 function withClass(attr: string) {
   return cheerio(`<div class="${attr}"></div>`);
@@ -291,6 +292,452 @@ describe('$(...)', () => {
       expect(input.prop('outerHTML')).toBe(
         '<input type="radio" name="renamed" value="on" checked="">',
       );
+    });
+
+    it('(valid key) : should reflect className and htmlFor to their attributes', () => {
+      const $doc = load(
+        '<div class="apple"></div><label for="field">Name</label>' +
+          '<output for="field"></output><span></span>',
+      );
+      expect($doc('div').prop('className')).toBe('apple');
+      expect($doc('label').prop('htmlFor')).toBe('field');
+      // Like the DOM, both default to the empty string when unset.
+      expect($doc('span').prop('className')).toBe('');
+      expect(load('<label></label>')('label').prop('htmlFor')).toBe('');
+      // `htmlFor` only exists on <label> and <output> in browsers.
+      expect($doc('span').prop('htmlFor')).toBeUndefined();
+
+      $doc('div').prop('className', 'pear');
+      $doc('label').prop('htmlFor', 'other');
+      $doc('span').prop('htmlFor', 'other');
+      expect($doc('div').attr('class')).toBe('pear');
+      expect($doc('div').attr('className')).toBeUndefined();
+      expect($doc('label').attr('for')).toBe('other');
+      expect($doc('label').attr('htmlFor')).toBeUndefined();
+      expect($doc('span').attr('for')).toBeUndefined();
+
+      $doc('div').prop('className', (_i, old) => `${old} fruit`);
+      expect($doc('div').prop('className')).toBe('pear fruit');
+      $doc('div').prop({ className: 'durian' });
+      expect($doc('div').attr('class')).toBe('durian');
+
+      // Like the DOM, setting className to null stringifies it.
+      $doc('div').prop('className', null);
+      expect($doc('div').prop('className')).toBe('null');
+
+      // Inherited Object names must not be treated as aliases.
+      expect($doc('div').prop('toString')).not.toBe('');
+      $doc('div').prop('constructor', 'x');
+      expect($doc('div').attr('constructor')).toBeUndefined();
+      expect($doc('div').prop('outerHTML')).not.toContain('[native code]');
+    });
+
+    it('(valid key) : should expose output htmlFor as a live token list', () => {
+      const $doc = load('<output for="a b"></output><label for="a b"></label>');
+      // <label>.htmlFor stays a plain string.
+      expect($doc('label').prop('htmlFor')).toBe('a b');
+
+      const list = $doc('output').prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+      expect(list.length).toBe(2);
+      expect(list.item(0)).toBe('a');
+      expect(list.item(5)).toBeNull();
+      expect(list[1]).toBe('b');
+      expect(list.contains('a')).toBe(true);
+      expect(list.contains('c')).toBe(false);
+      /*
+       * Unlike the mutating methods, contains() does not validate:
+       * empty or whitespace-containing tokens simply return false,
+       * matching DOMTokenList.contains in browsers.
+       */
+      expect(list.contains('')).toBe(false);
+      expect(list.contains('a b')).toBe(false);
+      expect(list.contains('a\tb')).toBe(false);
+      // The mutating methods still reject such tokens.
+      expect(() => list.add('')).toThrowError(
+        expect.objectContaining({ name: 'SyntaxError' }),
+      );
+      expect(() => list.add('a b')).toThrowError(
+        expect.objectContaining({ name: 'InvalidCharacterError' }),
+      );
+      expect([...list]).toEqual(['a', 'b']);
+      expect(list.value).toBe('a b');
+      expect(list.toString()).toBe('a b');
+
+      // Mutations sync back to the attribute.
+      list.add('c', 'a');
+      expect($doc('output').attr('for')).toBe('a b c');
+      list.remove('a');
+      expect($doc('output').attr('for')).toBe('b c');
+      expect(list.toggle('b')).toBe(false);
+      expect($doc('output').attr('for')).toBe('c');
+      expect(list.toggle('b', true)).toBe(true);
+      expect($doc('output').attr('for')).toBe('c b');
+
+      // Replace() with a new token keeps the old token's position.
+      expect(list.replace('c', 'z')).toBe(true);
+      expect($doc('output').attr('for')).toBe('z b');
+      expect(list.replace('missing', 'z')).toBe(false);
+      expect($doc('output').attr('for')).toBe('z b');
+
+      /*
+       * Replace() with an existing token keeps the earlier of the two
+       * positions (DOMTokenList semantics, as in browsers).
+       */
+      $doc('output').attr('for', 'a x b');
+      expect(list.replace('a', 'b')).toBe(true);
+      expect($doc('output').attr('for')).toBe('b x');
+      expect([...list]).toEqual(['b', 'x']);
+      expect(list.value).toBe('b x');
+      // Same when the existing token is the earlier one.
+      $doc('output').attr('for', 'b x a');
+      expect(list.replace('a', 'b')).toBe(true);
+      expect($doc('output').attr('for')).toBe('b x');
+
+      // Replacing a token with itself still normalises the attribute.
+      $doc('output').attr('for', 'a  a b');
+      expect(list.replace('a', 'a')).toBe(true);
+      expect($doc('output').attr('for')).toBe('a b');
+
+      // Iteration methods mirror DOMTokenList.
+      $doc('output').attr('for', 'a b');
+      const seen: [string, number][] = [];
+      const thisArg = { tag: 'ctx' };
+      list.forEach(function (this: typeof thisArg, value, key, l) {
+        expect(this).toBe(thisArg);
+        expect(l).toBe(list);
+        seen.push([value, key]);
+      }, thisArg);
+      expect(seen).toEqual([
+        ['a', 0],
+        ['b', 1],
+      ]);
+      const entries: [number, string][] = [];
+      for (const entry of list.entries()) entries.push(entry);
+      expect(entries).toEqual([
+        [0, 'a'],
+        [1, 'b'],
+      ]);
+      const keys: number[] = [];
+      for (const key of list.keys()) keys.push(key);
+      expect(keys).toEqual([0, 1]);
+      const values: string[] = [];
+      for (const value of list.values()) values.push(value);
+      expect(values).toEqual(['a', 'b']);
+
+      // The iterator is live: mutations between steps are observed.
+      $doc('output').attr('for', 'a b c');
+      const iterator = list[Symbol.iterator]();
+      expect(iterator.next()).toEqual({ value: 'a', done: false });
+      list.remove('b');
+      list.add('z');
+      expect(iterator.next()).toEqual({ value: 'c', done: false });
+      expect(iterator.next()).toEqual({ value: 'z', done: false });
+      expect(iterator.next().done).toBe(true);
+
+      /*
+       * Direct attribute changes between steps are observed too (the
+       * parsed-token cache invalidates when the raw value changes).
+       */
+      $doc('output').attr('for', 'a b c');
+      const live = list[Symbol.iterator]();
+      expect(live.next()).toEqual({ value: 'a', done: false });
+      $doc('output').attr('for', 'a x');
+      expect(live.next()).toEqual({ value: 'x', done: false });
+      expect(live.next().done).toBe(true);
+      expect([...list]).toEqual(['a', 'x']);
+
+      // The setter callback receives the token list on <output>.
+      $doc('output').attr('for', 'a b');
+      $doc('output').prop('htmlFor', (_i, old) =>
+        typeof old === 'string' || !old ? '' : [...old].join('-'),
+      );
+      expect($doc('output').attr('for')).toBe('a-b');
+
+      // Attribute changes are reflected in the same live list.
+      $doc('output').attr('for', 'x y');
+      expect(list.length).toBe(2);
+      expect(list.contains('x')).toBe(true);
+      expect($doc('output').prop('htmlFor')).toBe(list);
+
+      // Assigning a string forwards to the token list value.
+      $doc('output').prop('htmlFor', 'p q');
+      expect($doc('output').attr('for')).toBe('p q');
+      list.value = 'r';
+      expect($doc('output').attr('for')).toBe('r');
+
+      // Empty output still gets a (empty) token list.
+      const empty = load('<output></output>')('output').prop('htmlFor');
+      if (typeof empty === 'string' || !empty)
+        throw new Error('expected token list');
+      expect(empty.length).toBe(0);
+      empty.add('field');
+      expect(empty.value).toBe('field');
+    });
+
+    it('(valid key) : token list indexed properties and serialisation', () => {
+      const $doc = load('<output for="a b"></output>');
+      const list = $doc('output').prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+
+      // Indexed properties participate in lookup and enumeration.
+      expect(0 in list).toBe(true);
+      expect(2 in list).toBe(false);
+      expect(Object.keys(list)).toEqual(['0', '1']);
+      expect(Array.prototype.slice.call(list)).toEqual(['a', 'b']);
+      expect({ ...list }).toEqual({ 0: 'a', 1: 'b' });
+      expect(Object.getOwnPropertyDescriptor(list, '0')).toEqual({
+        value: 'a',
+        writable: false,
+        enumerable: true,
+        configurable: true,
+      });
+
+      /*
+       * `toJSON` returns the attribute value, so serialising does not
+       * reach the element internals (which form a cycle).
+       */
+      expect(list.toJSON()).toBe('a b');
+      expect(JSON.stringify(list)).toBe('"a b"');
+      expect(JSON.stringify({ ids: list })).toBe('{"ids":"a b"}');
+      expect('01' in list).toBe(false);
+      expect(Object.getOwnPropertyDescriptor(list, '2')).toBeUndefined();
+    });
+
+    it('(valid key) : token list keeps an absent for attribute absent', () => {
+      const $doc = load('<output></output>');
+      const list = $doc('output').prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+
+      list.remove('missing');
+      expect($doc('output').attr('for')).toBeUndefined();
+      list.remove();
+      list.add();
+      expect(list.toggle('missing', false)).toBe(false);
+      expect($doc('output').attr('for')).toBeUndefined();
+      expect($doc('output').prop('outerHTML')).not.toContain('for=');
+
+      // Once present, emptying the set keeps the (empty) attribute.
+      list.add('field');
+      list.remove('field');
+      expect($doc('output').attr('for')).toBe('');
+    });
+
+    it('(valid key) : should reflect case-preserved class and for attributes', () => {
+      const $doc = load(
+        '<div CLASS="apple"></div><label FOR="field">Name</label>' +
+          '<output FOR="a b"></output><span></span>',
+        {
+          xml: {
+            xmlMode: false,
+            lowerCaseAttributeNames: false,
+          },
+        },
+      );
+
+      expect($doc('div').prop('className')).toBe('apple');
+      expect($doc('label').prop('htmlFor')).toBe('field');
+
+      $doc('div').prop('className', 'pear');
+      $doc('label').prop('htmlFor', 'other');
+      expect($doc('div').attr('CLASS')).toBe('pear');
+      expect($doc('div').attr('class')).toBeUndefined();
+      expect($doc('label').attr('FOR')).toBe('other');
+      expect($doc('label').attr('for')).toBeUndefined();
+
+      const list = $doc('output').prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+      expect(list.value).toBe('a b');
+      list.add('c');
+      expect($doc('output').attr('FOR')).toBe('a b c');
+      expect($doc('output').attr('for')).toBeUndefined();
+
+      $doc('output').prop('htmlFor', 'p q');
+      expect($doc('output').attr('FOR')).toBe('p q');
+      expect($doc('output').attr('for')).toBeUndefined();
+
+      // Attributes that do not exist yet use the canonical lowercase name.
+      $doc('span').prop('className', 'new');
+      expect($doc('span').attr('class')).toBe('new');
+      const $label = load('<label></label>', {
+        xml: {
+          xmlMode: false,
+          lowerCaseAttributeNames: false,
+        },
+      });
+      $label('label').prop('htmlFor', 'field');
+      expect($label('label').attr('for')).toBe('field');
+    });
+
+    it('(valid key) : should reflect htmlFor for uppercase tag names', () => {
+      const $doc = load(
+        '<OUTPUT FOR="a b"></OUTPUT><LABEL FOR="field">Name</LABEL>',
+        {
+          xml: {
+            xmlMode: false,
+            lowerCaseTags: false,
+            lowerCaseAttributeNames: false,
+          },
+        },
+      );
+      const $output = $doc('*').eq(0);
+      const $label = $doc('*').eq(1);
+      expect($label.prop('htmlFor')).toBe('field');
+
+      const list = $output.prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+      expect([...list]).toEqual(['a', 'b']);
+      list.add('c');
+      expect($output.attr('FOR')).toBe('a b c');
+      expect($output.attr('for')).toBeUndefined();
+
+      $label.prop('htmlFor', 'other');
+      expect($label.attr('FOR')).toBe('other');
+      $output.prop('htmlFor', 'p q');
+      expect($output.attr('FOR')).toBe('p q');
+
+      // XML mode stays case-sensitive.
+      const $xml = load('<OUTPUT FOR="a b"></OUTPUT>', { xml: true });
+      expect($xml('*').eq(0).prop('htmlFor')).toBeUndefined();
+    });
+
+    it('(valid key) : catch-all prop typing should include the token list', () => {
+      const $doc = load('<output for="a b"></output>');
+      const name = 'htmlFor' as string;
+      expectTypeOf($doc('output').prop(name)).toEqualTypeOf<
+        string | TokenListProp
+      >();
+      expectTypeOf($doc('output').prop('htmlFor')).toEqualTypeOf<
+        string | TokenListProp | undefined
+      >();
+      const list = $doc('output').prop(name);
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+      expect([...list]).toEqual(['a', 'b']);
+
+      $doc('output').prop(name, (_i, old) =>
+        typeof old === 'string' || !old ? '' : [...old].join('-'),
+      );
+      expect($doc('output').attr('for')).toBe('a-b');
+    });
+
+    it('(valid key) : should not reflect className and htmlFor in XML mode', () => {
+      const $xml = load('<label for="field" class="apple" />', {
+        xml: true,
+      });
+      expect($xml('label').prop('className')).toBeUndefined();
+      expect($xml('label').prop('htmlFor')).toBeUndefined();
+
+      $xml('label').prop('className', 'pear');
+      $xml('label').prop('htmlFor', 'other');
+      expect($xml('label').attr('class')).toBe('apple');
+      expect($xml('label').attr('for')).toBe('field');
+    });
+
+    it('(valid key) : should not reflect htmlFor on foreign-content elements', () => {
+      const $doc = load(
+        '<svg><output for="a b"></output><label for="field"></label></svg>',
+      );
+      /*
+       * SVG <output>/<label> have no HTMLOutputElement/HTMLLabelElement
+       * htmlFor, so they stay on the regular property path.
+       */
+      expect($doc('output').prop('htmlFor')).toBeUndefined();
+      expect($doc('label').prop('htmlFor')).toBeUndefined();
+      $doc('output').prop('htmlFor', 'x');
+      $doc('label').prop('htmlFor', 'x');
+      expect($doc('output').attr('for')).toBe('a b');
+      expect($doc('label').attr('for')).toBe('field');
+    });
+
+    it('(valid key) : should not reflect className on SVG elements', () => {
+      const $doc = load('<svg><g class="x"></g></svg><div class="y"></div>');
+      /*
+       * SVGElement.className is an SVGAnimatedString, not the HTML
+       * string property, so SVG elements stay on the regular path
+       * while HTML elements in the same document still reflect.
+       */
+      expect($doc('g').prop('className')).toBeUndefined();
+      $doc('g').prop('className', 'z');
+      expect($doc('g').attr('class')).toBe('x');
+      expect($doc('div').prop('className')).toBe('y');
+      $doc('div').prop('className', 'w');
+      expect($doc('div').attr('class')).toBe('w');
+    });
+
+    it('(valid key) : string callbacks keep compiling for literal names', () => {
+      const $doc = load('<a title="hi"></a>');
+      $doc('a').prop('title', (_i, old) => old.toUpperCase());
+      expect($doc('a').attr('title')).toBe('HI');
+    });
+
+    it('(valid key) : token list rejects index writes and defineProperty', () => {
+      const $doc = load('<output for="a"></output>');
+      const list = $doc('output').prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+
+      expect(() => {
+        (list as unknown as Record<string, unknown>)['0'] = 'x';
+      }).toThrowError(TypeError);
+      expect(() => Object.defineProperty(list, 'x', { value: 1 })).toThrowError(
+        TypeError,
+      );
+      expect(() =>
+        Object.defineProperty(list, '0', { value: 'x' }),
+      ).toThrowError(TypeError);
+
+      list.remove('a');
+      expect(list.length).toBe(0);
+      expect(list[0]).toBeUndefined();
+      expect(0 in list).toBe(false);
+      expect(Object.keys(list)).toEqual([]);
+      expect({ ...list }).toEqual({});
+
+      // Writing `value` still works.
+      list.value = 'b c';
+      expect($doc('output').attr('for')).toBe('b c');
+      expect([...list]).toEqual(['b', 'c']);
+    });
+
+    it('(valid key) : token list refuses extension prevention like jsdom', () => {
+      const $doc = load('<output for="a b"></output>');
+      const list = $doc('output').prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+
+      expect(() => Object.preventExtensions(list)).toThrowError(TypeError);
+      expect(() => Object.freeze(list)).toThrowError(TypeError);
+      expect(() => Object.seal(list)).toThrowError(TypeError);
+      // The target stayed extensible, so enumeration keeps working.
+      expect(Object.isExtensible(list)).toBe(true);
+      expect(Object.keys(list)).toEqual(['0', '1']);
+      expect({ ...list }).toEqual({ 0: 'a', 1: 'b' });
+      list.add('c');
+      expect(Object.keys(list)).toEqual(['0', '1', '2']);
+    });
+
+    it('(valid key) : single-type-argument prop overloads compile', () => {
+      const $doc = load('<div customname="v"></div>');
+      expect($doc('div').prop<Element>('customname')).toBe('v');
+      $doc('div').prop<Element>('customname', 'w');
+      expect($doc('div').prop<Element>('customname')).toBe('w');
+      $doc('div').prop<Element>('customname', (_i, old) =>
+        typeof old === 'string' ? `${old}!` : 'x',
+      );
+      expect($doc('div').attr('customname')).toBe('w!');
+    });
+
+    it('(valid key) : literal prop names keep their string type', () => {
+      const $doc = load('<a href="/x"></a><output for="a"></output>');
+      expectTypeOf($doc('a').prop('href')).toEqualTypeOf<string | undefined>();
+      expectTypeOf($doc('a').prop('title')).toEqualTypeOf<string>();
+      expect($doc('a').prop('href')).toBe('/x');
     });
 
     it('(key, value) : should not set the read-only tagName and nodeName aliases', () => {
