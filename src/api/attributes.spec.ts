@@ -721,6 +721,28 @@ describe('$(...)', () => {
       const val = $('select#one-valueless').val();
       expect(val).toBe('Option selected');
     });
+    it('(): on valueless options should collapse ASCII whitespace', () => {
+      const $ = load(
+        '<form><select name="fruit"><option selected>\n  Red   Orange\n</option></select></form>',
+      );
+
+      expect($('option').attr('value')).toBe('Red Orange');
+      expect($('select').val()).toBe('Red Orange');
+      expect($('form').serializeArray()).toStrictEqual([
+        { name: 'fruit', value: 'Red Orange' },
+      ]);
+
+      $('select').val('Red Orange');
+      expect($('option').is(':selected')).toBe(true);
+    });
+
+    it('(): on valueless options should omit script text', () => {
+      const $ = load(
+        '<select><option selected>A<script>ignored</script>B</option></select>',
+      );
+
+      expect($('option').val()).toBe('AB');
+    });
     it('(): on select with no value should get converted HTML', () => {
       const val = $('select#one-html-entity').val();
       expect(val).toBe('Option <selected>');

@@ -24,6 +24,19 @@ const hrefTags = new Set(['a', 'link']);
 const srcTags = new Set(['img', 'iframe', 'audio', 'video', 'source']);
 
 /**
+ * Resolve an option's value when it has no value attribute.
+ *
+ * @private
+ * @param elem - The option element.
+ * @returns The option's rendered text with ASCII whitespace collapsed.
+ */
+function getOptionValue(elem: Element): string {
+  return innerText(elem)
+    .replace(/[\t\n\f\r ]+/g, ' ')
+    .trim();
+}
+
+/**
  * Gets a node's attribute. For boolean attributes, it will return the value's
  * name should it be set.
  *
@@ -71,7 +84,7 @@ function getAttr(
 
   // Mimic the DOM and return text content as value for `option's`
   if (elem.name === 'option' && name === 'value') {
-    return text(elem.children);
+    return getOptionValue(elem);
   }
 
   // Mimic DOM with default value for radios/checkboxes
@@ -814,7 +827,7 @@ export function val<T extends AnyNode>(
            * directly instead of building a selector, so values containing
            * characters such as `"` or `\` are matched literally.
            */
-          const optionValue = el.attribs['value'] ?? text(el.children);
+          const optionValue = el.attribs['value'] ?? getOptionValue(el);
           if (values.includes(optionValue)) {
             el.attribs['selected'] = '';
           }
