@@ -232,18 +232,19 @@ export async function fromURL(
   } = options;
   let undiciStream: Promise<undici.Dispatcher.StreamData<unknown>> | undefined;
 
-  const { Client, errors, interceptors } = await import('undici');
+  const { errors, getGlobalDispatcher, interceptors } = await import('undici');
 
   // Add headers if none were supplied.
   const urlObject = typeof url === 'string' ? new URL(url) : url;
   const streamOptions = {
+    origin: urlObject.origin,
     headers: defaultRequestOptions.headers,
     path: urlObject.pathname + urlObject.search,
     ...requestOptions,
   };
 
   const promise = new Promise<CheerioAPI>((resolve, reject) => {
-    undiciStream = new Client(urlObject.origin)
+    undiciStream = getGlobalDispatcher()
       .compose(interceptors.redirect({ maxRedirections: 5 }))
       .stream(streamOptions, (res) => {
         if (res.statusCode < 200 || res.statusCode >= 300) {
