@@ -737,6 +737,87 @@ describe('$(...)', () => {
       expect($math('label').prop('htmlFor')).toBeUndefined();
     });
 
+    it('(valid key) : integration points only apply in their own namespace', () => {
+      /*
+       * In unnamespaced (htmlparser2/slim) trees, a MathML text
+       * integration point name inside SVG (and vice versa) is just a
+       * foreign element, so its descendants stay foreign.
+       */
+      const foreign = [
+        '<svg><mi><output for="a"></output></mi></svg>',
+        '<svg><annotation-xml encoding="text/html">' +
+          '<output for="a"></output></annotation-xml></svg>',
+        '<math><title><output for="a"></output></title></math>',
+        '<math><foreignObject><output for="a"></output></foreignObject></math>',
+        // Nested foreign content inside an integration point is tracked.
+        '<svg><foreignObject><math><title>' +
+          '<output for="a"></output></title></math></foreignObject></svg>',
+        '<math><mi><svg><mi><output for="a"></output></mi></svg></mi></math>',
+      ];
+      for (const markup of foreign) {
+        expect(loadSlim(markup)('output').prop('htmlFor')).toBeUndefined();
+      }
+
+      const html = [
+        '<math><mi><output for="a"></output></mi></math>',
+        '<svg><title><output for="a"></output></title></svg>',
+        '<svg><foreignObject><math><mi>' +
+          '<output for="a"></output></mi></math></foreignObject></svg>',
+      ];
+      for (const markup of html) {
+        expect(loadSlim(markup)('output').prop('htmlFor')).toMatchObject({
+          value: 'a',
+        });
+      }
+    });
+
+    it('(valid key) : annotation-xml encoding name is case-insensitive', () => {
+      const $doc = loadSlim(
+        '<math><annotation-xml ENCODING="text/html">' +
+          '<output for="a b"></output></annotation-xml></math>',
+        { xml: { xmlMode: false, lowerCaseAttributeNames: false } },
+      );
+      expect($doc('output').prop('htmlFor')).toMatchObject({ value: 'a b' });
+    });
+
+    it('(valid key) : foreign content with missing attribs does not throw', () => {
+      const $font = loadSlim(
+        '<svg><font><output for="a"></output></font></svg>',
+      );
+      const font = $font('font')[0];
+      // Hand-built slim trees may omit attribs entirely.
+      delete (font as { attribs?: unknown }).attribs;
+      expect($font('output').prop('htmlFor')).toBeUndefined();
+
+      const $annotation = loadSlim(
+        '<math><annotation-xml><output for="a"></output>' +
+          '</annotation-xml></math>',
+      );
+      const annotation = $annotation('annotation-xml')[0];
+      (annotation as { attribs: unknown }).attribs = null;
+      expect($annotation('output').prop('htmlFor')).toBeUndefined();
+    });
+
+    it('(valid key) : contains converts its token before reading tokens', () => {
+      const $doc = load('<output for="a"></output>');
+      const list = $doc('output').prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+      /*
+       * DOMString conversion runs user code; if it mutates the
+       * attribute, contains() must observe the mutated tokens.
+       */
+      const token = {
+        toString() {
+          $doc('output').attr('for', 'b');
+          return 'b';
+        },
+      };
+      expect(
+        (list as unknown as { contains(t: unknown): boolean }).contains(token),
+      ).toBe(true);
+    });
+
     it('(valid key) : token list converts arguments like DOMTokenList', () => {
       const $doc = load('<output for="a b"></output>');
       const list = $doc('output').prop('htmlFor');

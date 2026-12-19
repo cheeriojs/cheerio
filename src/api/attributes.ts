@@ -378,7 +378,13 @@ class AttributeTokenList implements TokenListProp {
   }
 
   contains(token: string): boolean {
-    return this.tokens().includes(`${token}`);
+    /*
+     * Convert before reading the tokens: DOMString conversion can run
+     * user code (toString) that mutates the attribute, and the check
+     * must observe the mutated value.
+     */
+    const converted = `${token}`;
+    return this.tokens().includes(converted);
   }
 
   add(...tokens: string[]): void {
@@ -593,20 +599,14 @@ const mathmlNamespace = 'http://www.w3.org/1998/Math/MathML';
 
 /*
  * Ancestors below which content is HTML again, even inside foreign
- * content: the HTML integration points (SVG `foreignObject`, `desc`
- * and `title`, and MathML `annotation-xml` with an HTML encoding) and
- * the MathML text integration points.
+ * content. These are namespace-specific: the HTML integration points
+ * (`foreignObject`, `desc` and `title`) only apply in SVG, while the
+ * MathML text integration points and `annotation-xml` with an HTML
+ * encoding only apply in MathML. A same-named element in the other
+ * namespace (e.g. an SVG `mi`) is not an integration point.
  */
-const htmlIntegrationPoints = new Set([
-  'foreignobject',
-  'desc',
-  'title',
-  'mi',
-  'mo',
-  'mn',
-  'ms',
-  'mtext',
-]);
+const svgIntegrationPoints = new Set(['foreignobject', 'desc', 'title']);
+const mathmlTextIntegrationPoints = new Set(['mi', 'mo', 'mn', 'ms', 'mtext']);
 
 /*
  * Breakout elements leave foreign content in the HTML parser, so parse5
@@ -675,36 +675,79 @@ function elementKind(el: Element): 'html' | 'svg' | 'mathml' | 'other' {
     if (el.namespace === mathmlNamespace) return 'mathml';
     return 'other';
   }
+  /*
+   * Walk from the root down, tracking the foreign-content context, so
+   * integration points only apply in their own namespace and nested
+   * <svg>/<math> inside an integration point start a fresh context.
+   * Integration points only change the kind of their descendants: the
+   * point itself is still an SVG/MathML element.
+   */
+  const chain: Element[] = [];
   let node: AnyNode | null = el;
-  let isSelf = true;
   while (node && isTag(node)) {
-    const tagName = node.name.toLowerCase();
-    if (tagName === 'svg') return 'svg';
-    if (tagName === 'math') return 'mathml';
-    if (breakoutElements.has(tagName)) return 'html';
-    if (
-      tagName === 'font' &&
-      Object.keys(node.attribs).some((name) =>
-        ['color', 'face', 'size'].includes(name.toLowerCase()),
-      )
-    ) {
-      return 'html';
-    }
-    /*
-     * Integration points only change the kind of their descendants:
-     * the point itself is still an SVG/MathML element.
-     */
-    if (!isSelf && htmlIntegrationPoints.has(tagName)) return 'html';
-    if (!isSelf && tagName === 'annotation-xml') {
-      const encoding = node.attribs['encoding']?.toLowerCase();
-      if (encoding === 'text/html' || encoding === 'application/xhtml+xml') {
-        return 'html';
-      }
-    }
-    isSelf = false;
+    chain.push(node);
     node = node.parent;
   }
-  return 'html';
+  chain.reverse();
+
+  let kind: 'html' | 'svg' | 'mathml' | 'other' = 'html';
+  let parentKind: 'html' | 'svg' | 'mathml' | 'other' = 'html';
+  let parentTagName = '';
+  let parent: Element | undefined;
+  for (const current of chain) {
+    const tagName = current.name.toLowerCase();
+    if (current.namespace) {
+      kind =
+        current.namespace === htmlNamespace
+          ? 'html'
+          : current.namespace === svgNamespace
+            ? 'svg'
+            : current.namespace === mathmlNamespace
+              ? 'mathml'
+              : 'other';
+    } else if (tagName === 'svg') {
+      kind = 'svg';
+    } else if (tagName === 'math') {
+      kind = 'mathml';
+    } else if (parentKind === 'html' || parentKind === 'other') {
+      kind = parentKind;
+    } else if (
+      breakoutElements.has(tagName) ||
+      (tagName === 'font' &&
+        !!current.attribs &&
+        Object.keys(current.attribs).some((name) =>
+          ['color', 'face', 'size'].includes(name.toLowerCase()),
+        )) ||
+      (parentKind === 'svg' && svgIntegrationPoints.has(parentTagName)) ||
+      (parentKind === 'mathml' &&
+        ((mathmlTextIntegrationPoints.has(parentTagName) &&
+          tagName !== 'mglyph' &&
+          tagName !== 'malignmark') ||
+          (parentTagName === 'annotation-xml' &&
+            parent !== undefined &&
+            hasHtmlEncoding(parent))))
+    ) {
+      kind = 'html';
+    } else {
+      kind = parentKind;
+    }
+    parentKind = kind;
+    parentTagName = tagName;
+    parent = current;
+  }
+  return kind;
+}
+
+/*
+ * Whether an `annotation-xml` element declares an HTML encoding. The
+ * attribute name is ASCII case-insensitive, so it may be preserved in
+ * another case when lowerCaseAttributeNames is off; a missing attribs
+ * object (hand-built slim trees) simply has no encoding.
+ */
+function hasHtmlEncoding(el: Element): boolean {
+  const encoding =
+    el.attribs?.[resolveAttributeName(el, 'encoding')]?.toLowerCase();
+  return encoding === 'text/html' || encoding === 'application/xhtml+xml';
 }
 
 function isHtmlElement(el: Element): boolean {
