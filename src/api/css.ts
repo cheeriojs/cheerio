@@ -5,6 +5,8 @@ import { domEach } from '../utils.js';
 const rmsPrefix = /^ms(?=[A-Z])/;
 const rupperCase = /[A-Z]/g;
 const rcamelCase = /[a-z][A-Z]/;
+const roperaPrefix = /^O[A-Z]/;
+const rhyphenLower = /-([a-z])/g;
 
 /**
  * Get the value of a style property for the first element in the set of matched
@@ -114,16 +116,19 @@ function setCss(
     const styles = parse(el.attribs['style']);
     const name = normalizeProp(prop);
 
+    const alternate = camelCaseName(name);
     const val =
       typeof value === 'function'
-        ? value.call(el, idx, styles[name] ?? styles[prop])
+        ? value.call(el, idx, styles[name] ?? styles[prop] ?? styles[alternate])
         : value;
 
     if (val === '') {
       delete styles[name];
       delete styles[prop];
+      delete styles[alternate];
     } else if (val != null) {
       if (name !== prop) delete styles[prop];
+      if (alternate !== name) delete styles[alternate];
       styles[name] = val;
     }
 
@@ -165,12 +170,14 @@ function getCss(
 
   const styles = parse(el.attribs['style']);
   if (typeof prop === 'string') {
-    return styles[normalizeProp(prop)] ?? styles[prop];
+    const name = normalizeProp(prop);
+    return styles[name] ?? styles[prop] ?? styles[camelCaseName(name)];
   }
   if (Array.isArray(prop)) {
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
-      const value = styles[normalizeProp(item)] ?? styles[item];
+      const name = normalizeProp(item);
+      const value = styles[name] ?? styles[item] ?? styles[camelCaseName(name)];
       if (value != null) {
         if (item === '__proto__') {
           // A plain write to `__proto__` would set the prototype.
@@ -203,11 +210,37 @@ function getCss(
  * @returns The hyphenated property name.
  */
 function normalizeProp(prop: string): string {
-  if (prop.startsWith('--') || !rcamelCase.test(prop)) return prop;
+  if (
+    prop.startsWith('--') ||
+    !(rcamelCase.test(prop) || roperaPrefix.test(prop))
+  ) {
+    return prop;
+  }
   if (prop === 'cssFloat') return 'float';
   return prop
     .replace(rmsPrefix, '-ms')
     .replace(rupperCase, (letter) => `-${letter.toLowerCase()}`);
+}
+
+/**
+ * The camelCase spelling of a hyphenated property name, as an earlier
+ * `css()` call may have written it into the `style` attribute. Reads fall
+ * back to it and writes remove it, whichever spelling the caller used.
+ *
+ * @private
+ * @param name - Hyphenated name of the property.
+ * @returns The camelCase spelling.
+ */
+function camelCaseName(name: string): string {
+  if (name.startsWith('--')) return name;
+  if (name === 'float') return 'cssFloat';
+  const camel = name.replace(rhyphenLower, (_match, letter: string) =>
+    letter.toUpperCase(),
+  );
+  // `-ms-transform` camelCases to `msTransform`, not `MsTransform`.
+  return camel.startsWith('Ms') && name.startsWith('-ms-')
+    ? `ms${camel.slice(2)}`
+    : camel;
 }
 
 /**

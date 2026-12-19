@@ -244,6 +244,28 @@ describe('$(...)', () => {
       expect(el.css('styleFloat')).toBe('left');
     });
 
+    it('(prop, val): should hyphenate Opera-prefixed names', () => {
+      const el = cheerio('<li style="-o-transform: rotate(1deg)">');
+      expect(el.css('OTransform')).toBe('rotate(1deg)');
+      el.css('OTransform', 'none');
+      el.css('OTransition', 'all 1s');
+      expect(el.attr('style')).toBe(
+        '-o-transform: none; -o-transition: all 1s;',
+      );
+    });
+
+    it('(prop, val): should clear camelCase declarations by hyphenated name', () => {
+      const el = cheerio('<li style="fontSize: 12px; color: red">');
+      expect(el.css('font-size')).toBe('12px');
+      el.css('font-size', '');
+      expect(el.attr('style')).toBe('color: red;');
+      expect(el.css('fontSize')).toBeUndefined();
+
+      const el2 = cheerio('<li style="fontSize: 12px; color: red">');
+      el2.css('font-size', '14px');
+      expect(el2.attr('style')).toBe('color: red; font-size: 14px;');
+    });
+
     describe('parser', () => {
       it('should allow any whitespace between declarations', () => {
         const el = cheerio('<li style="one \t:\n 0;\n two \f\r:\v 1">');
