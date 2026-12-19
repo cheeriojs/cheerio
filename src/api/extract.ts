@@ -21,37 +21,35 @@ export type ExtractMap = Record<string, ExtractValue>;
 
 /*
  * `prop(value)` returns a token list only for `htmlFor` on <output>, so a
- * literal property name keeps the precise string type; an arbitrary string
- * may be `htmlFor`, so it includes the token list. No value means the
- * `textContent` default.
+ * literal property name keeps the precise string type. Any value type
+ * that permits `htmlFor` (a plain `string`, a template literal type, a
+ * union) includes the token list. No value means the `textContent`
+ * default.
  */
-type ExtractedPropValue<U> = U extends 'htmlFor'
+type ExtractedPropValue<U> = 'htmlFor' extends U
   ? string | TokenListProp | undefined
-  : U extends string
-    ? string extends U
-      ? string | TokenListProp | undefined
-      : string | undefined
-    : string | undefined;
+  : string | undefined;
 
-type ExtractedValue<V extends ExtractValue> = V extends [
+type ExtractedValue<V extends ExtractValue> = V extends readonly [
   string | ExtractDescriptor,
 ]
   ? NonNullable<ExtractedValue<V[0]>>[]
   : V extends string
     ? string | undefined
     : V extends ExtractDescriptor
-      ? V['value'] extends infer U
+      ? V extends { value: infer U }
         ? U extends ExtractMap
           ? ExtractedMap<U> | undefined
           : U extends ExtractDescriptorFn
             ? ReturnType<U> | undefined
             : ExtractedPropValue<U>
-        : never
+        : // No value: the `textContent` default.
+          string | undefined
       : never;
 
 /** Result type computed from an {@link ExtractMap}. */
 export type ExtractedMap<M extends ExtractMap> = {
-  [key in keyof M]: ExtractedValue<M[key]>;
+  -readonly [key in keyof M]: ExtractedValue<M[key]>;
 };
 
 function getExtractDescr(
@@ -75,7 +73,7 @@ function getExtractDescr(
  *   selectors to be used to extract the values.
  * @returns An object containing the extracted values.
  */
-export function extract<M extends ExtractMap, T extends AnyNode>(
+export function extract<const M extends ExtractMap, T extends AnyNode>(
   this: Cheerio<T>,
   map: M,
 ): ExtractedMap<M> {

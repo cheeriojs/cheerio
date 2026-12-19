@@ -521,8 +521,23 @@ function getTokenList(el: Element, attrName: string): TokenListProp {
           : value;
       },
       set(obj, prop, value) {
+        /*
+         * Only `value` is writable, like a browser DOMTokenList. Index
+         * writes must not create fields on the target: they would stay
+         * visible after the token is removed, while `length` and
+         * iteration move on.
+         */
+        if (prop !== 'value') return false;
         // Setters (value) must run on the target, like the getters.
         return Reflect.set(obj, prop, value, obj);
+      },
+      defineProperty() {
+        /*
+         * No own properties can be defined: a non-configurable key on
+         * the target would break the `ownKeys` proxy invariant, since
+         * only the live indices are reported.
+         */
+        return false;
       },
       has(obj, prop) {
         if (typeof prop === 'string' && internals.has(prop)) return false;
@@ -550,6 +565,17 @@ function getTokenList(el: Element, attrName: string): TokenListProp {
   return list;
 }
 
+const htmlNamespace = 'http://www.w3.org/1999/xhtml';
+
+/*
+ * Whether an element is in the HTML namespace. Elements without a
+ * namespace (htmlparser2) count as HTML; foreign-content elements
+ * (SVG/MathML from parse5) do not have HTML element properties.
+ */
+function isHtmlElement(el: Element): boolean {
+  return (el.namespace ?? htmlNamespace) === htmlNamespace;
+}
+
 /*
  * DOM properties that reflect an attribute under a different name.
  * `htmlFor` only exists on <label> and <output> in browsers; other
@@ -569,7 +595,11 @@ function getPropAlias(
    * case-sensitive).
    */
   const tagName = el.name.toLowerCase();
-  if (name === 'htmlFor' && (tagName === 'label' || tagName === 'output')) {
+  if (
+    name === 'htmlFor' &&
+    isHtmlElement(el) &&
+    (tagName === 'label' || tagName === 'output')
+  ) {
     return resolveAttributeName(el, 'for');
   }
   return;
@@ -591,7 +621,12 @@ function getProp(
   xmlMode?: boolean,
 ): string | undefined | boolean | Element[keyof Element] | TokenListProp {
   // <output>.htmlFor is a live DOMTokenList, unlike <label>'s string.
-  if (name === 'htmlFor' && !xmlMode && el.name.toLowerCase() === 'output') {
+  if (
+    name === 'htmlFor' &&
+    !xmlMode &&
+    isHtmlElement(el) &&
+    el.name.toLowerCase() === 'output'
+  ) {
     return getTokenList(el, 'for');
   }
   const alias = getPropAlias(el, name, xmlMode);
@@ -811,9 +846,9 @@ export function prop<T extends AnyNode>(
  * @param value - Value to set the property to.
  * @returns The instance itself.
  */
-export function prop<T extends AnyNode>(
+export function prop<T extends AnyNode, const K extends string>(
   this: Cheerio<T>,
-  name: string,
+  name: K,
   value:
     | string
     | boolean
@@ -821,7 +856,7 @@ export function prop<T extends AnyNode>(
     | ((
         this: Element,
         i: number,
-        prop: string | TokenListProp | undefined,
+        prop: 'htmlFor' extends K ? string | TokenListProp | undefined : string,
       ) => string | boolean),
 ): Cheerio<T>;
 /**
@@ -831,10 +866,10 @@ export function prop<T extends AnyNode>(
  * @param name - The property's name.
  * @returns The property's value.
  */
-export function prop<T extends AnyNode>(
+export function prop<T extends AnyNode, const K extends string>(
   this: Cheerio<T>,
-  name: string,
-): string | TokenListProp;
+  name: K,
+): 'htmlFor' extends K ? string | TokenListProp : string;
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
   name: string | Record<string, string | Element[keyof Element] | boolean>,

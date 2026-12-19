@@ -95,19 +95,13 @@ describe('$.extract', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    /*
-     * The descriptor value widens to `string`, which may be `htmlFor`, so
-     * the extracted type includes the token list.
-     */
+    // Literal descriptor values keep their precise string type.
     expectTypeOf(
       $root.extract({
         red: { selector: '.red', value: 'outerHTML' },
         sel: { selector: '.sel', value: 'tagName' },
       }),
-    ).toEqualTypeOf<{
-      red: string | TokenListProp | undefined;
-      sel: string | TokenListProp | undefined;
-    }>();
+    ).toEqualTypeOf<RedSelObject>();
     expect(
       $root.extract({
         red: { selector: '.red', value: 'outerHTML' },
@@ -124,7 +118,7 @@ describe('$.extract', () => {
       $root.extract({
         red: [{ selector: '.red', value: 'outerHTML' }],
       }),
-    ).toEqualTypeOf<{ red: (string | TokenListProp)[] }>();
+    ).toEqualTypeOf<{ red: string[] }>();
     expect(
       $root.extract({
         red: [{ selector: '.red', value: 'outerHTML' }],
@@ -316,7 +310,7 @@ describe('$.extract', () => {
 
   it('should handle missing href properties without errors (#4239)', () => {
     const $ = load(fixtures.eleven);
-    expect<{ links: (string | TokenListProp)[] }>(
+    expect<{ links: string[] }>(
       $.extract({ links: [{ selector: 'li', value: 'href' }] }),
     ).toStrictEqual({ links: [] });
   });
@@ -331,6 +325,21 @@ describe('$.extract', () => {
     }>();
     // The token list serialises via toJSON to its attribute value.
     expect(JSON.stringify(result)).toBe('{"ids":"a b"}');
+  });
+
+  it('should type non-literal descriptor values as possible token lists', () => {
+    const $ = load('<output for="a b"></output>');
+    const value = 'htmlFor' as string;
+    expectTypeOf(
+      $.extract({ ids: { selector: 'output', value } }),
+    ).toEqualTypeOf<{ ids: string | TokenListProp | undefined }>();
+    const templated = 'htmlFor' as `html${string}`;
+    expectTypeOf(
+      $.extract({ ids: { selector: 'output', value: templated } }),
+    ).toEqualTypeOf<{ ids: string | TokenListProp | undefined }>();
+    expect(
+      JSON.stringify($.extract({ ids: { selector: 'output', value } })),
+    ).toBe('{"ids":"a b"}');
   });
 
   it('should ignore inherited properties of the map', () => {

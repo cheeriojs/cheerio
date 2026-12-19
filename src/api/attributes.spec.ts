@@ -639,6 +639,58 @@ describe('$(...)', () => {
       expect($xml('label').attr('for')).toBe('field');
     });
 
+    it('(valid key) : should not reflect htmlFor on foreign-content elements', () => {
+      const $doc = load(
+        '<svg><output for="a b"></output><label for="field"></label></svg>',
+      );
+      /*
+       * SVG <output>/<label> have no HTMLOutputElement/HTMLLabelElement
+       * htmlFor, so they stay on the regular property path.
+       */
+      expect($doc('output').prop('htmlFor')).toBeUndefined();
+      expect($doc('label').prop('htmlFor')).toBeUndefined();
+      $doc('output').prop('htmlFor', 'x');
+      $doc('label').prop('htmlFor', 'x');
+      expect($doc('output').attr('for')).toBe('a b');
+      expect($doc('label').attr('for')).toBe('field');
+    });
+
+    it('(valid key) : token list rejects index writes and defineProperty', () => {
+      const $doc = load('<output for="a"></output>');
+      const list = $doc('output').prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+
+      expect(() => {
+        (list as unknown as Record<string, unknown>)['0'] = 'x';
+      }).toThrowError(TypeError);
+      expect(() => Object.defineProperty(list, 'x', { value: 1 })).toThrowError(
+        TypeError,
+      );
+      expect(() =>
+        Object.defineProperty(list, '0', { value: 'x' }),
+      ).toThrowError(TypeError);
+
+      list.remove('a');
+      expect(list.length).toBe(0);
+      expect(list[0]).toBeUndefined();
+      expect(0 in list).toBe(false);
+      expect(Object.keys(list)).toEqual([]);
+      expect({ ...list }).toEqual({});
+
+      // Writing `value` still works.
+      list.value = 'b c';
+      expect($doc('output').attr('for')).toBe('b c');
+      expect([...list]).toEqual(['b', 'c']);
+    });
+
+    it('(valid key) : literal prop names keep their string type', () => {
+      const $doc = load('<a href="/x"></a><output for="a"></output>');
+      expectTypeOf($doc('a').prop('href')).toEqualTypeOf<string | undefined>();
+      expectTypeOf($doc('a').prop('title')).toEqualTypeOf<string>();
+      expect($doc('a').prop('href')).toBe('/x');
+    });
+
     it('(key, value) : should not set the read-only tagName and nodeName aliases', () => {
       checkbox.prop('tagName', 'script');
       checkbox.prop('nodeName', 'script');
