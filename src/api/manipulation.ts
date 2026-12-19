@@ -843,13 +843,19 @@ export function wrapAll<T extends AnyNode>(
 export function after<T extends AnyNode>(
   this: Cheerio<T>,
   ...elems:
-    | [(this: AnyNode, i: number, html: string) => BasicAcceptedElems<AnyNode>]
+    | [
+        (
+          this: AnyNode,
+          i: number,
+          html: string | undefined,
+        ) => BasicAcceptedElems<AnyNode>,
+      ]
     | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
   const lastIdx = this.length - 1;
 
   return domEach(this, (el, i) => {
-    if (!(hasChildren(el) && el.parent)) {
+    if (!el.parent) {
       return;
     }
 
@@ -862,7 +868,11 @@ export function after<T extends AnyNode>(
 
     const domSrc =
       typeof elems[0] === 'function'
-        ? elems[0].call(el, i, this._render(el.children))
+        ? elems[0].call(
+            el,
+            i,
+            isTag(el) ? this._render(el.children) : undefined,
+          )
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
     const dom = this._makeDomArray(domSrc, i < lastIdx);
@@ -960,13 +970,19 @@ export function insertAfter<T extends AnyNode>(
 export function before<T extends AnyNode>(
   this: Cheerio<T>,
   ...elems:
-    | [(this: AnyNode, i: number, html: string) => BasicAcceptedElems<AnyNode>]
+    | [
+        (
+          this: AnyNode,
+          i: number,
+          html: string | undefined,
+        ) => BasicAcceptedElems<AnyNode>,
+      ]
     | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
   const lastIdx = this.length - 1;
 
   return domEach(this, (el, i) => {
-    if (!(hasChildren(el) && el.parent)) {
+    if (!el.parent) {
       return;
     }
 
@@ -979,7 +995,11 @@ export function before<T extends AnyNode>(
 
     const domSrc =
       typeof elems[0] === 'function'
-        ? elems[0].call(el, i, this._render(el.children))
+        ? elems[0].call(
+            el,
+            i,
+            isTag(el) ? this._render(el.children) : undefined,
+          )
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
     const dom = this._makeDomArray(domSrc, i < lastIdx);

@@ -1554,7 +1554,7 @@ describe('$(...)', () => {
     });
 
     it('(fn) : should invoke the callback with the correct arguments and context', () => {
-      const args: [number, string][] = [];
+      const args: [number, string | undefined][] = [];
       const thisValues: AnyNode[] = [];
       const $fruits = $('#fruits').children();
 
@@ -1610,8 +1610,32 @@ describe('$(...)', () => {
       );
 
       expect($text('body').html()).toBe(
-        '<a>1</a><c>1added</c>TEXT<b>2</b><c>2added</c>',
+        '<a>1</a><c>1added</c>TEXT<c>undefinedadded</c><b>2</b><c>2added</c>',
       );
+    });
+
+    it('should insert around text and comment nodes', () => {
+      const $ = load('<p>hello<!--marker--><b>world</b></p>');
+
+      $('p').contents().slice(0, 2).after('<i>+</i>');
+
+      expect($('p').html()).toBe(
+        'hello<i>+</i><!--marker--><i>+</i><b>world</b>',
+      );
+    });
+
+    it('should pass undefined content to callbacks for leaf nodes', () => {
+      const $ = load('<p>hello<!--marker--></p>');
+      const contents: (string | undefined)[] = [];
+
+      $('p')
+        .contents()
+        .after((_, content) => {
+          contents.push(content);
+          return '<i>+</i>';
+        });
+
+      expect(contents).toStrictEqual([undefined, undefined]);
     });
 
     it('($(...)) : should remove from root element', () => {
@@ -1837,7 +1861,7 @@ describe('$(...)', () => {
     });
 
     it('(fn) : should invoke the callback with the correct arguments and context', () => {
-      const args: [number, string][] = [];
+      const args: [number, string | undefined][] = [];
       const thisValues: AnyNode[] = [];
       const $fruits = $('#fruits').children();
 
@@ -1893,8 +1917,32 @@ describe('$(...)', () => {
       );
 
       expect($text('body').html()).toBe(
-        '<c>1added</c><a>1</a>TEXT<c>2added</c><b>2</b>',
+        '<c>1added</c><a>1</a><c>undefinedadded</c>TEXT<c>2added</c><b>2</b>',
       );
+    });
+
+    it('should insert around text and comment nodes', () => {
+      const $ = load('<p>hello<!--marker--><b>world</b></p>');
+
+      $('p').contents().slice(0, 2).before('<i>+</i>');
+
+      expect($('p').html()).toBe(
+        '<i>+</i>hello<i>+</i><!--marker--><b>world</b>',
+      );
+    });
+
+    it('should pass undefined content to callbacks for leaf nodes', () => {
+      const $ = load('<p>hello<!--marker--></p>');
+      const contents: (string | undefined)[] = [];
+
+      $('p')
+        .contents()
+        .before((_, content) => {
+          contents.push(content);
+          return '<i>+</i>';
+        });
+
+      expect(contents).toStrictEqual([undefined, undefined]);
     });
 
     it('($(...)) : should remove from root element', () => {
