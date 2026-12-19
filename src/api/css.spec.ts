@@ -266,6 +266,43 @@ describe('$(...)', () => {
       expect(el2.attr('style')).toBe('color: red; font-size: 14px;');
     });
 
+    it('(prop, val): should not convert all-uppercase names starting with O', () => {
+      const el = cheerio('<li style="OPACITY: 1; ORDER: 2">');
+      expect(el.css('OPACITY')).toBe('1');
+      el.css('OPACITY', '0.5');
+      el.css('OVERFLOW', 'hidden');
+      expect(el.attr('style')).toBe(
+        'OPACITY: 0.5; ORDER: 2; OVERFLOW: hidden;',
+      );
+      // Opera camelCase names still hyphenate with the vendor dash.
+      el.css('OTransform', 'none');
+      expect(el.css('OTransform')).toBe('none');
+      expect(el.attr('style')).toContain('-o-transform: none;');
+    });
+
+    it('(prop): should prefer the requested spelling on reads', () => {
+      const el = cheerio('<li style="font-size: 12px; fontSize: 14px">');
+      expect(el.css('fontSize')).toBe('14px');
+      expect(el.css('font-size')).toBe('12px');
+      expect(el.css(['fontSize', 'font-size'])).toStrictEqual({
+        fontSize: '14px',
+        'font-size': '12px',
+      });
+    });
+
+    it('(prop, val): should not alias ms- names to the -ms- camelCase form', () => {
+      const el = cheerio('<li style="msTransform: none; color: red">');
+      /*
+       * `msTransform` is the camelCase form of `-ms-transform`, not of
+       * `ms-transform`, so the latter must not read or clear it.
+       */
+      expect(el.css('ms-transform')).toBeUndefined();
+      el.css('ms-transform', '');
+      expect(el.attr('style')).toBe('msTransform: none; color: red;');
+      el.css('-ms-transform', '');
+      expect(el.attr('style')).toBe('color: red;');
+    });
+
     describe('parser', () => {
       it('should allow any whitespace between declarations', () => {
         const el = cheerio('<li style="one \t:\n 0;\n two \f\r:\v 1">');

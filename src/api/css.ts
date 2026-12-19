@@ -5,7 +5,11 @@ import { domEach } from '../utils.js';
 const rmsPrefix = /^ms(?=[A-Z])/;
 const rupperCase = /[A-Z]/g;
 const rcamelCase = /[a-z][A-Z]/;
-const roperaPrefix = /^O[A-Z]/;
+/*
+ * Opera camelCase names (`OTransform`); all-uppercase names (`OPACITY`)
+ * are plain property names and must not match.
+ */
+const roperaPrefix = /^O[A-Z][a-z]/;
 const rhyphenLower = /-([a-z])/g;
 
 /**
@@ -119,7 +123,7 @@ function setCss(
     const alternate = camelCaseName(name);
     const val =
       typeof value === 'function'
-        ? value.call(el, idx, styles[name] ?? styles[prop] ?? styles[alternate])
+        ? value.call(el, idx, styles[prop] ?? styles[name] ?? styles[alternate])
         : value;
 
     if (val === '') {
@@ -171,13 +175,13 @@ function getCss(
   const styles = parse(el.attribs['style']);
   if (typeof prop === 'string') {
     const name = normalizeProp(prop);
-    return styles[name] ?? styles[prop] ?? styles[camelCaseName(name)];
+    return styles[prop] ?? styles[name] ?? styles[camelCaseName(name)];
   }
   if (Array.isArray(prop)) {
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
       const name = normalizeProp(item);
-      const value = styles[name] ?? styles[item] ?? styles[camelCaseName(name)];
+      const value = styles[item] ?? styles[name] ?? styles[camelCaseName(name)];
       if (value != null) {
         if (item === '__proto__') {
           // A plain write to `__proto__` would set the prototype.
@@ -233,6 +237,12 @@ function normalizeProp(prop: string): string {
  */
 function camelCaseName(name: string): string {
   if (name.startsWith('--')) return name;
+  /*
+   * `msTransform` is the camelCase form of `-ms-transform`, not of
+   * `ms-transform`, so a leading `ms-` has no camelCase alias. (The other
+   * vendor spellings round-trip: `webkitTransform` <-> `webkit-transform`.)
+   */
+  if (name.startsWith('ms-')) return name;
   if (name === 'float') return 'cssFloat';
   const camel = name.replace(rhyphenLower, (_match, letter: string) =>
     letter.toUpperCase(),
