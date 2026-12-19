@@ -365,6 +365,16 @@ describe('$(...)', () => {
       expect(el2.attr('style')).toBe(
         'color: red; -webkit-transform: rotate(2deg);',
       );
+
+      // Clearing through either spelling removes the legacy key.
+      for (const prop of ['-webkit-transform', 'webkitTransform']) {
+        const legacy = cheerio(
+          '<li style="WebkitTransform: none; color: red">',
+        );
+        expect(legacy.css([prop])).toStrictEqual({ [prop]: 'none' });
+        legacy.css(prop, '');
+        expect(legacy.attr('style')).toBe('color: red;');
+      }
     });
 
     it('(prop, val): should not hyphenate PascalCase names into vendor names', () => {
