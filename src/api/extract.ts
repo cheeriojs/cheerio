@@ -1,6 +1,6 @@
 import type { AnyNode, Element } from 'domhandler';
 import type { Cheerio } from '../cheerio.js';
-import type { prop } from './attributes.js';
+import type { TokenListProp } from './attributes.js';
 
 type ExtractDescriptorFn = (
   el: Element,
@@ -19,6 +19,20 @@ type ExtractValue = string | ExtractDescriptor | [string | ExtractDescriptor];
 /** Descriptor map used by {@link extract}. */
 export type ExtractMap = Record<string, ExtractValue>;
 
+/*
+ * `prop(value)` returns a token list only for `htmlFor` on <output>, so a
+ * literal property name keeps the precise string type; an arbitrary string
+ * may be `htmlFor`, so it includes the token list. No value means the
+ * `textContent` default.
+ */
+type ExtractedPropValue<U> = U extends 'htmlFor'
+  ? string | TokenListProp | undefined
+  : U extends string
+    ? string extends U
+      ? string | TokenListProp | undefined
+      : string | undefined
+    : string | undefined;
+
 type ExtractedValue<V extends ExtractValue> = V extends [
   string | ExtractDescriptor,
 ]
@@ -31,13 +45,7 @@ type ExtractedValue<V extends ExtractValue> = V extends [
           ? ExtractedMap<U> | undefined
           : U extends ExtractDescriptorFn
             ? ReturnType<U> | undefined
-            : /*
-               * Descriptor values are prop() names: most extract as
-               * strings, but 'htmlFor' on <output> is a live token
-               * list. ReturnType picks prop's last (catch-all string
-               * key) overload, which includes the token list.
-               */
-              ReturnType<typeof prop> | undefined
+            : ExtractedPropValue<U>
         : never
       : never;
 
