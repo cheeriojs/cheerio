@@ -11,6 +11,9 @@ import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
 const rspace = /\s+/;
+const rhtmlSpace = /[\t\n\f\r ]/;
+const rhtmlSpaces = /[\t\n\f\r ]+/;
+const rindex = /^\d+$/;
 const dataAttrPrefix = 'data-';
 
 // Attributes that are booleans
@@ -227,6 +230,151 @@ export function attr<T extends AnyNode>(
     : getAttr(this[0], name, this.options.xmlMode);
 }
 
+/**
+ * A live token list reflecting a space-separated attribute, mirroring the
+ * DOMTokenList browsers expose for <output>'s `htmlFor`.
+ *
+ * @private
+ */
+interface TokenListProp {
+  length: number;
+  value: string;
+  item(index: number): string | null;
+  contains(token: string): boolean;
+  add(...tokens: string[]): void;
+  remove(...tokens: string[]): void;
+  toggle(token: string, force?: boolean): boolean;
+  replace(oldToken: string, newToken: string): boolean;
+  toString(): string;
+  [Symbol.iterator](): IterableIterator<string>;
+  [index: number]: string | undefined;
+}
+
+function tokenError(name: string, message: string): Error {
+  const err = new Error(message);
+  Object.defineProperty(err, 'name', { value: name });
+  return err;
+}
+
+function validateToken(token: string): void {
+  if (token === '') {
+    throw tokenError('SyntaxError', 'The token provided must not be empty.');
+  }
+  if (rhtmlSpace.test(token)) {
+    throw tokenError(
+      'InvalidCharacterError',
+      `The token provided ('${token}') contains HTML space characters, which are not valid in tokens.`,
+    );
+  }
+}
+
+class AttributeTokenList implements TokenListProp {
+  constructor(
+    private readonly el: Element,
+    private readonly attrName: string,
+  ) {}
+
+  private tokens(): string[] {
+    const raw = getAttr(this.el, this.attrName, false) ?? '';
+    return [...new Set(raw.split(rhtmlSpaces).filter(Boolean))];
+  }
+
+  private write(tokens: string[]): void {
+    setAttr(this.el, this.attrName, tokens.join(' '));
+  }
+
+  get length(): number {
+    return this.tokens().length;
+  }
+
+  get value(): string {
+    return getAttr(this.el, this.attrName, false) ?? '';
+  }
+
+  set value(value: string) {
+    setAttr(this.el, this.attrName, `${value}`);
+  }
+
+  item(index: number): string | null {
+    return this.tokens()[index] ?? null;
+  }
+
+  contains(token: string): boolean {
+    return this.tokens().includes(token);
+  }
+
+  add(...tokens: string[]): void {
+    for (const token of tokens) validateToken(token);
+    const current = this.tokens();
+    for (const token of tokens) {
+      if (!current.includes(token)) current.push(token);
+    }
+    this.write(current);
+  }
+
+  remove(...tokens: string[]): void {
+    for (const token of tokens) validateToken(token);
+    this.write(this.tokens().filter((token) => !tokens.includes(token)));
+  }
+
+  toggle(token: string, force?: boolean): boolean {
+    validateToken(token);
+    const current = this.tokens();
+    const present = current.includes(token);
+    if (force === true || (!present && force === undefined)) {
+      if (!present) this.write([...current, token]);
+      return true;
+    }
+    if (present) this.write(current.filter((t) => t !== token));
+    return false;
+  }
+
+  replace(oldToken: string, newToken: string): boolean {
+    validateToken(oldToken);
+    validateToken(newToken);
+    const current = this.tokens();
+    const index = current.indexOf(oldToken);
+    if (index === -1) return false;
+    current[index] = newToken;
+    this.write([...new Set(current)]);
+    return true;
+  }
+
+  toString(): string {
+    return this.value;
+  }
+
+  [Symbol.iterator](): IterableIterator<string> {
+    return this.tokens()[Symbol.iterator]();
+  }
+
+  [index: number]: string | undefined;
+}
+
+// Browsers return the same token list object for an element every time.
+const tokenLists = new WeakMap<Element, TokenListProp>();
+
+function getTokenList(el: Element, attrName: string): TokenListProp {
+  let list = tokenLists.get(el);
+  if (!list) {
+    const target = new AttributeTokenList(el, attrName);
+    // Support indexed access (list[0]) like a real DOMTokenList.
+    list = new Proxy(target, {
+      get(obj, prop, receiver) {
+        if (typeof prop === 'string' && rindex.test(prop)) {
+          return obj.item(Number(prop)) ?? undefined;
+        }
+        const value = Reflect.get(obj, prop, receiver) as unknown;
+        return typeof value === 'function'
+          ? (value as (...args: unknown[]) => unknown).bind(obj)
+          : value;
+      },
+    });
+    tokenLists.set(el, list);
+  }
+  return list;
+}
+
 /*
  * DOM properties that reflect an attribute under a different name.
  * `htmlFor` only exists on <label> and <output> in browsers; other
@@ -259,7 +407,11 @@ function getProp(
   el: Element,
   name: string,
   xmlMode?: boolean,
-): string | undefined | boolean | Element[keyof Element] {
+): string | undefined | boolean | Element[keyof Element] | TokenListProp {
+  // <output>.htmlFor is a live DOMTokenList, unlike <label>'s string.
+  if (name === 'htmlFor' && el.name === 'output' && !xmlMode) {
+    return getTokenList(el, 'for');
+  }
   const alias = getPropAlias(el, name, xmlMode);
   if (alias) {
     // Like the DOM, these properties default to the empty string.
@@ -355,8 +507,19 @@ export function prop<T extends AnyNode>(
 // biome-ignore lint/style/useUnifiedTypeSignatures: Separate overloads needed for accurate docs
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
-  name: 'tagName' | 'nodeName' | 'name' | 'type' | 'className' | 'htmlFor',
+  name: 'tagName' | 'nodeName' | 'name' | 'type' | 'className',
 ): string | undefined;
+/**
+ * Get the `htmlFor` property: a string on <label>, a live token list on
+ * <output>.
+ *
+ * @param name - Name of the property.
+ * @returns The property's value.
+ */
+export function prop<T extends AnyNode>(
+  this: Cheerio<T>,
+  name: 'htmlFor',
+): string | TokenListProp | undefined;
 /**
  * Resolve `href` or `src` of supported elements. Requires the `baseURI` option
  * to be set, and a global `URL` object to be part of the environment.
@@ -452,7 +615,8 @@ export function prop<T extends AnyNode>(
   | undefined
   | null
   | Element[keyof Element]
-  | StyleProp {
+  | StyleProp
+  | TokenListProp {
   if (typeof name === 'string' && value === undefined) {
     const el = this[0];
 

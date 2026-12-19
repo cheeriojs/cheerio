@@ -300,7 +300,6 @@ describe('$(...)', () => {
       );
       expect($doc('div').prop('className')).toBe('apple');
       expect($doc('label').prop('htmlFor')).toBe('field');
-      expect($doc('output').prop('htmlFor')).toBe('field');
       // Like the DOM, both default to the empty string when unset.
       expect($doc('span').prop('className')).toBe('');
       expect(load('<label></label>')('label').prop('htmlFor')).toBe('');
@@ -330,6 +329,55 @@ describe('$(...)', () => {
       $doc('div').prop('constructor', 'x');
       expect($doc('div').attr('constructor')).toBeUndefined();
       expect($doc('div').prop('outerHTML')).not.toContain('[native code]');
+    });
+
+    it('(valid key) : should expose output htmlFor as a live token list', () => {
+      const $doc = load('<output for="a b"></output><label for="a b"></label>');
+      // <label>.htmlFor stays a plain string.
+      expect($doc('label').prop('htmlFor')).toBe('a b');
+
+      const list = $doc('output').prop('htmlFor');
+      if (typeof list === 'string' || !list)
+        throw new Error('expected token list');
+      expect(list.length).toBe(2);
+      expect(list.item(0)).toBe('a');
+      expect(list.item(5)).toBeNull();
+      expect(list[1]).toBe('b');
+      expect(list.contains('a')).toBe(true);
+      expect(list.contains('c')).toBe(false);
+      expect([...list]).toEqual(['a', 'b']);
+      expect(list.value).toBe('a b');
+      expect(list.toString()).toBe('a b');
+
+      // Mutations sync back to the attribute.
+      list.add('c', 'a');
+      expect($doc('output').attr('for')).toBe('a b c');
+      list.remove('a');
+      expect($doc('output').attr('for')).toBe('b c');
+      expect(list.toggle('b')).toBe(false);
+      expect($doc('output').attr('for')).toBe('c');
+      expect(list.toggle('b', true)).toBe(true);
+      expect($doc('output').attr('for')).toBe('c b');
+
+      // Attribute changes are reflected in the same live list.
+      $doc('output').attr('for', 'x y');
+      expect(list.length).toBe(2);
+      expect(list.contains('x')).toBe(true);
+      expect($doc('output').prop('htmlFor')).toBe(list);
+
+      // Assigning a string forwards to the token list value.
+      $doc('output').prop('htmlFor', 'p q');
+      expect($doc('output').attr('for')).toBe('p q');
+      list.value = 'r';
+      expect($doc('output').attr('for')).toBe('r');
+
+      // Empty output still gets a (empty) token list.
+      const empty = load('<output></output>')('output').prop('htmlFor');
+      if (typeof empty === 'string' || !empty)
+        throw new Error('expected token list');
+      expect(empty.length).toBe(0);
+      empty.add('field');
+      expect(empty.value).toBe('field');
     });
 
     it('(valid key) : should not reflect className and htmlFor in XML mode', () => {
