@@ -861,7 +861,7 @@ export function val<T extends AnyNode>(
         });
       }
 
-      return this.attr('value', value ?? null);
+      return this.attr('value', value);
     }
   }
 

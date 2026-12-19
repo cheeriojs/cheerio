@@ -880,6 +880,11 @@ describe('$(...)', () => {
       $box.val([]);
       expect($box.attr('checked')).toBeUndefined();
     });
+    it('(undefined): on an input should keep the value attribute', () => {
+      const $input = load('<input value="a">')('input');
+      $input.val(undefined as unknown as string);
+      expect($input.attr('value')).toBe('a');
+    });
     it('(value): on select should match numbers against option values', () => {
       const $select = load(
         '<select><option value="1">a</option><option value="2">b</option></select>',
