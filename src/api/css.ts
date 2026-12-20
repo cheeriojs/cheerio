@@ -52,7 +52,10 @@ export function css<T extends AnyNode>(
  */
 export function css<T extends AnyNode>(
   this: Cheerio<T>,
-  map: Record<string, string>,
+  map: Record<
+    string,
+    string | ((this: Element, i: number, style: string) => string | void)
+  >,
 ): Cheerio<T>;
 /**
  * Set multiple CSS properties for every matched element.
@@ -65,7 +68,13 @@ export function css<T extends AnyNode>(
  */
 export function css<T extends AnyNode>(
   this: Cheerio<T>,
-  prop?: string | string[] | Record<string, string>,
+  prop?:
+    | string
+    | string[]
+    | Record<
+        string,
+        string | ((this: Element, i: number, style: string) => string | void)
+      >,
   val?: string | ((this: Element, i: number, style: string) => string | void),
 ): Cheerio<T> | Record<string, string> | string | undefined {
   if (
@@ -73,6 +82,18 @@ export function css<T extends AnyNode>(
     // When `prop` is a "plain" object
     (typeof prop === 'object' && !Array.isArray(prop))
   ) {
+    if (typeof prop === 'object' && !Array.isArray(prop)) {
+      /*
+       * Apply each map entry to the whole set before the next entry, like
+       * jQuery's access(), so function values receive the element index.
+       */
+      for (const [key, value] of Object.entries(prop)) {
+        domEach(this, (el, i) => {
+          if (isTag(el)) setCss(el, key, value, i);
+        });
+      }
+      return this;
+    }
     return domEach(this, (el, i) => {
       if (isTag(el)) {
         // `prop` can't be an array here anymore.
@@ -99,7 +120,12 @@ export function css<T extends AnyNode>(
  */
 function setCss(
   el: Element,
-  prop: string | Record<string, string>,
+  prop:
+    | string
+    | Record<
+        string,
+        string | ((this: Element, i: number, style: string) => string | void)
+      >,
   value:
     | string
     | ((this: Element, i: number, style: string) => string | void)
@@ -121,9 +147,8 @@ function setCss(
     el.attribs['style'] = stringify(styles);
   } else if (typeof prop === 'object') {
     const keys = Object.keys(prop);
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i];
-      setCss(el, k, prop[k], i);
+    for (const k of keys) {
+      setCss(el, k, prop[k], idx);
     }
   }
 }

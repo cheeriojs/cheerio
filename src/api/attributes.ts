@@ -186,11 +186,23 @@ export function attr<T extends AnyNode>(
  */
 export function attr<T extends AnyNode>(
   this: Cheerio<T>,
-  values: Record<string, string | null>,
+  values: Record<
+    string,
+    | string
+    | null
+    | ((this: Element, i: number, attrib: string) => string | null)
+  >,
 ): Cheerio<T>;
 export function attr<T extends AnyNode>(
   this: Cheerio<T>,
-  name?: string | Record<string, string | null>,
+  name?:
+    | string
+    | Record<
+        string,
+        | string
+        | null
+        | ((this: Element, i: number, attrib: string) => string | null)
+      >,
   value?:
     | string
     | null
@@ -206,19 +218,34 @@ export function attr<T extends AnyNode>(
         if (isTag(el)) setAttr(el, name, value.call(el, i, el.attribs[name]));
       });
     }
+    if (typeof name === 'object' && name !== null) {
+      /*
+       * Like jQuery's access(), apply each map entry to the whole set before
+       * moving on to the next entry, so function values see the element
+       * index and the attribute's current value.
+       */
+      for (const [objName, objValue] of Object.entries(name)) {
+        domEach(this, (el, i) => {
+          if (!isTag(el)) return;
+          setAttr(
+            el,
+            objName,
+            typeof objValue === 'function'
+              ? objValue.call(el, i, el.attribs[objName])
+              : objValue,
+          );
+        });
+      }
+      return this;
+    }
+
     return domEach(this, (el) => {
       if (!isTag(el)) return;
 
-      if (typeof name === 'object') {
-        for (const [objName, objValue] of Object.entries(name)) {
-          setAttr(el, objName, objValue);
-        }
-      } else {
-        if (typeof name !== 'string') {
-          throw new TypeError('Bad combination of arguments.');
-        }
-        setAttr(el, name, value ?? null);
+      if (typeof name !== 'string') {
+        throw new TypeError('Bad combination of arguments.');
       }
+      setAttr(el, name, value ?? null);
     });
   }
 
@@ -387,7 +414,17 @@ export function prop<T extends AnyNode, K extends keyof Element>(
  */
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
-  map: Record<string, string | Element[keyof Element] | boolean>,
+  map: Record<
+    string,
+    | string
+    | Element[keyof Element]
+    | boolean
+    | ((
+        this: Element,
+        i: number,
+        prop: string | boolean | undefined,
+      ) => string | boolean | Element[keyof Element])
+  >,
 ): Cheerio<T>;
 /**
  * Set a property of an element.
@@ -414,7 +451,19 @@ export function prop<T extends AnyNode>(
 export function prop<T extends AnyNode>(this: Cheerio<T>, name: string): string;
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
-  name: string | Record<string, string | Element[keyof Element] | boolean>,
+  name:
+    | string
+    | Record<
+        string,
+        | string
+        | Element[keyof Element]
+        | boolean
+        | ((
+            this: Element,
+            i: number,
+            prop: string | boolean | undefined,
+          ) => string | boolean | Element[keyof Element])
+      >,
   value?: unknown,
 ):
   | Cheerio<T>
@@ -506,16 +555,39 @@ export function prop<T extends AnyNode>(
       });
     }
 
+    if (typeof name === 'object' && name !== null) {
+      for (const [key, val] of Object.entries(name)) {
+        domEach(this, (el, i) => {
+          if (!isTag(el)) return;
+          setProp(
+            el,
+            key,
+            typeof val === 'function'
+              ? (
+                  val as (
+                    this: Element,
+                    i: number,
+                    prop: string | boolean | undefined,
+                  ) => unknown
+                ).call(
+                  el,
+                  i,
+                  getProp(el, key, this.options.xmlMode) as
+                    | string
+                    | boolean
+                    | undefined,
+                )
+              : val,
+            this.options.xmlMode,
+          );
+        });
+      }
+      return this;
+    }
+
     return domEach(this, (el) => {
       if (!isTag(el)) return;
-
-      if (typeof name === 'object') {
-        for (const [key, val] of Object.entries(name)) {
-          setProp(el, key, val, this.options.xmlMode);
-        }
-      } else {
-        setProp(el, name, value, this.options.xmlMode);
-      }
+      setProp(el, name, value, this.options.xmlMode);
     });
   }
 

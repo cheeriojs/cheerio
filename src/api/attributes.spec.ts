@@ -79,6 +79,19 @@ describe('$(...)', () => {
       expect(attrs).toHaveProperty('data-url', 'http://apple.com');
     });
 
+    it('(map) : function values should be called per element with index and old value', () => {
+      const $items = load('<li id="a" title="one"></li><li id="b"></li>')('li');
+      $items.attr({
+        title: (index, value) => `${value ?? 'none'}-${index}`,
+        'data-static': 'yes',
+        id: () => null,
+      });
+      expect($items.eq(0).attr('title')).toBe('one-0');
+      expect($items.eq(1).attr('title')).toBe('none-1');
+      expect($items.eq(0).attr('data-static')).toBe('yes');
+      expect($items.eq(0).attr('id')).toBeUndefined();
+    });
+
     it('(map, val) : should throw with wrong combination of arguments', () => {
       expect(() =>
         $('.apple').attr(
@@ -312,6 +325,18 @@ describe('$(...)', () => {
         checked: false,
       });
       expect(checkbox.prop('id')).toBe('check');
+      expect(checkbox.prop('checked')).toBe(false);
+    });
+
+    it('(map) : function values should be called with index and old value', () => {
+      const seen: [number, string | boolean | undefined][] = [];
+      checkbox.prop({
+        checked: (index, value) => {
+          seen.push([index, value]);
+          return !value;
+        },
+      });
+      expect(seen).toStrictEqual([[0, true]]);
       expect(checkbox.prop('checked')).toBe(false);
     });
 

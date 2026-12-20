@@ -138,6 +138,18 @@ describe('$(...)', () => {
       });
     });
 
+    it('(obj): function values should receive the element index and old value', () => {
+      const el = cheerio(
+        '<li style="color: red;"></li><li style="color: blue;"></li>',
+      );
+      el.css({
+        color: (idx, value) => `${value}-${idx}`,
+        'font-weight': (idx) => `w${idx}`,
+      });
+      expect(el.eq(0).attr('style')).toBe('color: red-0; font-weight: w0;');
+      expect(el.eq(1).attr('style')).toBe('color: blue-1; font-weight: w1;');
+    });
+
     it('(obj): should set each key and val', () => {
       const el = cheerio('<li style="padding: 0;"></li><li></li>');
       el.css({ foo: 0 } as never);
