@@ -1631,26 +1631,26 @@ describe('$(...)', () => {
       );
 
       expect($text('body').html()).toBe(
-        '<a>1</a><c>1added</c>TEXT<c>undefinedadded</c><b>2</b><c>2added</c>',
+        '<a>1</a><c>1added</c>TEXT<c>added</c><b>2</b><c>2added</c>',
       );
     });
 
-    it('(fn) : should pass undefined html argument for text and comment targets', () => {
+    it('(fn) : should pass an empty html argument for text and comment targets', () => {
       const $ = load('<p><a>1</a>TEXT<!--c--><span></span></p>');
       const contents = $('p').contents();
-      const args: [number, string | undefined][] = [];
+      const args: [number, string][] = [];
       const thisValues: AnyNode[] = [];
 
       contents.after(function (i, content) {
         args.push([i, content]);
         thisValues.push(this);
-        return content === undefined ? '<i>+</i>' : '';
+        return i === 1 || i === 2 ? '<i>+</i>' : '';
       });
 
       expect(args).toStrictEqual([
         [0, '1'],
-        [1, undefined],
-        [2, undefined],
+        [1, ''],
+        [2, ''],
         [3, ''],
       ]);
       expect(thisValues).toStrictEqual(contents.toArray());
@@ -1948,7 +1948,7 @@ describe('$(...)', () => {
       );
 
       expect($text('body').html()).toBe(
-        '<c>1added</c><a>1</a><c>undefinedadded</c>TEXT<c>2added</c><b>2</b>',
+        '<c>1added</c><a>1</a><c>added</c>TEXT<c>2added</c><b>2</b>',
       );
     });
 

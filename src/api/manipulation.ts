@@ -818,12 +818,6 @@ export function wrapAll<T extends AnyNode>(
   return this;
 }
 
-type SiblingInsertCallback<T extends AnyNode> = (
-  this: AnyNode,
-  i: number,
-  html: T extends ParentNode ? string : string | undefined,
-) => BasicAcceptedElems<AnyNode>;
-
 /**
  * Insert content next to each element in the set of matched elements.
  *
@@ -848,7 +842,9 @@ type SiblingInsertCallback<T extends AnyNode> = (
  */
 export function after<T extends AnyNode>(
   this: Cheerio<T>,
-  ...elems: [SiblingInsertCallback<T>] | BasicAcceptedElems<AnyNode>[]
+  ...elems:
+    | [(this: AnyNode, i: number, html: string) => BasicAcceptedElems<AnyNode>]
+    | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
   const lastIdx = this.length - 1;
 
@@ -866,11 +862,8 @@ export function after<T extends AnyNode>(
 
     const domSrc =
       typeof elems[0] === 'function'
-        ? (elems[0] as SiblingInsertCallback<AnyNode>).call(
-            el,
-            i,
-            hasChildren(el) ? this._render(el.children) : undefined,
-          )
+        ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
+          elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
     const dom = this._makeDomArray(domSrc, i < lastIdx);
@@ -967,7 +960,9 @@ export function insertAfter<T extends AnyNode>(
  */
 export function before<T extends AnyNode>(
   this: Cheerio<T>,
-  ...elems: [SiblingInsertCallback<T>] | BasicAcceptedElems<AnyNode>[]
+  ...elems:
+    | [(this: AnyNode, i: number, html: string) => BasicAcceptedElems<AnyNode>]
+    | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
   const lastIdx = this.length - 1;
 
@@ -985,11 +980,8 @@ export function before<T extends AnyNode>(
 
     const domSrc =
       typeof elems[0] === 'function'
-        ? (elems[0] as SiblingInsertCallback<AnyNode>).call(
-            el,
-            i,
-            hasChildren(el) ? this._render(el.children) : undefined,
-          )
+        ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
+          elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
     const dom = this._makeDomArray(domSrc, i < lastIdx);
