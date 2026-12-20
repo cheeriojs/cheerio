@@ -2392,6 +2392,67 @@ describe('$(...)', () => {
       expect($fruits.children()).toHaveLength(4);
     });
 
+    it('(fn) : should set html from the function return value', () => {
+      const doc = load('<div><b>x</b></div><div><i>y</i></div>', {}, false);
+      const seen: [number, string | null][] = [];
+      const thisValues: AnyNode[] = [];
+
+      doc('div').html(function (i, oldHtml) {
+        seen.push([i, oldHtml]);
+        thisValues.push(this);
+        return `${oldHtml}<span>${i}</span>`;
+      });
+
+      expect(seen).toStrictEqual([
+        [0, '<b>x</b>'],
+        [1, '<i>y</i>'],
+      ]);
+      expect(thisValues).toStrictEqual(doc('div').get());
+      expect(doc.html()).toBe(
+        '<div><b>x</b><span>0</span></div><div><i>y</i><span>1</span></div>',
+      );
+    });
+
+    it('(fn) : should call the function for text nodes but skip writing to them', () => {
+      const $text = load(mixedText);
+      const $body = $text($text('body')[0].children);
+      const seen: [number, string | null][] = [];
+      const thisValues: AnyNode[] = [];
+
+      $body.html(function (i, oldHtml) {
+        seen.push([i, oldHtml]);
+        thisValues.push(this);
+        return `${oldHtml}${i}`;
+      });
+
+      expect(seen).toStrictEqual([
+        [0, '1'],
+        [1, null],
+        [2, '2'],
+      ]);
+      expect(thisValues).toStrictEqual($body.get());
+      expect(thisValues[1].type).toBe('text');
+      expect($text('body').html()).toBe('<a>10</a>TEXT<b>22</b>');
+    });
+
+    it('(fn) : should empty the element on null and skip it on undefined', () => {
+      const doc = load(
+        '<div><b>x</b></div><div><i>y</i></div><div><u>z</u></div>',
+        {},
+        false,
+      );
+
+      doc('div').html((i) => {
+        if (i === 0) return null;
+        if (i === 1) return;
+        return '<span>2</span>';
+      });
+
+      expect(doc.html()).toBe(
+        '<div></div><div><i>y</i></div><div><span>2</span></div>',
+      );
+    });
+
     it('(script value) : should add content as text', () => {
       const $data = '<a><b>';
       const $script = $('<script>').html($data) as Cheerio<Element>;
