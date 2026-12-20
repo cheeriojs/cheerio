@@ -737,6 +737,24 @@ describe('$(...)', () => {
       const val = $('input[type="text"]').val();
       expect(val).toBe('input_text');
     });
+
+    it('(): on textarea should read only the first matched control', () => {
+      const $textareas = load(
+        '<textarea>first</textarea><textarea>second</textarea>',
+      )('textarea');
+
+      expect($textareas.val()).toBe('first');
+    });
+
+    it('(): on multiple select should read only the first matched control', () => {
+      const $selects = load(
+        '<select multiple><option value="first" selected>first</option></select>' +
+          '<select multiple><option value="second" selected>second</option></select>',
+      )('select');
+
+      expect($selects.val()).toStrictEqual(['first']);
+    });
+
     it('(): on checked checkbox should get value', () => {
       const val = $('input[name="checkbox_on"]').val();
       expect(val).toBe('on');
@@ -764,6 +782,12 @@ describe('$(...)', () => {
     it('(): on multiple select with no value attribute should get an array of text content', () => {
       const val = $('select#multi-valueless').val();
       expect(val).toStrictEqual(['2', '3']);
+    });
+    it('(): on multiple select should return option values, falling back to text', () => {
+      const $select = load(
+        '<select multiple><option value="a" selected>Alpha</option><option selected>Label</option></select>',
+      )('select');
+      expect($select.val()).toStrictEqual(['a', 'Label']);
     });
     it('(): with no selector matches should return nothing', () => {
       const val = $('.nasty').val();
