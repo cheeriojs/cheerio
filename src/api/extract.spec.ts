@@ -48,6 +48,12 @@ describe('$.extract', () => {
     ).toStrictEqual(['Four', 'Five', 'Nine']);
     expect(Object.hasOwn(result, 'constructor')).toBe(true);
     expect(result['constructor']).toBe('Three');
+
+    const scalar = $root.extract({ ['__proto__']: '.sel' });
+    expect(Object.hasOwn(scalar, '__proto__')).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(scalar, '__proto__')?.value).toBe(
+      'Three',
+    );
   });
 
   it('should extract values for existing selectors', () => {
