@@ -1,6 +1,6 @@
 # Based on https://docs.github.com/en/code-security/supply-chain-security/keeping-your-dependencies-updated-automatically/automating-dependabot-with-github-actions#enable-auto-merge-on-a-pull-request
 name: Dependabot auto-merge
-on: pull_request_target # zizmor: ignore[dangerous-triggers] required for Dependabot auto-merge; workflow does not checkout untrusted code
+on: pull_request
 
 permissions:
   contents: read
