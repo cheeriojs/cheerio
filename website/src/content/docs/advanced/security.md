@@ -93,7 +93,12 @@ size before handing it over — and when using `fromURL`, remember that the URL
 itself decides what gets fetched, so validate it if it comes from a user
 (otherwise you have an SSRF). Redirects are followed to other hosts too, so a
 URL that passes validation can still lead elsewhere; to check every request,
-set an `undici` dispatcher that does so with `setGlobalDispatcher`.
+set an `undici` dispatcher that does so with `setGlobalDispatcher` from
+`undici` 8, the version Cheerio uses. If that dispatcher also has a redirect
+interceptor, compose the check before it, as in
+`agent.compose(check, interceptors.redirect({ maxRedirections: 5 }))`, so the
+check runs right before each request is sent: the redirect interceptor sends
+each redirect to the dispatcher it wraps.
 
 ## Reporting a vulnerability
 

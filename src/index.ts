@@ -208,9 +208,9 @@ const defaultRequestOptions: UndiciStreamOptions = {
  *
  * By default, up to five redirects are followed, including redirects to other
  * origins, and non-2xx responses are rejected. Requests go through undici's
- * global dispatcher, so a dispatcher set with `setGlobalDispatcher` (for
- * example, a proxy agent) is used. A redirect interceptor on that dispatcher
- * follows redirects with its own settings and limit.
+ * global dispatcher, so a dispatcher set with undici 8's `setGlobalDispatcher`
+ * (for example, a proxy agent) is used. A redirect interceptor on that
+ * dispatcher follows redirects with its own settings and limit.
  *
  * @category Loading
  * @example
