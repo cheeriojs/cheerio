@@ -2,6 +2,7 @@ import { createServer, type RequestListener, type Server } from 'node:http';
 import { Writable } from 'node:stream';
 import {
   Agent,
+  type Dispatcher,
   getGlobalDispatcher,
   interceptors,
   setGlobalDispatcher,
@@ -333,6 +334,31 @@ describe('fromURL', () => {
     } finally {
       setGlobalDispatcher(originalDispatcher);
       await customDispatcher.close();
+    }
+  });
+
+  it('should use a global dispatcher that only implements `dispatch`', async () => {
+    const port = await createTestServer('text/html', TEST_HTML);
+    const agent = new Agent();
+    const paths: string[] = [];
+
+    const originalDispatcher = getGlobalDispatcher();
+    // `setGlobalDispatcher` only checks for a `dispatch` method.
+    setGlobalDispatcher({
+      dispatch(opts, handler) {
+        paths.push(opts.path);
+        return agent.dispatch(opts, handler);
+      },
+    } as Dispatcher);
+
+    try {
+      const $ = await cheerio.fromURL(`http://localhost:${port}/page`);
+
+      expect(paths).toStrictEqual(['/page']);
+      expect($('h1').text()).toBe('Hello World');
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
+      await agent.close();
     }
   });
 });

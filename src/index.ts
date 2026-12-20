@@ -246,7 +246,8 @@ export async function fromURL(
   } = options;
   let undiciStream: Promise<undici.Dispatcher.StreamData<unknown>> | undefined;
 
-  const { errors, getGlobalDispatcher, interceptors } = await import('undici');
+  const { Dispatcher, errors, getGlobalDispatcher, interceptors } =
+    await import('undici');
 
   // Add headers if none were supplied.
   const urlObject = typeof url === 'string' ? new URL(url) : url;
@@ -257,8 +258,23 @@ export async function fromURL(
     origin: urlObject.origin,
   };
 
+  /*
+   * `setGlobalDispatcher` only requires a `dispatch` method, so the global
+   * dispatcher may lack `compose` and `stream`. Wrap it in a dispatcher that
+   * has them.
+   */
+  const globalDispatcher = getGlobalDispatcher();
+  const dispatcher = new (class extends Dispatcher {
+    override dispatch(
+      opts: undici.Dispatcher.DispatchOptions,
+      handler: undici.Dispatcher.DispatchHandler,
+    ): boolean {
+      return globalDispatcher.dispatch(opts, handler);
+    }
+  })();
+
   const promise = new Promise<CheerioAPI>((resolve, reject) => {
-    undiciStream = getGlobalDispatcher()
+    undiciStream = dispatcher
       .compose(
         disableInnerRedirects,
         interceptors.redirect({ maxRedirections: 5 }),
