@@ -162,7 +162,9 @@ It does rather more than a bare `fetch` would, and the details are worth
 knowing:
 
 - **Redirects** are followed, up to five of them, including redirects to other
-  origins.
+  origins. If `undici`'s global dispatcher has its own redirect interceptor,
+  that interceptor follows them with its own settings and limit, and a redirect
+  it stops at is not followed.
 - **Non-2xx responses reject** with an `undici` `ResponseError` carrying the
   status code, rather than handing you an error page to parse.
 - **Non-markup responses reject** with a `RangeError`. If the `Content-Type` is

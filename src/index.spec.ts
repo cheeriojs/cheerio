@@ -337,6 +337,134 @@ describe('fromURL', () => {
     }
   });
 
+  it('should strip the headers the global redirect interceptor strips on cross-origin redirects', async () => {
+    let originApiKey: unknown;
+    let targetHeaders: Record<string, unknown> | undefined;
+    const targetPort = await createTestServer('text/html', '', (req, res) => {
+      targetHeaders = req.headers;
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<p>target origin</p>');
+    });
+    const originPort = await createTestServer('text/html', '', (req, res) => {
+      originApiKey = req.headers['x-api-key'];
+      res.writeHead(302, { Location: `http://localhost:${targetPort}/` });
+      res.end();
+    });
+
+    const originalDispatcher = getGlobalDispatcher();
+    const customDispatcher = new Agent().compose(
+      interceptors.redirect({
+        maxRedirections: 5,
+        stripHeadersOnCrossOriginRedirect: ['x-api-key'],
+      }),
+    );
+    setGlobalDispatcher(customDispatcher);
+
+    try {
+      const $ = await cheerio.fromURL(`http://localhost:${originPort}/start`, {
+        requestOptions: { method: 'GET', headers: { 'x-api-key': 'secret' } },
+      });
+
+      expect(originApiKey).toBe('secret');
+      expect($('p').text()).toBe('target origin');
+      expect(targetHeaders).not.toHaveProperty('x-api-key');
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
+      await customDispatcher.close();
+    }
+  });
+
+  it('should not follow a redirect the global redirect interceptor stops at', async () => {
+    let targetHit = false;
+    const targetPort = await createTestServer('text/html', '', (_req, res) => {
+      targetHit = true;
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<p>target origin</p>');
+    });
+    const originPort = await createTestServer('text/html', '', (req, res) => {
+      res.writeHead(302, {
+        Location:
+          req.url === '/start' ? '/next' : `http://localhost:${targetPort}/`,
+      });
+      res.end();
+    });
+
+    const originalDispatcher = getGlobalDispatcher();
+    const customDispatcher = new Agent().compose(
+      interceptors.redirect({
+        maxRedirections: 1,
+        stripHeadersOnCrossOriginRedirect: ['x-api-key'],
+      }),
+    );
+    setGlobalDispatcher(customDispatcher);
+
+    try {
+      await expect(
+        cheerio.fromURL(`http://localhost:${originPort}/start`, {
+          requestOptions: {
+            method: 'GET',
+            headers: { 'x-api-key': 'secret' },
+          },
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 302,
+        headers: { location: `http://localhost:${targetPort}/` },
+      });
+      await expect(
+        cheerio.fromURL(`http://localhost:${originPort}/start`, {
+          requestOptions: { method: 'GET', responseHeaders: 'raw' },
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 302,
+        headers: expect.arrayContaining([
+          `http://localhost:${targetPort}/`,
+        ]) as unknown,
+      });
+      expect(targetHit).toBe(false);
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
+      await customDispatcher.close();
+    }
+  });
+
+  it('should keep the `location` of a non-redirect response when the global dispatcher has a redirect interceptor', async () => {
+    const port = await createTestServer('text/html', '', (_req, res) => {
+      res.writeEarlyHints({
+        link: '</style.css>; rel=preload',
+        location: '/hint',
+      });
+      res.writeHead(409, { Location: '/existing' });
+      res.end();
+    });
+    let hintLocation: unknown;
+
+    const originalDispatcher = getGlobalDispatcher();
+    const customDispatcher = new Agent().compose(
+      interceptors.redirect({ maxRedirections: 5 }),
+    );
+    setGlobalDispatcher(customDispatcher);
+
+    try {
+      await expect(
+        cheerio.fromURL(`http://localhost:${port}/`, {
+          requestOptions: {
+            method: 'GET',
+            onInfo: ({ headers }) => {
+              hintLocation = headers['location'];
+            },
+          },
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 409,
+        headers: { location: '/existing' },
+      });
+      expect(hintLocation).toBe('/hint');
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
+      await customDispatcher.close();
+    }
+  });
+
   it('should use a global dispatcher that only implements `dispatch`', async () => {
     const port = await createTestServer('text/html', TEST_HTML);
     const agent = new Agent();
