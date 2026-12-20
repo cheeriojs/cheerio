@@ -1025,6 +1025,19 @@ describe('$(...)', () => {
       expect($fruits.eq(2).hasClass('orange')).toBe(true);
       expect($fruits.eq(3).hasClass('pear')).toBe(true);
     });
+
+    it('([class, class]) : should add classes from an array', () => {
+      $('.apple').addClass(['fruit', 'red tasty', 'fruit', '']);
+      expect($('.apple').attr('class')).toBe('apple fruit red tasty');
+
+      $('.apple').addClass([]);
+      expect($('.apple').attr('class')).toBe('apple fruit red tasty');
+    });
+
+    it('(fn) : should add classes from an array returned by the function', () => {
+      $('.apple').addClass(() => ['fruit', 'red']);
+      expect($('.apple').attr('class')).toBe('apple fruit red');
+    });
   });
 
   describe('.removeClass', () => {
@@ -1161,6 +1174,22 @@ describe('$(...)', () => {
         '<a class="">1</a>TEXT<b class="">2</b>',
       );
     });
+
+    it('([class, class]) : should remove classes from an array', () => {
+      $('.apple').addClass('fruit red tasty');
+      $('.apple').removeClass(['apple', 'red tasty']);
+      expect($('.fruit').attr('class')).toBe('fruit');
+
+      // Empty array differs from no argument, which removes every class.
+      $('.fruit').removeClass([]);
+      expect($('.fruit').attr('class')).toBe('fruit');
+    });
+
+    it('(fn) : should remove classes from an array returned by the function', () => {
+      $('.apple').addClass('fruit red');
+      $('.apple').removeClass(() => ['apple', 'red']);
+      expect($('.fruit').attr('class')).toBe('fruit');
+    });
   });
 
   describe('.toggleClass', () => {
@@ -1276,6 +1305,23 @@ describe('$(...)', () => {
       expect($text('body').html()).toBe(
         '<a class="">1</a>TEXT<b class="">2</b>',
       );
+    });
+
+    it('([class, class]) : should toggle classes from an array', () => {
+      $('.apple').addClass('fruit');
+      $('.apple').toggleClass(['apple', 'red']);
+      expect($('.fruit').attr('class')).toBe('fruit red');
+
+      $('.fruit').toggleClass(['fruit', 'tasty'], true);
+      expect($('.fruit').attr('class')).toBe('fruit red tasty');
+
+      $('.fruit').toggleClass([]);
+      expect($('.fruit').attr('class')).toBe('fruit red tasty');
+    });
+
+    it('(fn) : should toggle classes from an array returned by the function', () => {
+      $('.apple').toggleClass(() => ['apple', 'red']);
+      expect($('.red').attr('class')).toBe('red');
     });
 
     it('(invalid) : should be a no-op for invalid inputs', () => {

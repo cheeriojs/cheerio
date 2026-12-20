@@ -862,8 +862,12 @@ function removeAttribute(elem: Element, name: string) {
  * @param names - Names to split.
  * @returns - Split names.
  */
-function splitNames(names?: string): string[] {
-  return names ? names.trim().split(rspace) : [];
+function splitNames(names?: string | string[]): string[] {
+  if (!names) return [];
+  const list = Array.isArray(names) ? names : [names];
+  return list.flatMap((name) =>
+    typeof name === 'string' && name.trim() ? name.trim().split(rspace) : [],
+  );
 }
 
 /**
@@ -971,7 +975,12 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
   this: R,
   value?:
     | string
-    | ((this: Element, i: number, className: string) => string | undefined),
+    | string[]
+    | ((
+        this: Element,
+        i: number,
+        className: string,
+      ) => string | string[] | undefined),
 ): R {
   // Support functions
   if (typeof value === 'function') {
@@ -985,10 +994,13 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  // Return if no value or not a string or function
-  if (!value || typeof value !== 'string') return this;
+  // Return if no value or not a string, array or function
+  if (!value || (typeof value !== 'string' && !Array.isArray(value))) {
+    return this;
+  }
 
-  const classNames = value.split(rspace);
+  const classNames = splitNames(value);
+  if (classNames.length === 0) return this;
   const numElements = this.length;
 
   for (let i = 0; i < numElements; i++) {
@@ -1041,7 +1053,12 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
   this: R,
   name?:
     | string
-    | ((this: Element, i: number, className: string) => string | undefined),
+    | string[]
+    | ((
+        this: Element,
+        i: number,
+        className: string,
+      ) => string | string[] | undefined),
 ): R {
   // Handle if value is a function
   if (typeof name === 'function') {
@@ -1112,12 +1129,13 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
   this: R,
   value?:
     | string
+    | string[]
     | ((
         this: Element,
         i: number,
         className: string,
         stateVal?: boolean,
-      ) => string),
+      ) => string | string[] | undefined),
   stateVal?: boolean,
 ): R {
   // Support functions
@@ -1133,10 +1151,13 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  // Return if no value or not a string or function
-  if (!value || typeof value !== 'string') return this;
+  // Return if no value or not a string, array or function
+  if (!value || (typeof value !== 'string' && !Array.isArray(value))) {
+    return this;
+  }
 
-  const classNames = value.split(rspace);
+  const classNames = splitNames(value);
+  if (classNames.length === 0) return this;
   const numClasses = classNames.length;
   const state = typeof stateVal === 'boolean' ? (stateVal ? 1 : -1) : 0;
   const numElements = this.length;
