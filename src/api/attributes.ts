@@ -165,7 +165,7 @@ export function attr<T extends AnyNode>(
   value?:
     | string
     | null
-    | ((this: Element, i: number, attrib: string) => string | null),
+    | ((this: Element, i: number, attrib: string | undefined) => string | null),
 ): Cheerio<T>;
 /**
  * Method for setting multiple attributes at once. Sets the attribute value for
@@ -190,7 +190,7 @@ export function attr<T extends AnyNode>(
     string,
     | string
     | null
-    | ((this: Element, i: number, attrib: string) => string | null)
+    | ((this: Element, i: number, attrib: string | undefined) => string | null)
   >,
 ): Cheerio<T>;
 export function attr<T extends AnyNode>(
@@ -201,12 +201,16 @@ export function attr<T extends AnyNode>(
         string,
         | string
         | null
-        | ((this: Element, i: number, attrib: string) => string | null)
+        | ((
+            this: Element,
+            i: number,
+            attrib: string | undefined,
+          ) => string | null)
       >,
   value?:
     | string
     | null
-    | ((this: Element, i: number, attrib: string) => string | null),
+    | ((this: Element, i: number, attrib: string | undefined) => string | null),
 ): string | Cheerio<T> | undefined | Record<string, string> {
   // Set the value (with attr map support)
   if (typeof name === 'object' || value !== undefined) {
@@ -422,7 +426,7 @@ export function prop<T extends AnyNode>(
     | ((
         this: Element,
         i: number,
-        prop: string | boolean | undefined,
+        prop: string | boolean | undefined | Element[keyof Element],
       ) => string | boolean | Element[keyof Element])
   >,
 ): Cheerio<T>;
@@ -461,7 +465,7 @@ export function prop<T extends AnyNode>(
         | ((
             this: Element,
             i: number,
-            prop: string | boolean | undefined,
+            prop: string | boolean | undefined | Element[keyof Element],
           ) => string | boolean | Element[keyof Element])
       >,
   value?: unknown,
@@ -567,16 +571,9 @@ export function prop<T extends AnyNode>(
                   val as (
                     this: Element,
                     i: number,
-                    prop: string | boolean | undefined,
+                    prop: string | boolean | undefined | Element[keyof Element],
                   ) => unknown
-                ).call(
-                  el,
-                  i,
-                  getProp(el, key, this.options.xmlMode) as
-                    | string
-                    | boolean
-                    | undefined,
-                )
+                ).call(el, i, getProp(el, key, this.options.xmlMode))
               : val,
             this.options.xmlMode,
           );
@@ -585,6 +582,9 @@ export function prop<T extends AnyNode>(
       return this;
     }
 
+    if (typeof name !== 'string') {
+      throw new TypeError('Bad combination of arguments.');
+    }
     return domEach(this, (el) => {
       if (!isTag(el)) return;
       setProp(el, name, value, this.options.xmlMode);

@@ -140,14 +140,32 @@ describe('$(...)', () => {
 
     it('(obj): function values should receive the element index and old value', () => {
       const el = cheerio(
-        '<li style="color: red;"></li><li style="color: blue;"></li>',
+        '<li id="a" style="color: red;"></li><li id="b"></li>',
       );
+      const calls: [string, number, string | undefined, string | undefined][] =
+        [];
       el.css({
-        color: (idx, value) => `${value}-${idx}`,
-        'font-weight': (idx) => `w${idx}`,
+        color(idx, value) {
+          calls.push(['color', idx, this.attribs['id'], value]);
+          return `${value ?? 'none'}-${idx}`;
+        },
+        /*
+         * Reads the style written by the first entry, so this also pins
+         * down key-major order.
+         */
+        'font-weight'(idx, value) {
+          calls.push(['font-weight', idx, this.attribs['style'], value]);
+          return `w${idx}`;
+        },
       });
+      expect(calls).toStrictEqual([
+        ['color', 0, 'a', 'red'],
+        ['color', 1, 'b', undefined],
+        ['font-weight', 0, 'color: red-0;', undefined],
+        ['font-weight', 1, 'color: none-1;', undefined],
+      ]);
       expect(el.eq(0).attr('style')).toBe('color: red-0; font-weight: w0;');
-      expect(el.eq(1).attr('style')).toBe('color: blue-1; font-weight: w1;');
+      expect(el.eq(1).attr('style')).toBe('color: none-1; font-weight: w1;');
     });
 
     it('(obj): should set each key and val', () => {

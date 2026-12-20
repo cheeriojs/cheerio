@@ -40,7 +40,9 @@ export function css<T extends AnyNode>(
 export function css<T extends AnyNode>(
   this: Cheerio<T>,
   prop: string,
-  val: string | ((this: Element, i: number, style: string) => string | void),
+  val:
+    | string
+    | ((this: Element, i: number, style: string | undefined) => string | void),
 ): Cheerio<T>;
 /**
  * Set multiple CSS properties for every matched element.
@@ -54,7 +56,8 @@ export function css<T extends AnyNode>(
   this: Cheerio<T>,
   map: Record<
     string,
-    string | ((this: Element, i: number, style: string) => string | void)
+    | string
+    | ((this: Element, i: number, style: string | undefined) => string | void)
   >,
 ): Cheerio<T>;
 /**
@@ -73,9 +76,16 @@ export function css<T extends AnyNode>(
     | string[]
     | Record<
         string,
-        string | ((this: Element, i: number, style: string) => string | void)
+        | string
+        | ((
+            this: Element,
+            i: number,
+            style: string | undefined,
+          ) => string | void)
       >,
-  val?: string | ((this: Element, i: number, style: string) => string | void),
+  val?:
+    | string
+    | ((this: Element, i: number, style: string | undefined) => string | void),
 ): Cheerio<T> | Record<string, string> | string | undefined {
   if (
     (prop != null && val != null) ||
@@ -124,11 +134,16 @@ function setCss(
     | string
     | Record<
         string,
-        string | ((this: Element, i: number, style: string) => string | void)
+        | string
+        | ((
+            this: Element,
+            i: number,
+            style: string | undefined,
+          ) => string | void)
       >,
   value:
     | string
-    | ((this: Element, i: number, style: string) => string | void)
+    | ((this: Element, i: number, style: string | undefined) => string | void)
     | undefined,
   idx: number,
 ) {
