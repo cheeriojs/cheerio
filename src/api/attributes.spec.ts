@@ -857,6 +857,85 @@ describe('$(...)', () => {
           .val(),
       ).toStrictEqual(['2', '4']);
     });
+    it('(function): should call the function for each input with its index and current value', () => {
+      const $inputs = load(
+        '<input value=" a "><input value="b"><input type="checkbox">',
+      )('input');
+      const seen: unknown[] = [];
+
+      const result = $inputs.val(function (index, value) {
+        seen.push([index, value, this]);
+        return index === 1 ? undefined : `${index}:${String(value).trim()}`;
+      });
+
+      expect(result).toBe($inputs);
+      expect(seen).toStrictEqual([
+        [0, ' a ', $inputs[0]],
+        [1, 'b', $inputs[1]],
+        [2, 'on', $inputs[2]],
+      ]);
+      // Returning `undefined` sets an empty value, as in jQuery.
+      expect($inputs.eq(0).val()).toBe('0:a');
+      expect($inputs.eq(1).val()).toBe('');
+      expect($inputs.eq(2).val()).toBe('2:on');
+    });
+    it('(function): should set select and multiple select values from the return value', () => {
+      const $selects = load(
+        '<select><option value="a" selected>a</option><option value="b">b</option></select>' +
+          '<select multiple><option value="1" selected>1</option><option value="2">2</option></select>',
+      )('select');
+      const seen: unknown[] = [];
+
+      $selects.val((index, value) => {
+        seen.push([index, value]);
+        return index === 0 ? 'b' : ['2'];
+      });
+
+      expect(seen).toStrictEqual([
+        [0, 'a'],
+        [1, ['1']],
+      ]);
+      expect($selects.eq(0).val()).toBe('b');
+      expect($selects.eq(1).val()).toStrictEqual(['2']);
+    });
+    it('(function): should apply to each control type in a mixed selection', () => {
+      const $controls = load(
+        '<input value="old"><textarea>old</textarea>' +
+          '<select><option value="old" selected>old</option><option value="new">new</option></select>',
+      )('input, textarea, select');
+
+      $controls.val((index, value) =>
+        value === 'old' ? 'new' : `unexpected:${index}`,
+      );
+
+      expect(
+        $controls.toArray().map((element) => $(element).val()),
+      ).toStrictEqual(['new', 'new', 'new']);
+      expect($controls.eq(1).attr('value')).toBeUndefined();
+      expect($controls.eq(2).attr('value')).toBeUndefined();
+    });
+    it('(function): should skip non-element nodes and not call the function on an empty set', () => {
+      const $contents = load('<div>text<input value="old"></div>')(
+        'div',
+      ).contents();
+      const seen: number[] = [];
+
+      expect(
+        $contents.val((index) => {
+          seen.push(index);
+          return 'new';
+        }),
+      ).toBe($contents);
+      expect(seen).toStrictEqual([1]);
+      expect($contents.eq(1).val()).toBe('new');
+
+      const $empty = $([]);
+      expect(
+        $empty.val(() => {
+          throw new Error('should not be called');
+        }),
+      ).toBe($empty);
+    });
   });
 
   describe('.removeAttr', () => {
