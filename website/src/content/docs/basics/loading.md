@@ -161,7 +161,8 @@ const $ = await cheerio.fromURL('https://example.com');
 It does rather more than a bare `fetch` would, and the details are worth
 knowing:
 
-- **Redirects** are followed, up to five of them.
+- **Redirects** are followed, up to five of them, including redirects to other
+  origins.
 - **Non-2xx responses reject** with an `undici` `ResponseError` carrying the
   status code, rather than handing you an error page to parse.
 - **Non-markup responses reject** with a `RangeError`. If the `Content-Type` is

@@ -217,7 +217,10 @@ const disableInnerRedirects: undici.Dispatcher.DispatcherComposeInterceptor =
 /**
  * `fromURL` loads a document from a URL.
  *
- * By default, redirects are allowed and non-2xx responses are rejected.
+ * By default, up to five redirects are followed, including redirects to other
+ * origins, and non-2xx responses are rejected. Requests go through undici's
+ * global dispatcher, so a dispatcher set with `setGlobalDispatcher` (for
+ * example, a proxy agent) is used.
  *
  * @category Loading
  * @example

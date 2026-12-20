@@ -91,7 +91,9 @@ Parsing is proportional to input size, and Cheerio will happily try to parse a
 500 MB response. If you accept markup from somewhere you don't control, cap the
 size before handing it over — and when using `fromURL`, remember that the URL
 itself decides what gets fetched, so validate it if it comes from a user
-(otherwise you have an SSRF).
+(otherwise you have an SSRF). Redirects are followed to other hosts too, so a
+URL that passes validation can still lead elsewhere; to check every request,
+set an `undici` dispatcher that does so with `setGlobalDispatcher`.
 
 ## Reporting a vulnerability
 
