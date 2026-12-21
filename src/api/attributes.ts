@@ -10,31 +10,6 @@ import type { Cheerio } from '../cheerio.js';
 import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
-// HTML class names are separated by ASCII whitespace only.
-const rasciiSpace = /[\t\n\f\r ]+/;
-/*
- * Trims ASCII whitespace from both ends of a class list, without stripping
- * other Unicode spaces that are part of a class name. A linear scan: an
- * anchored alternation regex backtracks quadratically on long internal
- * whitespace runs.
- */
-function trimAsciiSpaceEdges(value: string): string {
-  let start = 0;
-  let end = value.length;
-
-  while (start < end && isAsciiSpace(value.charCodeAt(start))) start++;
-  while (end > start && isAsciiSpace(value.charCodeAt(end - 1))) end--;
-
-  return value.slice(start, end);
-}
-
-// Tab, line feed, form feed, carriage return, space.
-const asciiSpaceCodes = new Set([9, 10, 12, 13, 32]);
-
-function isAsciiSpace(code: number): boolean {
-  return asciiSpaceCodes.has(code);
-}
-// Attribute names keep the wider Unicode whitespace split.
 const rspace = /\s+/;
 const dataAttrPrefix = 'data-';
 
@@ -885,17 +860,13 @@ function removeAttribute(elem: Element, name: string) {
  *
  * @category Attributes
  * @param names - Names to split.
- * @param separator - Whitespace to split on; ASCII whitespace by default.
  * @returns - Split names.
  */
-function splitNames(
-  names?: string | string[],
-  separator: RegExp = rasciiSpace,
-): string[] {
+function splitNames(names?: string | string[]): string[] {
   if (!names) return [];
   const list = Array.isArray(names) ? names : [names];
   return list.flatMap((name) =>
-    typeof name === 'string' ? name.split(separator).filter(Boolean) : [],
+    typeof name === 'string' && name.trim() ? name.trim().split(rspace) : [],
   );
 }
 
@@ -922,7 +893,7 @@ export function removeAttr<T extends AnyNode>(
   this: Cheerio<T>,
   name: string,
 ): Cheerio<T> {
-  const attrNames = splitNames(name, rspace);
+  const attrNames = splitNames(name);
 
   for (const attrName of attrNames) {
     domEach(this, (elem) => {
@@ -970,8 +941,8 @@ export function hasClass<T extends AnyNode>(
         const end = idx + className.length;
 
         if (
-          (idx === 0 || rasciiSpace.test(clazz[idx - 1])) &&
-          (end === clazz.length || rasciiSpace.test(clazz[end]))
+          (idx === 0 || rspace.test(clazz[idx - 1])) &&
+          (end === clazz.length || rspace.test(clazz[end]))
         ) {
           return true;
         }
@@ -1042,19 +1013,16 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
 
     if (className) {
       let setClass = ` ${className} `;
-      /*
-       * Existing names may be separated by any ASCII whitespace, not just
-       * spaces. Other Unicode spaces (e.g. U+00A0) are part of the name.
-       */
-      const existing = new Set(className.split(rasciiSpace).filter(Boolean));
+      // Existing names may be separated by any whitespace, not just spaces.
+      const existing = new Set(splitNames(className));
 
       // Append only the names that are not already present
       const missing = classNames.filter((cn) => !existing.has(cn));
       if (missing.length > 0) setClass += `${missing.join(' ')} `;
 
-      setAttr(el, 'class', trimAsciiSpaceEdges(setClass));
+      setAttr(el, 'class', setClass.trim());
     } else {
-      setAttr(el, 'class', classNames.join(' '));
+      setAttr(el, 'class', classNames.join(' ').trim());
     }
   }
 
@@ -1101,7 +1069,8 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  const classes = new Set(splitNames(name));
+  const classes = splitNames(name);
+  const numClasses = classes.length;
   const removeAll = arguments.length === 0;
 
   return domEach(this, (el) => {
@@ -1110,13 +1079,26 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
     if (removeAll) {
       // Short circuit the remove all case as this is the nice one
       el.attribs['class'] = '';
-    } else if (classes.size > 0) {
+    } else {
       const elClasses = splitNames(el.attribs['class']);
-      // One pass removes every occurrence, including duplicates.
-      const kept = elClasses.filter((cn) => !classes.has(cn));
+      let changed = false;
 
-      if (kept.length !== elClasses.length) {
-        el.attribs['class'] = kept.join(' ');
+      for (let j = 0; j < numClasses; j++) {
+        const index = elClasses.indexOf(classes[j]);
+
+        if (index !== -1) {
+          elClasses.splice(index, 1);
+          changed = true;
+
+          /*
+           * We have to do another pass to ensure that there are not duplicate
+           * classes listed
+           */
+          j--;
+        }
+      }
+      if (changed) {
+        el.attribs['class'] = elClasses.join(' ');
       }
     }
   });
@@ -1185,7 +1167,7 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
     // If selected element isn't a tag, move on
     if (!isTag(el)) continue;
 
-    let elementClasses = splitNames(el.attribs['class']);
+    const elementClasses = splitNames(el.attribs['class']);
 
     // Check if class already exists
     for (let j = 0; j < numClasses; j++) {
@@ -1197,10 +1179,20 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
         elementClasses.push(classNames[j]);
       } else if (state <= 0 && index !== -1) {
         /*
-         * Otherwise remove but only if the item exists. Remove every
-         * occurrence, like removeClass, in one pass.
+         * Otherwise remove but only if the item exists. A forced-off
+         * toggle removes every occurrence, like removeClass.
          */
-        elementClasses = elementClasses.filter((cn) => cn !== classNames[j]);
+        if (state < 0) {
+          for (
+            let dup = index;
+            dup !== -1;
+            dup = elementClasses.indexOf(classNames[j])
+          ) {
+            elementClasses.splice(dup, 1);
+          }
+        } else {
+          elementClasses.splice(index, 1);
+        }
       }
     }
 

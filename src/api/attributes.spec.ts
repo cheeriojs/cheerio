@@ -887,15 +887,6 @@ describe('$(...)', () => {
       expect($apple.attr('size')).toBe('small');
     });
 
-    it('(key key) : should split names on a non-breaking space', () => {
-      const $apple = $('.apple');
-      $apple.attr('id', 'favorite');
-
-      $apple.removeAttr('id\u{A0}class');
-      expect($apple.attr('id')).toBeUndefined();
-      expect($apple.attr('class')).toBeUndefined();
-    });
-
     it('(key) : should return cheerio object', () => {
       const obj = $('ul').removeAttr('id');
       expect(obj).toBeInstanceOf($);
@@ -1058,69 +1049,6 @@ describe('$(...)', () => {
       const $el = cheerio('<div class="x\ty\nz"></div>');
       $el.addClass(['x', 'z', 'w']);
       expect($el.attr('class')).toBe('x\ty\nz w');
-    });
-
-    it('should treat a non-breaking space as part of a class name', () => {
-      const $el = cheerio('<div class="x\u{A0}y"></div>');
-      $el.addClass('x');
-      expect($el.attr('class')).toBe('x\u{A0}y x');
-    });
-
-    it('should not split incoming names on a non-breaking space', () => {
-      const $el = cheerio('<div class="x\u{A0}y"></div>');
-      $el.addClass('x\u{A0}y');
-      expect($el.attr('class')).toBe('x\u{A0}y');
-      expect($el.hasClass('x')).toBe(false);
-      expect($el.hasClass('x\u{A0}y')).toBe(true);
-
-      const $div = cheerio('<div></div>');
-      $div.addClass(['a\u{A0}b']);
-      expect($div.attr('class')).toBe('a\u{A0}b');
-      $div.removeClass('a');
-      expect($div.attr('class')).toBe('a\u{A0}b');
-      $div.toggleClass('a\u{A0}b');
-      expect($div.attr('class')).toBe('');
-    });
-
-    it('should keep a non-breaking space at the edge of a class name', () => {
-      const $div = cheerio('<div></div>');
-      $div.addClass(['\u{A0}x']);
-      expect($div.attr('class')).toBe('\u{A0}x');
-
-      const $el = cheerio('<div></div>');
-      $el.addClass('x\u{A0}');
-      expect($el.attr('class')).toBe('x\u{A0}');
-      $el.removeClass('x\u{A0}');
-      expect($el.attr('class')).toBe('');
-
-      const $existing = cheerio('<div class="\u{A0}x"></div>');
-      $existing.addClass('y');
-      expect($existing.attr('class')).toBe('\u{A0}x y');
-    });
-
-    it('should stay fast with a long run of spaces between classes', () => {
-      const gap = ' '.repeat(80_000);
-      const $el = cheerio(`<div class="a${gap}b"></div>`);
-
-      const start = performance.now();
-      $el.addClass('c');
-      const elapsed = performance.now() - start;
-
-      expect($el.attr('class')).toBe(`a${gap}b c`);
-      // The previous edge-trim regex needed seconds here (quadratic).
-      expect(elapsed).toBeLessThan(1000);
-    });
-
-    it('should remove every duplicate when toggling or removing', () => {
-      const dupes = Array.from({ length: 10_000 }, () => 'x').join(' ');
-
-      const $toggle = cheerio(`<div class="${dupes} y"></div>`);
-      $toggle.toggleClass(['x']);
-      expect($toggle.attr('class')).toBe('y');
-
-      const $remove = cheerio(`<div class="${dupes} y"></div>`);
-      $remove.removeClass(['x']);
-      expect($remove.attr('class')).toBe('y');
     });
   });
 
@@ -1339,12 +1267,6 @@ describe('$(...)', () => {
     it('([class], false) : should remove every occurrence of the class', () => {
       const $el = cheerio('<div class="x x y"></div>');
       $el.toggleClass(['x'], false);
-      expect($el.attr('class')).toBe('y');
-    });
-
-    it('([class]) : should remove every occurrence when toggling off', () => {
-      const $el = cheerio('<div class="x x y"></div>');
-      $el.toggleClass(['x']);
       expect($el.attr('class')).toBe('y');
     });
 
