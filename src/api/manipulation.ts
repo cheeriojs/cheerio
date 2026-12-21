@@ -1186,8 +1186,10 @@ function templateContent(node: AnyNode): Document | undefined {
   if (
     isTag(node) &&
     node.name === 'template' &&
+    node.namespace === 'http://www.w3.org/1999/xhtml' &&
     node.children.length === 1 &&
-    isDocument(node.children[0])
+    isDocument(node.children[0]) &&
+    node.children[0].parent === node
   ) {
     return node.children[0];
   }
@@ -1277,18 +1279,16 @@ export function html<T extends AnyNode>(
     const rootChildren = new Set<AnyNode>();
 
     if (nodes.some(isDocument)) {
-      // A cloned fragment no longer has its source template as its parent.
       const hasTemplateTarget = this.toArray().some(templateContent);
       const expanded = new Set<AnyNode>();
       for (const node of nodes) {
-        if (
-          isDocument(node) &&
-          (hasTemplateTarget || (node.parent && templateContent(node.parent)))
-        ) {
+        // Only a fragment owned by an HTML template supplies movable children.
+        const isFragment = node.parent && templateContent(node.parent) === node;
+        if (isDocument(node) && (hasTemplateTarget || isFragment)) {
           if (node === last) skipLast = true;
           for (const child of node.children) {
             expanded.add(child);
-            if (!node.parent) rootChildren.add(child);
+            if (!isFragment) rootChildren.add(child);
           }
         } else {
           expanded.add(node);
@@ -1301,7 +1301,7 @@ export function html<T extends AnyNode>(
     skipLast ||= containsCheck(nodes)(target);
 
     // A document root supplies copies even if its children lack parent links.
-    if (rootChildren.size > 0) {
+    if (!skipLast && rootChildren.size > 0) {
       const belongsToRoot = containsCheck([...rootChildren]);
       nodes = nodes.map((node) =>
         rootChildren.has(node) || belongsToRoot(node)

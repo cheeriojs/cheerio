@@ -7,6 +7,7 @@ import {
   unwrapspans,
 } from '../__fixtures__/fixtures.js';
 import { type Cheerio, type CheerioAPI, load } from '../index.js';
+import { load as loadSlim } from '../slim.js';
 
 describe('$(...)', () => {
   let $: CheerioAPI;
@@ -2294,7 +2295,9 @@ describe('$(...)', () => {
       );
       const templates = doc('template');
 
-      templates.slice(1).html(templates.first().contents().clone());
+      const cloned = templates.first().contents().clone();
+      templates.slice(1).html(cloned);
+      templates.last().html(cloned);
 
       expect(doc.html()).toBe(markup.repeat(3));
       doc('b').last().text('changed');
@@ -2446,6 +2449,62 @@ describe('$(...)', () => {
 
       expect(doc.html()).toBe(`<div>${markup}</div>`);
       expect(targets.last().html()).toBe('<b>x</b>');
+    });
+
+    it('should keep XML and slim template elements on the ordinary setter path', () => {
+      for (const doc of [
+        load('<template></template>', { xml: true }, false),
+        loadSlim('<template></template>', {}, false),
+      ]) {
+        const source = load('<b>one</b>', {}, false);
+        const target: Cheerio<AnyNode> = doc('template');
+
+        target.html(source.root());
+        expect(target.contents()[0]).toBe(source.root()[0]);
+        target.html('new');
+
+        expect(doc.html()).toBe('<template>new</template>');
+        expect(source.html()).toBe('<b>one</b>');
+      }
+    });
+
+    it('should skip self-assignment on a constructed template', () => {
+      const doc = load('', {}, false);
+      const fragment = new Document([]);
+      const target = doc(new Element('template', {}, [fragment]));
+
+      target.html(target);
+
+      expect(target[0].children[0]).toBe(fragment);
+      expect(fragment.children).toHaveLength(0);
+    });
+
+    it('should skip a template inside the supplied root without copying it', () => {
+      const doc = load('<template><b>old</b></template>', {}, false);
+      const original = doc('b')[0];
+      Object.defineProperty(original, 'attribs', {
+        get() {
+          throw new Error('copy');
+        },
+      });
+
+      const target: Cheerio<AnyNode> = doc('template');
+      target.html(doc.root());
+
+      expect(doc('b')[0]).toBe(original);
+    });
+
+    it('should keep a document root reusable when it has a parent', () => {
+      const source = load('<b>one</b>', {}, false);
+      const other = load('<i>two</i>', {}, false);
+      const joined = load([source.root()[0], other.root()[0]]);
+      const doc = load('<template></template>', {}, false);
+      const target: Cheerio<AnyNode> = doc('template');
+
+      target.html(source.root()).html(source.root());
+
+      expect(doc.html()).toBe('<template><b>one</b></template>');
+      expect(joined.html()).toBe('<b>one</b><i>two</i>');
     });
 
     it('should leave a template intact when given its own contents', () => {
