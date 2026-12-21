@@ -42,16 +42,20 @@ describe('$.extract', () => {
     };
 
     const result = $root.extract(map);
-    expect(Object.hasOwn(result, '__proto__')).toBe(true);
-    expect(
-      Object.getOwnPropertyDescriptor(result, '__proto__')?.value,
-    ).toStrictEqual(['Four', 'Five', 'Nine']);
+    expect(Object.getOwnPropertyDescriptor(result, '__proto__')).toStrictEqual({
+      value: ['Four', 'Five', 'Nine'],
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
 
     const scalar = $root.extract({ ['__proto__']: '.sel' });
-    expect(Object.hasOwn(scalar, '__proto__')).toBe(true);
-    expect(Object.getOwnPropertyDescriptor(scalar, '__proto__')?.value).toBe(
-      'Three',
-    );
+    expect(Object.getOwnPropertyDescriptor(scalar, '__proto__')).toStrictEqual({
+      value: 'Three',
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   });
 
   it('should extract values for existing selectors', () => {
