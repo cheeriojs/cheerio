@@ -1044,6 +1044,12 @@ describe('$(...)', () => {
       $('.apple').addClass(() => ['fruit', 'red']);
       expect($('.apple').attr('class')).toBe('apple fruit red');
     });
+
+    it('([class]) : should not duplicate classes separated by tabs or newlines', () => {
+      const $el = cheerio('<div class="x\ty\nz"></div>');
+      $el.addClass(['x', 'z', 'w']);
+      expect($el.attr('class')).toBe('x\ty\nz w');
+    });
   });
 
   describe('.removeClass', () => {
@@ -1256,6 +1262,12 @@ describe('$(...)', () => {
       expect($('.fruit').hasClass('apple')).toBe(false);
       expect($('.fruit').hasClass('red')).toBe(false);
       expect($('.fruit').hasClass('fruit')).toBe(true);
+    });
+
+    it('([class], false) : should remove every occurrence of the class', () => {
+      const $el = cheerio('<div class="x x y"></div>');
+      $el.toggleClass(['x'], false);
+      expect($el.attr('class')).toBe('y');
     });
 
     it('(fn) : should toggle classes returned from the function', () => {

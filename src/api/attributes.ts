@@ -1013,12 +1013,12 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
 
     if (className) {
       let setClass = ` ${className} `;
+      // Existing names may be separated by any whitespace, not just spaces.
+      const existing = new Set(splitNames(className));
 
-      // Check if class already exists
-      for (const cn of classNames) {
-        const appendClass = `${cn} `;
-        if (!setClass.includes(` ${appendClass}`)) setClass += appendClass;
-      }
+      // Append only the names that are not already present
+      const missing = classNames.filter((cn) => !existing.has(cn));
+      if (missing.length > 0) setClass += `${missing.join(' ')} `;
 
       setAttr(el, 'class', setClass.trim());
     } else {
@@ -1178,8 +1178,21 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
       if (state >= 0 && index === -1) {
         elementClasses.push(classNames[j]);
       } else if (state <= 0 && index !== -1) {
-        // Otherwise remove but only if the item exists
-        elementClasses.splice(index, 1);
+        /*
+         * Otherwise remove but only if the item exists. A forced-off
+         * toggle removes every occurrence, like removeClass.
+         */
+        if (state < 0) {
+          for (
+            let dup = index;
+            dup !== -1;
+            dup = elementClasses.indexOf(classNames[j])
+          ) {
+            elementClasses.splice(dup, 1);
+          }
+        } else {
+          elementClasses.splice(index, 1);
+        }
       }
     }
 
