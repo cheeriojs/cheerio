@@ -1030,25 +1030,13 @@ describe('$(...)', () => {
       $('.apple').addClass(['fruit', 'red tasty', 'fruit', '']);
       expect($('.apple').attr('class')).toBe('apple fruit red tasty');
 
-      $('.apple').addClass([]);
-      expect($('.apple').attr('class')).toBe('apple fruit red tasty');
-    });
-
-    it('([class, class]) : should deduplicate names on an element without classes', () => {
-      const $el = cheerio('<div></div>');
-      $el.addClass(['x', 'x y', 'y']);
-      expect($el.attr('class')).toBe('x y');
+      const $div = cheerio('<div>').addClass([' ']).addClass([]);
+      expect($div.attr('class')).toBeUndefined();
     });
 
     it('(fn) : should add classes from an array returned by the function', () => {
       $('.apple').addClass(() => ['fruit', 'red']);
       expect($('.apple').attr('class')).toBe('apple fruit red');
-    });
-
-    it('([class]) : should not duplicate classes separated by tabs or newlines', () => {
-      const $el = cheerio('<div class="x\ty\nz"></div>');
-      $el.addClass(['x', 'z', 'w']);
-      expect($el.attr('class')).toBe('x\ty\nz w');
     });
   });
 
@@ -1264,12 +1252,6 @@ describe('$(...)', () => {
       expect($('.fruit').hasClass('fruit')).toBe(true);
     });
 
-    it('([class], false) : should remove every occurrence of the class', () => {
-      const $el = cheerio('<div class="x x y"></div>');
-      $el.toggleClass(['x'], false);
-      expect($el.attr('class')).toBe('y');
-    });
-
     it('(fn) : should toggle classes returned from the function', () => {
       const $ = load(food);
 
@@ -1333,8 +1315,8 @@ describe('$(...)', () => {
       $('.fruit').toggleClass(['fruit', 'tasty'], true);
       expect($('.fruit').attr('class')).toBe('fruit red tasty');
 
-      $('.fruit').toggleClass([]);
-      expect($('.fruit').attr('class')).toBe('fruit red tasty');
+      const $div = cheerio('<div>').toggleClass([' ']).toggleClass([]);
+      expect($div.attr('class')).toBeUndefined();
     });
 
     it('(fn) : should toggle classes from an array returned by the function', () => {

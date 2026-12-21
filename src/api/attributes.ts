@@ -862,12 +862,21 @@ function removeAttribute(elem: Element, name: string) {
  * @param names - Names to split.
  * @returns - Split names.
  */
-function splitNames(names?: string | string[]): string[] {
-  if (!names) return [];
-  const list = Array.isArray(names) ? names : [names];
-  return list.flatMap((name) =>
-    typeof name === 'string' && name.trim() ? name.trim().split(rspace) : [],
-  );
+function splitNames(names?: string): string[] {
+  return names ? names.trim().split(rspace) : [];
+}
+
+/**
+ * Splits class names given as a string or an array. Array entries that hold no
+ * name are skipped.
+ *
+ * @category Attributes
+ * @param names - Class names to split.
+ * @returns - Split names.
+ */
+function splitClassNames(names?: string | string[]): string[] {
+  if (Array.isArray(names)) return names.flatMap(splitNames).filter(Boolean);
+  return splitNames(names);
 }
 
 /**
@@ -999,7 +1008,9 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
     return this;
   }
 
-  const classNames = [...new Set(splitNames(value))];
+  const classNames = Array.isArray(value)
+    ? splitClassNames(value)
+    : value.split(rspace);
   if (classNames.length === 0) return this;
   const numElements = this.length;
 
@@ -1013,12 +1024,12 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
 
     if (className) {
       let setClass = ` ${className} `;
-      // Existing names may be separated by any whitespace, not just spaces.
-      const existing = new Set(splitNames(className));
 
-      // Append only the names that are not already present
-      const missing = classNames.filter((cn) => !existing.has(cn));
-      if (missing.length > 0) setClass += `${missing.join(' ')} `;
+      // Check if class already exists
+      for (const cn of classNames) {
+        const appendClass = `${cn} `;
+        if (!setClass.includes(` ${appendClass}`)) setClass += appendClass;
+      }
 
       setAttr(el, 'class', setClass.trim());
     } else {
@@ -1069,7 +1080,7 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  const classes = splitNames(name);
+  const classes = splitClassNames(name);
   const numClasses = classes.length;
   const removeAll = arguments.length === 0;
 
@@ -1156,7 +1167,9 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
     return this;
   }
 
-  const classNames = splitNames(value);
+  const classNames = Array.isArray(value)
+    ? splitClassNames(value)
+    : value.split(rspace);
   if (classNames.length === 0) return this;
   const numClasses = classNames.length;
   const state = typeof stateVal === 'boolean' ? (stateVal ? 1 : -1) : 0;
@@ -1178,21 +1191,8 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
       if (state >= 0 && index === -1) {
         elementClasses.push(classNames[j]);
       } else if (state <= 0 && index !== -1) {
-        /*
-         * Otherwise remove but only if the item exists. A forced-off
-         * toggle removes every occurrence, like removeClass.
-         */
-        if (state < 0) {
-          for (
-            let dup = index;
-            dup !== -1;
-            dup = elementClasses.indexOf(classNames[j])
-          ) {
-            elementClasses.splice(dup, 1);
-          }
-        } else {
-          elementClasses.splice(index, 1);
-        }
+        // Otherwise remove but only if the item exists
+        elementClasses.splice(index, 1);
       }
     }
 
