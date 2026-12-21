@@ -845,7 +845,11 @@ export function val<T extends AnyNode>(
         const values = new Set(value.map(String));
         return domEach(this, (el) => {
           if (!isTag(el)) return;
-          const type = el.attribs['type']?.toLowerCase();
+          /*
+           * Match the type exactly, as the value getter does, so an input
+           * checked by its default value `on` also reads that value.
+           */
+          const { type } = el.attribs;
           if (
             el.name === 'input' &&
             (type === 'checkbox' || type === 'radio')

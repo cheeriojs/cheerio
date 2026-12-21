@@ -885,6 +885,11 @@ describe('$(...)', () => {
       $input.val(undefined as unknown as string);
       expect($input.attr('value')).toBe('a');
     });
+    it('(values): should treat an uppercase CHECKBOX type as the getter does', () => {
+      const $ = load('<form><input type="CHECKBOX" name="c" checked></form>');
+      $('input').val(['on']);
+      expect($('form').serialize()).toBe('c=on');
+    });
     it('(value): on select should match numbers against option values', () => {
       const $select = load(
         '<select><option value="1">a</option><option value="2">b</option></select>',
