@@ -483,6 +483,9 @@ describe('$(...)', () => {
 
       expect($xml('script').prop('src')).toBe('app.js');
       expect($xml('img').prop('src')).toBe('http://example.com/page/image.png');
+
+      $('#1').prop('namespace', null);
+      expect($('#1').prop('src')).toBe('app.js');
     });
 
     it('("outerHTML") : should render properly', () => {

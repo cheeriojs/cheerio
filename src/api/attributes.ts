@@ -7,7 +7,7 @@
 import { type AnyNode, type Element, isDocument, isTag } from 'domhandler';
 import { innerText, textContent } from 'domutils';
 import type { Cheerio } from '../cheerio.js';
-import { htmlUri } from '../constants.js';
+import { htmlUri, isHtmlElement } from '../constants.js';
 import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
@@ -52,8 +52,6 @@ const nonHtmlUrlAttributeElements: Record<'href' | 'src', Set<string>> = {
   href: new Set(['a', 'link']),
   src: new Set(['audio', 'iframe', 'img', 'source', 'video']),
 };
-
-const htmlNamespace = 'http://www.w3.org/1999/xhtml';
 
 /**
  * Gets a node's attribute. For boolean attributes, it will return the value's
@@ -501,10 +499,9 @@ export function prop<T extends AnyNode>(
         if (!isTag(el)) return;
         const prop = el.attribs?.[name];
 
-        // Elements of htmlparser2 trees have no namespace and count as HTML.
+        // A URI cleared to `null` through `prop()` does not count as HTML.
         const urlElements =
-          !this.options.xmlMode &&
-          (el.namespace === undefined || el.namespace === htmlNamespace)
+          !this.options.xmlMode && el.namespace !== null && isHtmlElement(el)
             ? urlAttributeElements
             : nonHtmlUrlAttributeElements;
 
