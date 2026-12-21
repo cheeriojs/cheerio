@@ -887,6 +887,15 @@ describe('$(...)', () => {
       expect($apple.attr('size')).toBe('small');
     });
 
+    it('(key key) : should split names on a non-breaking space', () => {
+      const $apple = $('.apple');
+      $apple.attr('id', 'favorite');
+
+      $apple.removeAttr('id\u{A0}class');
+      expect($apple.attr('id')).toBeUndefined();
+      expect($apple.attr('class')).toBeUndefined();
+    });
+
     it('(key) : should return cheerio object', () => {
       const obj = $('ul').removeAttr('id');
       expect(obj).toBeInstanceOf($);
@@ -1071,6 +1080,22 @@ describe('$(...)', () => {
       expect($div.attr('class')).toBe('a\u{A0}b');
       $div.toggleClass('a\u{A0}b');
       expect($div.attr('class')).toBe('');
+    });
+
+    it('should keep a non-breaking space at the edge of a class name', () => {
+      const $div = cheerio('<div></div>');
+      $div.addClass(['\u{A0}x']);
+      expect($div.attr('class')).toBe('\u{A0}x');
+
+      const $el = cheerio('<div></div>');
+      $el.addClass('x\u{A0}');
+      expect($el.attr('class')).toBe('x\u{A0}');
+      $el.removeClass('x\u{A0}');
+      expect($el.attr('class')).toBe('');
+
+      const $existing = cheerio('<div class="\u{A0}x"></div>');
+      $existing.addClass('y');
+      expect($existing.attr('class')).toBe('\u{A0}x y');
     });
   });
 

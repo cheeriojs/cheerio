@@ -12,6 +12,13 @@ import { camelCase, cssCase, domEach } from '../utils.js';
 
 // HTML class names are separated by ASCII whitespace only.
 const rasciiSpace = /[\t\n\f\r ]+/;
+/*
+ * Matches ASCII whitespace at either end of a string, for trimming class
+ * lists without stripping other Unicode spaces that are part of a class name.
+ */
+const rasciiSpaceEdges = /^[\t\n\f\r ]+|[\t\n\f\r ]+$/g;
+// Attribute names keep the wider Unicode whitespace split.
+const rspace = /\s+/;
 const dataAttrPrefix = 'data-';
 
 // Attributes that are booleans
@@ -861,13 +868,17 @@ function removeAttribute(elem: Element, name: string) {
  *
  * @category Attributes
  * @param names - Names to split.
+ * @param separator - Whitespace to split on; ASCII whitespace by default.
  * @returns - Split names.
  */
-function splitNames(names?: string | string[]): string[] {
+function splitNames(
+  names?: string | string[],
+  separator: RegExp = rasciiSpace,
+): string[] {
   if (!names) return [];
   const list = Array.isArray(names) ? names : [names];
   return list.flatMap((name) =>
-    typeof name === 'string' ? name.split(rasciiSpace).filter(Boolean) : [],
+    typeof name === 'string' ? name.split(separator).filter(Boolean) : [],
   );
 }
 
@@ -894,7 +905,7 @@ export function removeAttr<T extends AnyNode>(
   this: Cheerio<T>,
   name: string,
 ): Cheerio<T> {
-  const attrNames = splitNames(name);
+  const attrNames = splitNames(name, rspace);
 
   for (const attrName of attrNames) {
     domEach(this, (elem) => {
@@ -1024,9 +1035,9 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
       const missing = classNames.filter((cn) => !existing.has(cn));
       if (missing.length > 0) setClass += `${missing.join(' ')} `;
 
-      setAttr(el, 'class', setClass.trim());
+      setAttr(el, 'class', setClass.replace(rasciiSpaceEdges, ''));
     } else {
-      setAttr(el, 'class', classNames.join(' ').trim());
+      setAttr(el, 'class', classNames.join(' ').replace(rasciiSpaceEdges, ''));
     }
   }
 
