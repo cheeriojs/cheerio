@@ -1268,15 +1268,18 @@ export function html<T extends AnyNode>(
   }
 
   let nodes = isCheerio(str) ? str.toArray() : null;
-  // A cloned fragment no longer has its source template as its parent.
-  if (nodes?.length === 1 && isDocument(nodes[0])) {
-    const { parent, children } = nodes[0];
-    if (
-      (parent && templateContent(parent)) ||
-      this.toArray().some(templateContent)
-    ) {
-      nodes = [...children];
-    }
+  if (nodes?.some(isDocument)) {
+    // A cloned fragment no longer has its source template as its parent.
+    const hasTemplateTarget = this.toArray().some(templateContent);
+    nodes = nodes.flatMap((node) => {
+      if (
+        isDocument(node) &&
+        (hasTemplateTarget || (node.parent && templateContent(node.parent)))
+      ) {
+        return node.children;
+      }
+      return [node];
+    });
   }
 
   let lastIdx = this.length - 1;

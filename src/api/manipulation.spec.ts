@@ -2303,6 +2303,44 @@ describe('$(...)', () => {
       expect(templates.eq(1).html()).toBe(contents);
     });
 
+    it.each([
+      ['<b>one</b>', ''],
+      ['', '<i>two</i>'],
+      ['<b>one</b>', '<i>two</i>'],
+    ])('should serialize cloned fragments in order: %s and %s', (a, b) => {
+      const doc = load(
+        `<template>${a}</template><template>${b}</template>`,
+        {},
+        false,
+      );
+      const templates = doc('template');
+
+      templates.last().html(templates.contents().clone());
+
+      expect(doc.html()).toBe(
+        `<template>${a}</template><template>${a}${b}</template>`,
+      );
+    });
+
+    it('should keep ordinary nodes between template fragments when moving contents', () => {
+      const doc = load(
+        '<template><b>A</b></template><div>text<i>B</i></div><template>C</template>',
+        {},
+        false,
+      );
+      const targets = doc.root().children();
+      const contents = '<b>A</b>text<i>B</i>C';
+      const original = doc('i')[0];
+
+      targets.html(targets.contents());
+
+      expect(doc.html()).toBe(
+        `<template>${contents}</template><div>${contents}</div><template>${contents}</template>`,
+      );
+      expect(doc('i').last()[0]).toBe(original);
+      expect(original.parent).toBe(targets.last().contents()[0]);
+    });
+
     it('should leave a template intact when given its own contents', () => {
       const markup = '<template><b>old</b></template>';
       const doc = load(markup, {}, false);
