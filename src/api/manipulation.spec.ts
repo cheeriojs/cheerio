@@ -1,4 +1,4 @@
-import type { AnyNode, Element, ParentNode } from 'domhandler';
+import { type AnyNode, Document, Element, type ParentNode } from 'domhandler';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   divcontainers,
@@ -2392,6 +2392,60 @@ describe('$(...)', () => {
       doc.root().contents().html(doc.root());
 
       expect(doc.html()).toBe(markup);
+    });
+
+    it('should keep the source document when writing to a detached template', () => {
+      const doc = load('<b>one</b>', {}, false);
+      const detached: Cheerio<AnyNode> = doc('<template></template>');
+
+      detached.html(doc.root());
+
+      expect(doc.html()).toBe('<b>one</b>');
+      expect(detached.toString()).toBe('<template><b>one</b></template>');
+    });
+
+    it('should copy document children without parent links', () => {
+      const child = new Element('b', {}, []);
+      const source = load(new Document([child]));
+      const doc = load('<template></template>', {}, false);
+
+      doc.root().contents().html(source.root());
+
+      expect(doc.html()).toBe('<template><b></b></template>');
+      expect(doc('b')[0]).not.toBe(child);
+      expect(child.parent).toBeNull();
+    });
+
+    it('should recognize a target wrapped by another loader', () => {
+      const markup = '<template><b>old</b></template>';
+      const doc = load(markup, {}, false);
+      const other = load('', {}, false);
+      const target: Cheerio<AnyNode> = other(doc('template')[0]);
+
+      target.html(doc.root());
+
+      expect(doc.html()).toBe(markup);
+    });
+
+    it('should check containment before earlier targets detach later ones', () => {
+      const markup = '<template><template><b>x</b></template></template>';
+      const doc = load(markup, {}, false);
+      const targets: Cheerio<AnyNode> = doc('template');
+
+      targets.html(doc.root());
+
+      expect(doc.html()).toBe(`<template>${markup}</template>`);
+    });
+
+    it('should not move an ancestor into a target detached by an earlier write', () => {
+      const markup = '<div><div><b>x</b></div></div>';
+      const doc = load(markup, {}, false);
+      const targets = doc('div');
+
+      targets.html(targets.first());
+
+      expect(doc.html()).toBe(`<div>${markup}</div>`);
+      expect(targets.last().html()).toBe('<b>x</b>');
     });
 
     it('should leave a template intact when given its own contents', () => {

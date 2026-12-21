@@ -1268,39 +1268,49 @@ export function html<T extends AnyNode>(
   }
 
   let nodes = isCheerio(str) ? str.toArray() : null;
-  if (nodes?.some(isDocument)) {
-    // A cloned fragment no longer has its source template as its parent.
-    const hasTemplateTarget = this.toArray().some(templateContent);
-    const externalRoots: Document[] = [];
+  let lastIdx = this.length - 1;
+  let skipLast = false;
+  if (nodes && this.length > 0) {
+    while (lastIdx > 0 && !hasChildren(this[lastIdx])) lastIdx--;
+    const last = this[lastIdx];
+    const target = templateContent(last) ?? last;
+    const rootChildren = new Set<AnyNode>();
 
-    // A selection can contain both a fragment and one of its children.
-    const expanded = new Set<AnyNode>();
-    for (const node of nodes) {
-      if (
-        isDocument(node) &&
-        (hasTemplateTarget || (node.parent && templateContent(node.parent)))
-      ) {
-        if (!node.parent && node !== this._root?.[0]) externalRoots.push(node);
-        for (const child of node.children) expanded.add(child);
-      } else {
-        expanded.add(node);
+    if (nodes.some(isDocument)) {
+      // A cloned fragment no longer has its source template as its parent.
+      const hasTemplateTarget = this.toArray().some(templateContent);
+      const expanded = new Set<AnyNode>();
+      for (const node of nodes) {
+        if (
+          isDocument(node) &&
+          (hasTemplateTarget || (node.parent && templateContent(node.parent)))
+        ) {
+          if (node === last) skipLast = true;
+          for (const child of node.children) {
+            expanded.add(child);
+            if (!node.parent) rootChildren.add(child);
+          }
+        } else {
+          expanded.add(node);
+        }
       }
+      nodes = [...expanded];
     }
 
-    // An external root must remain reusable after its children are inserted.
-    const shouldCopy =
-      externalRoots.length > 0 ? containsCheck(externalRoots) : null;
-    nodes = Array.from(expanded, (node) =>
-      shouldCopy?.(node) ? cloneNode(node, true) : node,
-    );
+    // Earlier writes can detach the last target, and clones lose its identity.
+    skipLast ||= containsCheck(nodes)(target);
+
+    // A document root supplies copies even if its children lack parent links.
+    if (rootChildren.size > 0) {
+      const belongsToRoot = containsCheck([...rootChildren]);
+      nodes = nodes.map((node) =>
+        rootChildren.has(node) || belongsToRoot(node)
+          ? cloneNode(node, true)
+          : node,
+      );
+    }
   }
 
-  let lastIdx = this.length - 1;
-  if (nodes) {
-    while (lastIdx > 0 && !hasChildren(this[lastIdx])) lastIdx--;
-  }
-  // Only Cheerio content can contain a target; strings are parsed per target.
-  const contains = nodes ? containsCheck(nodes) : null;
   /*
    * Each copy is made from the previous one, which no write in this call
    * changes, so every copy matches the content as supplied.
@@ -1309,12 +1319,8 @@ export function html<T extends AnyNode>(
 
   return domEach(this, (el, i) => {
     if (!hasChildren(el)) return;
+    if (i === lastIdx && skipLast) return;
     const target = templateContent(el) ?? el;
-    /*
-     * Earlier targets receive copies. Skip the last target if the original
-     * content contains it, since it cannot be moved into itself.
-     */
-    if (i === lastIdx && contains?.(target)) return;
 
     // Keep the original nodes for the last target that can hold children.
     const content = nodes
