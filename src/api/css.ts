@@ -2,6 +2,13 @@ import { type AnyNode, type Element, isTag } from 'domhandler';
 import type { Cheerio } from '../cheerio.js';
 import { domEach } from '../utils.js';
 
+/** Values for `css()`; a function is called for each element. */
+type CssMap = Record<
+  string,
+  | string
+  | ((this: Element, i: number, style: string | undefined) => string | void)
+>;
+
 /**
  * Get the value of a style property for the first element in the set of matched
  * elements.
@@ -40,9 +47,7 @@ export function css<T extends AnyNode>(
 export function css<T extends AnyNode>(
   this: Cheerio<T>,
   prop: string,
-  val:
-    | string
-    | ((this: Element, i: number, style: string | undefined) => string | void),
+  val: string | ((this: Element, i: number, style: string) => string | void),
 ): Cheerio<T>;
 /**
  * Set multiple CSS properties for every matched element.
@@ -54,11 +59,7 @@ export function css<T extends AnyNode>(
  */
 export function css<T extends AnyNode>(
   this: Cheerio<T>,
-  map: Record<
-    string,
-    | string
-    | ((this: Element, i: number, style: string | undefined) => string | void)
-  >,
+  map: CssMap,
 ): Cheerio<T>;
 /**
  * Set multiple CSS properties for every matched element.
@@ -71,40 +72,14 @@ export function css<T extends AnyNode>(
  */
 export function css<T extends AnyNode>(
   this: Cheerio<T>,
-  prop?:
-    | string
-    | string[]
-    | Record<
-        string,
-        | string
-        | ((
-            this: Element,
-            i: number,
-            style: string | undefined,
-          ) => string | void)
-      >,
-  val?:
-    | string
-    | ((this: Element, i: number, style: string | undefined) => string | void),
+  prop?: string | string[] | CssMap,
+  val?: string | ((this: Element, i: number, style: string) => string | void),
 ): Cheerio<T> | Record<string, string> | string | undefined {
   if (
     (prop != null && val != null) ||
     // When `prop` is a "plain" object
     (typeof prop === 'object' && !Array.isArray(prop))
   ) {
-    if (typeof prop === 'object' && !Array.isArray(prop)) {
-      /*
-       * Apply each map entry to the whole set before the next entry, like
-       * jQuery's access(), so function values receive the element index.
-       */
-      const entries = Object.entries(prop ?? {});
-      for (const [key, value] of entries) {
-        domEach(this, (el, i) => {
-          if (isTag(el)) setCss(el, key, value, i);
-        });
-      }
-      return this;
-    }
     return domEach(this, (el, i) => {
       if (isTag(el)) {
         // `prop` can't be an array here anymore.
@@ -131,49 +106,30 @@ export function css<T extends AnyNode>(
  */
 function setCss(
   el: Element,
-  prop:
-    | string
-    | Record<
-        string,
-        | string
-        | ((
-            this: Element,
-            i: number,
-            style: string | undefined,
-          ) => string | void)
-      >,
+  prop: string | CssMap,
   value:
     | string
-    | ((this: Element, i: number, style: string | undefined) => string | void)
+    | ((this: Element, i: number, style: string) => string | void)
     | undefined,
   idx: number,
 ) {
   if (typeof prop === 'string') {
-    const current = parse(el.attribs['style']);
+    const styles = parse(el.attribs['style']);
 
     const val =
-      typeof value === 'function' ? value.call(el, idx, current[prop]) : value;
-
-    // A callback returning no value leaves the attribute untouched.
-    if (val == null) return;
-
-    /*
-     * Re-read the attribute after a callback, which may have changed other
-     * properties; plain values reuse the parse above.
-     */
-    const styles =
-      typeof value === 'function' ? parse(el.attribs['style']) : current;
+      typeof value === 'function' ? value.call(el, idx, styles[prop]) : value;
 
     if (val === '') {
       delete styles[prop];
-    } else {
+    } else if (val != null) {
       styles[prop] = val;
     }
 
     el.attribs['style'] = stringify(styles);
   } else if (typeof prop === 'object') {
     const keys = Object.keys(prop);
-    for (const k of keys) {
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
       setCss(el, k, prop[k], idx);
     }
   }

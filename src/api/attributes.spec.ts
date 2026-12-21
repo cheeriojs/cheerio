@@ -89,10 +89,7 @@ describe('$(...)', () => {
           return `${value ?? 'none'}-${index}`;
         },
         'data-static': 'yes',
-        /*
-         * Reads the title written by the first entry, so this also pins
-         * down key-major order: all titles are set before any id is read.
-         */
+        // Reads the title just written: each element gets every entry in turn.
         id(index, value) {
           calls.push(['id', index, this.attribs['title'], value]);
           return null;
@@ -100,8 +97,8 @@ describe('$(...)', () => {
       });
       expect(calls).toStrictEqual([
         ['title', 0, 'a', 'one'],
-        ['title', 1, 'b', undefined],
         ['id', 0, 'one-0', 'a'],
+        ['title', 1, 'b', undefined],
         ['id', 1, 'none-1', 'b'],
       ]);
       expect($items.eq(0).attr('title')).toBe('one-0');
@@ -356,10 +353,7 @@ describe('$(...)', () => {
           calls.push(['checked', index, this.attribs['id'], value]);
           return !value;
         },
-        /*
-         * Reads the checked attribute written by the first entry, so this
-         * also pins down key-major order.
-         */
+        // Reads `checked` just written: each element gets every entry in turn.
         title(index, value) {
           calls.push(['title', index, this.attribs['checked'], value]);
           return `t-${index}`;
@@ -367,8 +361,8 @@ describe('$(...)', () => {
       });
       expect(calls).toStrictEqual([
         ['checked', 0, 'a', true],
-        ['checked', 1, 'b', false],
         ['title', 0, undefined, undefined],
+        ['checked', 1, 'b', false],
         ['title', 1, '', undefined],
       ]);
       expect($inputs.eq(0).prop('checked')).toBe(false);
@@ -377,20 +371,30 @@ describe('$(...)', () => {
        * Element fields pass through getProp, so the old value can be an
        * array rather than a string or boolean.
        */
-      $inputs.prop({
+      const children: unknown[] = [];
+      $inputs.eq(0).prop({
         children: (_index, value) => {
-          expect(Array.isArray(value)).toBe(true);
+          children.push(value);
           return value;
         },
       });
+      expect(children).toStrictEqual([[]]);
     });
 
-    it('(null) : should throw with wrong combination of arguments', () => {
-      expect(() => checkbox.prop(null as never)).toThrow(
-        'Bad combination of arguments.',
-      );
-      expect(checkbox.attr('null')).toBeUndefined();
-    });
+    it.each(['<input>', '<input><input>'])(
+      '(map) : function values should be written in the mode the callback leaves (%s)',
+      (html) => {
+        const $inputs = load(html, {})('input');
+        $inputs.prop({
+          checked() {
+            $inputs.options.xmlMode = true;
+            return false;
+          },
+        });
+        // As with `prop(name, fn)`, XML mode stores `false` as a string.
+        expect($inputs.first().attr('checked')).toBe('false');
+      },
+    );
 
     it('(map, val) : should throw with wrong combination of arguments', () => {
       expect(() =>

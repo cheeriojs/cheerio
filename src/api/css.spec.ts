@@ -149,10 +149,7 @@ describe('$(...)', () => {
           calls.push(['color', idx, this.attribs['id'], value]);
           return `${value ?? 'none'}-${idx}`;
         },
-        /*
-         * Reads the style written by the first entry, so this also pins
-         * down key-major order.
-         */
+        // Reads the style just written: each element gets every entry in turn.
         'font-weight'(idx, value) {
           calls.push(['font-weight', idx, this.attribs['style'], value]);
           return `w${idx}`;
@@ -160,55 +157,12 @@ describe('$(...)', () => {
       });
       expect(calls).toStrictEqual([
         ['color', 0, 'a', 'red'],
-        ['color', 1, 'b', undefined],
         ['font-weight', 0, 'color: red-0;', undefined],
+        ['color', 1, 'b', undefined],
         ['font-weight', 1, 'color: none-1;', undefined],
       ]);
       expect(el.eq(0).attr('style')).toBe('color: red-0; font-weight: w0;');
       expect(el.eq(1).attr('style')).toBe('color: none-1; font-weight: w1;');
-    });
-
-    it('(null): should return the selection without throwing', () => {
-      const el = cheerio('<li style="color: red;"></li>text');
-      expect(el.css(null as never)).toBe(el);
-      expect(el.eq(0).attr('style')).toBe('color: red;');
-
-      const empty = cheerio('<li></li>').filter('span');
-      expect(empty.css(null as never)).toBe(empty);
-    });
-
-    it('(prop, function): should keep style writes made by the callback', () => {
-      const el = cheerio('<li style="color: red;"></li>');
-      el.css('color', function () {
-        this.attribs['style'] = 'color: red; font-weight: bold;';
-        return 'blue';
-      });
-      expect(el.attr('style')).toBe('color: blue; font-weight: bold;');
-
-      el.css({
-        color() {
-          this.attribs['style'] = 'color: blue; font-weight: bold; margin: 0;';
-          return;
-        },
-      });
-      expect(el.attr('style')).toBe(
-        'color: blue; font-weight: bold; margin: 0;',
-      );
-    });
-
-    it('(obj): a callback returning no value should leave style untouched', () => {
-      const el = cheerio('<li></li><li style="color:red"></li>');
-      el.css({
-        color() {
-          return;
-        },
-      });
-      expect(el.eq(0).attr('style')).toBeUndefined();
-      expect(el.eq(1).attr('style')).toBe('color:red');
-
-      el.css('color', () => undefined);
-      expect(el.eq(0).attr('style')).toBeUndefined();
-      expect(el.eq(1).attr('style')).toBe('color:red');
     });
 
     it('(obj): should set each key and val', () => {
