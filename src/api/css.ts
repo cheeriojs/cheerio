@@ -193,16 +193,48 @@ function getCss(
  */
 function stringify(obj: Record<string, string>): string {
   return Object.keys(obj).reduce(
-    (str, prop) => `${str}${str ? ' ' : ''}${prop}: ${obj[prop]};`,
+    (str, prop) => `${str}${str ? ' ' : ''}${escapeName(prop)}: ${obj[prop]};`,
     '',
   );
 }
 
 const UPPERCASE_RE = /[A-Z]/g;
-const IMPORTANT_RE = /!\s*important\s*$/i;
-const ESCAPE_RE = /\\(?:([\dA-Fa-f]{1,6})\s?|(.))/g;
+const ESCAPE_RE = /\\(?:([\dA-Fa-f]{1,6})[ \t\n\f\r]?|(.))/g;
 const IDENT_CHAR_RE = /[-\w]/;
-const WHITESPACE_RE = /\s/;
+const CSS_SPACE_RE = /[ \t\n\f\r]/;
+const CSS_TRIM_RE = /^[ \t\n\f\r]+|[ \t\n\f\r]+$/g;
+
+/**
+ * Trim CSS whitespace only. `String.prototype.trim` also drops U+00A0, which
+ * is an identifier character in CSS.
+ *
+ * @private
+ * @param value - The text to trim.
+ * @returns The trimmed text.
+ */
+function trimCssSpace(value: string): string {
+  return value.replace(CSS_TRIM_RE, '');
+}
+
+/**
+ * Escape a normalized name for serialization, so a `;` decoded from `\3b`
+ * stays part of the property name instead of becoming declaration syntax.
+ *
+ * @private
+ * @param name - The normalized property name.
+ * @returns The name as a CSS identifier.
+ */
+function escapeName(name: string): string {
+  let result = '';
+  for (const char of name) {
+    const code = char.codePointAt(0) ?? 0;
+    result +=
+      code > 0x7f || IDENT_CHAR_RE.test(char)
+        ? char
+        : `\\${code.toString(16)} `;
+  }
+  return result;
+}
 
 /**
  * Decode CSS identifier escapes so `\63 olor` and `c\olor` read as `color`.
@@ -233,12 +265,12 @@ function decodeEscapes(name: string): string {
  */
 function normalizeName(name: string): string {
   /*
-   * A comment may precede the name, and escapes can spell either the dashes
-   * of a custom property or an ASCII letter. Custom properties keep the name
-   * as written; everything else is compared lowercased.
+   * Names are compared without comments or escapes: `\63 olor` is `color` and
+   * `\--Theme` is the custom property `--Theme`. Custom properties keep their
+   * case; every other name is lowercased.
    */
-  const decoded = decodeEscapes(stripComments(name).trim());
-  if (decoded.startsWith('--')) return name;
+  const decoded = decodeEscapes(trimCssSpace(stripComments(name)));
+  if (decoded.startsWith('--')) return decoded;
   return decoded.replace(UPPERCASE_RE, (letter) => letter.toLowerCase());
 }
 
@@ -264,12 +296,13 @@ function isUrlToken(value: string, index: number): boolean {
  * @private
  * @param value - The declaration value.
  * @param index - Position of the `u` in `url(`.
- * @returns Index of the closing `)`, or -1 for a quoted or unterminated url.
+ * @returns Index of the closing `)`, `-1` when the url runs to the end of the
+ * value, or `null` when a quote follows `url(`.
  */
-function urlTokenEnd(value: string, index: number): number {
+function urlTokenEnd(value: string, index: number): number | null {
   let i = index + 4;
-  while (i < value.length && WHITESPACE_RE.test(value[i])) i++;
-  if (value[i] === '"' || value[i] === "'") return -1;
+  while (i < value.length && CSS_SPACE_RE.test(value[i])) i++;
+  if (value[i] === '"' || value[i] === "'") return null;
   for (; i < value.length; i++) {
     if (value[i] === '\\') {
       i++;
@@ -314,7 +347,11 @@ function stripComments(value: string): string {
       quote = char;
     } else if (isUrlToken(value, i)) {
       const end = urlTokenEnd(value, i);
-      if (end !== -1) {
+      if (end === -1) {
+        // An unterminated url runs to the end of the value.
+        return result + value.slice(i);
+      }
+      if (end !== null) {
         result += value.slice(i, end + 1);
         i = end;
         continue;
@@ -339,15 +376,20 @@ function stripComments(value: string): string {
  * @returns Whether the value is important.
  */
 function isImportant(value: string): boolean {
-  const cleaned = stripComments(value);
-  const match = IMPORTANT_RE.exec(cleaned);
-  if (!match) return false;
+  const cleaned = trimCssSpace(stripComments(value));
+  const bang = cleaned.lastIndexOf('!');
+  if (bang === -1) return false;
   // An odd number of backslashes escapes the `!` (`literal\!important`).
   let backslashes = 0;
-  for (let i = match.index - 1; i >= 0 && cleaned[i] === '\\'; i--) {
+  for (let i = bang - 1; i >= 0 && cleaned[i] === '\\'; i--) {
     backslashes++;
   }
-  return backslashes % 2 === 0;
+  if (backslashes % 2 === 1) return false;
+  // `important` may itself be written with escapes (`!impor\74 ant`).
+  return (
+    trimCssSpace(decodeEscapes(cleaned.slice(bang + 1))).toLowerCase() ===
+    'important'
+  );
 }
 
 /**

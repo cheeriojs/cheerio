@@ -221,14 +221,17 @@ describe('$(...)', () => {
         expect(el.css('content')).toBe('"/*" !important /* keep */');
       });
 
-      it('keeps an escaped custom property name as written', () => {
+      it('matches an escaped custom property name', () => {
         const el = cheerio(
           String.raw`<li style="\--Theme: red; color: var(--Theme)">`,
         );
+        expect(el.css('--Theme')).toBe('red');
         el.css('padding', '0');
         expect(el.attr('style')).toBe(
-          String.raw`\--Theme: red; color: var(--Theme); padding: 0;`,
+          '--Theme: red; color: var(--Theme); padding: 0;',
         );
+        const hex = cheerio(String.raw`<li style="\2d-Foo: red">`);
+        expect(hex.css('--Foo')).toBe('red');
       });
 
       it('folds escaped non-custom property names', () => {
@@ -238,13 +241,14 @@ describe('$(...)', () => {
         expect(hex.css('color')).toBe('blue');
       });
 
-      it('keeps a custom property name after a leading comment', () => {
+      it('ignores a leading comment before a custom property name', () => {
         const el = cheerio(
           '<li style="/* theme */ --Theme: red; color: var(--Theme)">',
         );
+        expect(el.css('--Theme')).toBe('red');
         el.css('padding', '0');
         expect(el.attr('style')).toBe(
-          '/* theme */ --Theme: red; color: var(--Theme); padding: 0;',
+          '--Theme: red; color: var(--Theme); padding: 0;',
         );
       });
 
@@ -268,8 +272,36 @@ describe('$(...)', () => {
       });
 
       it('does not treat an escaped exclamation mark as a priority', () => {
-        const el = cheerio('<li style="--x: literal\\!important; --x: blue">');
+        const el = cheerio(
+          String.raw`<li style="--x: literal\!important; --x: blue">`,
+        );
         expect(el.css('--x')).toBe('blue');
+      });
+
+      it('keeps escaped punctuation escaped when serializing', () => {
+        const el = cheerio(String.raw`<li style="x\3b color: red">`);
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe(String.raw`x\3b color: red; padding: 0;`);
+      });
+
+      it('recognizes an escaped important identifier', () => {
+        const el = cheerio(
+          String.raw`<li style="Color: red !impor\74 ant; color: blue">`,
+        );
+        expect(el.css('color')).toBe(String.raw`red !impor\74 ant`);
+      });
+
+      it('uses CSS whitespace when trimming names', () => {
+        const el = cheerio('<li style="\\63\u00a0olor: red">');
+        expect(el.css('color')).toBeUndefined();
+        const plain = cheerio('<li style="color: blue">');
+        expect(plain.css('\u00a0color')).toBeUndefined();
+      });
+
+      it('keeps an unterminated url in one piece', () => {
+        const value = 'url('.repeat(50);
+        const el = cheerio(`<li style="--x: ${value}">`);
+        expect(el.css('--x')).toBe(value);
       });
     });
   });
