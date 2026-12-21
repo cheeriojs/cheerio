@@ -935,7 +935,7 @@ export function hasClass<T extends AnyNode>(
   this: Cheerio<T>,
   className: string,
 ): boolean {
-  return this.toArray().some((elem) => {
+  return Array.prototype.some.call(this, (elem: T) => {
     const clazz = isTag(elem) && elem.attribs['class'];
 
     if (clazz && className.length > 0) {
