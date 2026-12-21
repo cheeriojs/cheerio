@@ -10,7 +10,6 @@ import type { Cheerio } from '../cheerio.js';
 import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
-const rspace = /\s+/;
 // HTML class names are separated by ASCII whitespace only.
 const rasciiSpace = /[\t\n\f\r ]+/;
 const dataAttrPrefix = 'data-';
@@ -868,7 +867,7 @@ function splitNames(names?: string | string[]): string[] {
   if (!names) return [];
   const list = Array.isArray(names) ? names : [names];
   return list.flatMap((name) =>
-    typeof name === 'string' && name.trim() ? name.trim().split(rspace) : [],
+    typeof name === 'string' ? name.split(rasciiSpace).filter(Boolean) : [],
   );
 }
 
@@ -943,8 +942,8 @@ export function hasClass<T extends AnyNode>(
         const end = idx + className.length;
 
         if (
-          (idx === 0 || rspace.test(clazz[idx - 1])) &&
-          (end === clazz.length || rspace.test(clazz[end]))
+          (idx === 0 || rasciiSpace.test(clazz[idx - 1])) &&
+          (end === clazz.length || rasciiSpace.test(clazz[end]))
         ) {
           return true;
         }

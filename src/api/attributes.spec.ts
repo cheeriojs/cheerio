@@ -1056,6 +1056,22 @@ describe('$(...)', () => {
       $el.addClass('x');
       expect($el.attr('class')).toBe('x\u{A0}y x');
     });
+
+    it('should not split incoming names on a non-breaking space', () => {
+      const $el = cheerio('<div class="x\u{A0}y"></div>');
+      $el.addClass('x\u{A0}y');
+      expect($el.attr('class')).toBe('x\u{A0}y');
+      expect($el.hasClass('x')).toBe(false);
+      expect($el.hasClass('x\u{A0}y')).toBe(true);
+
+      const $div = cheerio('<div></div>');
+      $div.addClass(['a\u{A0}b']);
+      expect($div.attr('class')).toBe('a\u{A0}b');
+      $div.removeClass('a');
+      expect($div.attr('class')).toBe('a\u{A0}b');
+      $div.toggleClass('a\u{A0}b');
+      expect($div.attr('class')).toBe('');
+    });
   });
 
   describe('.removeClass', () => {
