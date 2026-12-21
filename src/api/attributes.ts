@@ -967,7 +967,7 @@ export function hasClass<T extends AnyNode>(
  * //=> <li class="apple fruit red">Apple</li>
  * ```
  *
- * @param value - Name of new class.
+ * @param value - Name of new class, an array of class names, or a function returning either.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/addClass/}
  */
@@ -999,7 +999,7 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
     return this;
   }
 
-  const classNames = splitNames(value);
+  const classNames = [...new Set(splitNames(value))];
   if (classNames.length === 0) return this;
   const numElements = this.length;
 
@@ -1045,7 +1045,7 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
  * //=> <li class="">Apple</li>
  * ```
  *
- * @param name - Name of the class. If not specified, removes all elements.
+ * @param name - Name of the class, an array of class names, or a function returning either. If not specified, removes all classes.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/removeClass/}
  */
@@ -1120,7 +1120,7 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
  * //=> <li class="apple green fruit red">Apple</li>
  * ```
  *
- * @param value - Name of the class. Can also be a function.
+ * @param value - Name of the class, an array of class names, or a function returning either.
  * @param stateVal - If specified the state of the class.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/toggleClass/}

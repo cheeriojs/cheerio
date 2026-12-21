@@ -1034,6 +1034,12 @@ describe('$(...)', () => {
       expect($('.apple').attr('class')).toBe('apple fruit red tasty');
     });
 
+    it('([class, class]) : should deduplicate names on an element without classes', () => {
+      const $el = cheerio('<div></div>');
+      $el.addClass(['x', 'x y', 'y']);
+      expect($el.attr('class')).toBe('x y');
+    });
+
     it('(fn) : should add classes from an array returned by the function', () => {
       $('.apple').addClass(() => ['fruit', 'red']);
       expect($('.apple').attr('class')).toBe('apple fruit red');
