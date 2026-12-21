@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, it } from 'vitest';
 
 it('resolves the browser entry point for React Native', () => {
+  const packageRoot = new URL('../../', import.meta.url);
   // Resolve without loading the package so the test also works before a build.
   const entry = execFileSync(
     process.execPath,
@@ -11,10 +12,8 @@ it('resolves the browser entry point for React Native', () => {
       '--eval',
       'process.stdout.write(import.meta.resolve("cheerio"))',
     ],
-    { encoding: 'utf8' },
+    { cwd: packageRoot, encoding: 'utf8' },
   );
 
-  expect(entry).toBe(
-    new URL('../../dist/esm/browser/index.js', import.meta.url).href,
-  );
+  expect(entry).toBe(new URL('dist/esm/browser/index.js', packageRoot).href);
 });
