@@ -200,6 +200,28 @@ function stringify(obj: Record<string, string>): string {
 
 const UPPERCASE_RE = /[A-Z]/g;
 const IMPORTANT_RE = /!\s*important\s*$/i;
+const ESCAPE_RE = /\\(?:([\dA-Fa-f]{1,6})\s?|(.))/g;
+const IDENT_CHAR_RE = /[-\w]/;
+const WHITESPACE_RE = /\s/;
+
+/**
+ * Decode CSS identifier escapes so `\63 olor` and `c\olor` read as `color`.
+ *
+ * @private
+ * @param name - The property name.
+ * @returns The decoded name.
+ */
+function decodeEscapes(name: string): string {
+  if (!name.includes('\\')) return name;
+  return name.replace(
+    ESCAPE_RE,
+    (_match, hex: string | undefined, char: string | undefined) => {
+      if (hex === undefined) return char ?? '';
+      const code = Number.parseInt(hex, 16);
+      return String.fromCodePoint(code <= 0x10_ff_ff ? code : 0xff_fd);
+    },
+  );
+}
 
 /**
  * Lowercase the ASCII letters of a property name. CSS property names are ASCII
@@ -211,11 +233,51 @@ const IMPORTANT_RE = /!\s*important\s*$/i;
  */
 function normalizeName(name: string): string {
   /*
-   * Custom properties are case-sensitive, and an escaped first dash (`\--x`)
-   * still names one, so names with escapes are kept as written.
+   * A comment may precede the name, and escapes can spell either the dashes
+   * of a custom property or an ASCII letter. Custom properties keep the name
+   * as written; everything else is compared lowercased.
    */
-  if (name.startsWith('--') || name.includes('\\')) return name;
-  return name.replace(UPPERCASE_RE, (letter) => letter.toLowerCase());
+  const decoded = decodeEscapes(stripComments(name).trim());
+  if (decoded.startsWith('--')) return name;
+  return decoded.replace(UPPERCASE_RE, (letter) => letter.toLowerCase());
+}
+
+/**
+ * Check whether `index` starts an unquoted `url(` token.
+ *
+ * @private
+ * @param value - The declaration value.
+ * @param index - Position to check.
+ * @returns Whether a `url(` token starts there.
+ */
+function isUrlToken(value: string, index: number): boolean {
+  if (value.slice(index, index + 4).toLowerCase() !== 'url(') return false;
+  if (index === 0) return true;
+  const prev = value[index - 1];
+  return prev !== '\\' && !IDENT_CHAR_RE.test(prev);
+}
+
+/**
+ * Find the end of an unquoted `url(` token. Comment markers inside it belong
+ * to the URL, so the token is copied as is.
+ *
+ * @private
+ * @param value - The declaration value.
+ * @param index - Position of the `u` in `url(`.
+ * @returns Index of the closing `)`, or -1 for a quoted or unterminated url.
+ */
+function urlTokenEnd(value: string, index: number): number {
+  let i = index + 4;
+  while (i < value.length && WHITESPACE_RE.test(value[i])) i++;
+  if (value[i] === '"' || value[i] === "'") return -1;
+  for (; i < value.length; i++) {
+    if (value[i] === '\\') {
+      i++;
+      continue;
+    }
+    if (value[i] === ')') return i;
+  }
+  return -1;
 }
 
 /**
@@ -240,8 +302,23 @@ function stripComments(value: string): string {
         continue;
       }
       if (char === quote) quote = '';
+    } else if (char === '\\') {
+      // An escape outside a string does not open one: `url(a\"b.png)`.
+      result += char;
+      if (i + 1 < value.length) {
+        result += value[i + 1];
+        i++;
+      }
+      continue;
     } else if (char === '"' || char === "'") {
       quote = char;
+    } else if (isUrlToken(value, i)) {
+      const end = urlTokenEnd(value, i);
+      if (end !== -1) {
+        result += value.slice(i, end + 1);
+        i = end;
+        continue;
+      }
     } else if (char === '/' && value[i + 1] === '*') {
       const end = value.indexOf('*/', i + 2);
       if (end === -1) break;
@@ -262,7 +339,15 @@ function stripComments(value: string): string {
  * @returns Whether the value is important.
  */
 function isImportant(value: string): boolean {
-  return IMPORTANT_RE.test(stripComments(value));
+  const cleaned = stripComments(value);
+  const match = IMPORTANT_RE.exec(cleaned);
+  if (!match) return false;
+  // An odd number of backslashes escapes the `!` (`literal\!important`).
+  let backslashes = 0;
+  for (let i = match.index - 1; i >= 0 && cleaned[i] === '\\'; i--) {
+    backslashes++;
+  }
+  return backslashes % 2 === 0;
 }
 
 /**
@@ -280,7 +365,7 @@ function parse(styles: string): Record<string, string> {
 
   // No prototype, so names like `constructor` or `__proto__` are plain keys.
   const obj = Object.create(null) as Record<string, string>;
-  const priorities: Record<string, boolean> = Object.create(null);
+  const priorities = Object.create(null) as Record<string, boolean>;
 
   /*
    * Values may contain `;` (data URLs), so a declaration is assembled from its

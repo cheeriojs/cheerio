@@ -222,11 +222,54 @@ describe('$(...)', () => {
       });
 
       it('keeps an escaped custom property name as written', () => {
-        const el = cheerio('<li style="\\--Theme: red; color: var(--Theme)">');
+        const el = cheerio(
+          String.raw`<li style="\--Theme: red; color: var(--Theme)">`,
+        );
         el.css('padding', '0');
         expect(el.attr('style')).toBe(
-          '\\--Theme: red; color: var(--Theme); padding: 0;',
+          String.raw`\--Theme: red; color: var(--Theme); padding: 0;`,
         );
+      });
+
+      it('folds escaped non-custom property names', () => {
+        const el = cheerio(String.raw`<li style="c\olor: red">`);
+        expect(el.css('COLOR')).toBe('red');
+        const hex = cheerio(String.raw`<li style="\63 olor: blue">`);
+        expect(hex.css('color')).toBe('blue');
+      });
+
+      it('keeps a custom property name after a leading comment', () => {
+        const el = cheerio(
+          '<li style="/* theme */ --Theme: red; color: var(--Theme)">',
+        );
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe(
+          '/* theme */ --Theme: red; color: var(--Theme); padding: 0;',
+        );
+      });
+
+      it('ignores comment markers inside an unquoted url', () => {
+        const el = cheerio(
+          '<li style="Background: url(/*) !important; background: none">',
+        );
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe(
+          'background: url(/*) !important; padding: 0;',
+        );
+      });
+
+      it('does not treat an escaped quote as opening a string', () => {
+        const el = cheerio(
+          String.raw`<li style='background-image: url(a\"b.png) !important /* keep */; background-image: url(fallback.png)'>`,
+        );
+        expect(el.css('background-image')).toBe(
+          String.raw`url(a\"b.png) !important /* keep */`,
+        );
+      });
+
+      it('does not treat an escaped exclamation mark as a priority', () => {
+        const el = cheerio('<li style="--x: literal\\!important; --x: blue">');
+        expect(el.css('--x')).toBe('blue');
       });
     });
   });
