@@ -147,6 +147,12 @@ describe('$(...)', () => {
       ]);
     });
 
+    it('() : should leave out a select without a selected option', () => {
+      expect($('<select name="s"></select>').serializeArray()).toStrictEqual(
+        [],
+      );
+    });
+
     it('() : should not get unnamed form controls', () => {
       expect($('form#unnamed').serializeArray()).toStrictEqual([
         {
