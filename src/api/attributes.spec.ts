@@ -1050,6 +1050,12 @@ describe('$(...)', () => {
       $el.addClass(['x', 'z', 'w']);
       expect($el.attr('class')).toBe('x\ty\nz w');
     });
+
+    it('should treat a non-breaking space as part of a class name', () => {
+      const $el = cheerio('<div class="x\u{A0}y"></div>');
+      $el.addClass('x');
+      expect($el.attr('class')).toBe('x\u{A0}y x');
+    });
   });
 
   describe('.removeClass', () => {
@@ -1267,6 +1273,12 @@ describe('$(...)', () => {
     it('([class], false) : should remove every occurrence of the class', () => {
       const $el = cheerio('<div class="x x y"></div>');
       $el.toggleClass(['x'], false);
+      expect($el.attr('class')).toBe('y');
+    });
+
+    it('([class]) : should remove every occurrence when toggling off', () => {
+      const $el = cheerio('<div class="x x y"></div>');
+      $el.toggleClass(['x']);
       expect($el.attr('class')).toBe('y');
     });
 

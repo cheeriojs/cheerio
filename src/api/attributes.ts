@@ -11,6 +11,8 @@ import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
 const rspace = /\s+/;
+// HTML class names are separated by ASCII whitespace only.
+const rasciiSpace = /[\t\n\f\r ]+/;
 const dataAttrPrefix = 'data-';
 
 // Attributes that are booleans
@@ -1013,8 +1015,11 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
 
     if (className) {
       let setClass = ` ${className} `;
-      // Existing names may be separated by any whitespace, not just spaces.
-      const existing = new Set(splitNames(className));
+      /*
+       * Existing names may be separated by any ASCII whitespace, not just
+       * spaces. Other Unicode spaces (e.g. U+00A0) are part of the name.
+       */
+      const existing = new Set(className.split(rasciiSpace).filter(Boolean));
 
       // Append only the names that are not already present
       const missing = classNames.filter((cn) => !existing.has(cn));
@@ -1179,19 +1184,15 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
         elementClasses.push(classNames[j]);
       } else if (state <= 0 && index !== -1) {
         /*
-         * Otherwise remove but only if the item exists. A forced-off
-         * toggle removes every occurrence, like removeClass.
+         * Otherwise remove but only if the item exists. Remove every
+         * occurrence, like removeClass.
          */
-        if (state < 0) {
-          for (
-            let dup = index;
-            dup !== -1;
-            dup = elementClasses.indexOf(classNames[j])
-          ) {
-            elementClasses.splice(dup, 1);
-          }
-        } else {
-          elementClasses.splice(index, 1);
+        for (
+          let dup = index;
+          dup !== -1;
+          dup = elementClasses.indexOf(classNames[j])
+        ) {
+          elementClasses.splice(dup, 1);
         }
       }
     }
