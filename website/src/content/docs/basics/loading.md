@@ -164,7 +164,9 @@ knowing:
 - **Redirects** are followed, up to five of them, including redirects to other
   origins. If `undici`'s global dispatcher has its own redirect interceptor,
   that interceptor follows them with its own settings and limit, and a redirect
-  it stops at is not followed.
+  it stops at is not followed. `undici` turns a redirect interceptor off when
+  its `maxRedirections` is 0 or not set, and `fromURL` then follows up to five
+  redirects itself.
 - **Non-2xx responses reject** with an `undici` `ResponseError` carrying the
   status code, rather than handing you an error page to parse.
 - **Non-markup responses reject** with a `RangeError`. If the `Content-Type` is
