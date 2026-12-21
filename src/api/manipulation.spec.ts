@@ -2270,6 +2270,54 @@ describe('$(...)', () => {
       expect(doc.html()).toBe(markup);
     });
 
+    it('should replace the contents of a template without removing its fragment', () => {
+      const doc = load('<template><b>old</b></template>', {}, false);
+      const template = doc('template');
+      const fragment = template.contents()[0];
+      const contents = '<span>new</span><!--between--><i>last</i>';
+
+      template.html(contents);
+
+      expect(doc.html()).toBe(`<template>${contents}</template>`);
+      expect(template.contents()[0]).toBe(fragment);
+      expect(doc('span')[0].parent).toBe(fragment);
+      expect(template.html()).toBe(contents);
+    });
+
+    it('should leave a template intact when given its own contents', () => {
+      const markup = '<template><b>old</b></template>';
+      const doc = load(markup, {}, false);
+      const template = doc('template');
+
+      template.html(template.contents());
+
+      expect(doc.html()).toBe(markup);
+    });
+
+    it.each([
+      ['div', 'template'],
+      ['template', 'div'],
+    ])(
+      'should copy template contents to a %s and move them to a %s',
+      (a, b) => {
+        const contents = '<b>first</b><i>last</i>';
+        const doc = load(
+          `<template>${contents}</template><${a}></${a}><${b}></${b}>`,
+          {},
+          false,
+        );
+        const source = doc('template').first();
+        const original = doc('b')[0];
+
+        doc.root().children().slice(1).html(source.contents());
+
+        expect(doc.html()).toBe(
+          `<template></template><${a}>${contents}</${a}><${b}>${contents}</${b}>`,
+        );
+        expect(doc('b').last()[0]).toBe(original);
+      },
+    );
+
     it('() : should get the innerHTML for an element', () => {
       expect($fruits.html()).toBe(
         [

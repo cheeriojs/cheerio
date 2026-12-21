@@ -1254,40 +1254,56 @@ export function html<T extends AnyNode>(
     });
   }
 
-  const isCheerioContent = isCheerio(str);
+  let nodes = isCheerio(str) ? str.toArray() : null;
+  // Move the contents of a template, keeping its fragment on the source.
+  if (nodes?.length === 1 && isDocument(nodes[0])) {
+    const { parent, children } = nodes[0];
+    if (parent && isTag(parent) && parent.name === 'template') {
+      nodes = [...children];
+    }
+  }
+
   let lastIdx = this.length - 1;
-  if (isCheerioContent) {
+  if (nodes) {
     while (lastIdx > 0 && !hasChildren(this[lastIdx])) lastIdx--;
   }
   // Only Cheerio content can contain a target; strings are parsed per target.
-  const contains = isCheerioContent ? containsCheck(str.toArray()) : null;
+  const contains = nodes ? containsCheck(nodes) : null;
   /*
    * Each copy is made from the previous one, which no write in this call
    * changes, so every copy matches the content as supplied.
    */
-  let copySource: BasicAcceptedElems<AnyNode> = str;
+  let copySource: BasicAcceptedElems<AnyNode> = nodes ?? str;
 
   return domEach(this, (el, i) => {
     if (!hasChildren(el)) return;
+    // Parse5 stores HTML template content in a document fragment.
+    const target =
+      isTag(el) &&
+      el.name === 'template' &&
+      el.children.length === 1 &&
+      isDocument(el.children[0])
+        ? el.children[0]
+        : el;
     /*
-     * Earlier targets receive copies, which cannot contain `el`. Skip the last
-     * target if the original content contains it: it cannot be moved into `el`.
+     * Earlier targets receive copies. Skip the last target if the original
+     * content contains it, since it cannot be moved into itself.
      */
-    if (i === lastIdx && contains?.(el)) return;
+    if (i === lastIdx && contains?.(target)) return;
 
     // Keep the original nodes for the last target that can hold children.
-    const content = isCheerioContent
+    const content = nodes
       ? i < lastIdx
         ? (copySource = this._makeDomArray(copySource, true))
-        : str.toArray()
-      : this._parse(`${str}`, this.options, false, el).children;
+        : nodes
+      : this._parse(String(str), this.options, false, el).children;
 
-    // Unlink the old children only now: a copy that throws leaves `el` intact.
-    for (const child of el.children) {
+    // Unlink only after copying succeeds.
+    for (const child of target.children) {
       child.next = child.prev = child.parent = null;
     }
 
-    updateDOM(content, el);
+    updateDOM(content, target);
   });
 }
 
