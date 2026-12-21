@@ -2284,6 +2284,25 @@ describe('$(...)', () => {
       expect(template.html()).toBe(contents);
     });
 
+    it('should serialize cloned template contents in each target', () => {
+      const contents = '<b>one</b><i>two</i>';
+      const markup = `<template>${contents}</template>`;
+      const doc = load(
+        `${markup}<template></template><template></template>`,
+        {},
+        false,
+      );
+      const templates = doc('template');
+
+      templates.slice(1).html(templates.first().contents().clone());
+
+      expect(doc.html()).toBe(markup.repeat(3));
+      doc('b').last().text('changed');
+      expect(templates.last().html()).toBe('<b>changed</b><i>two</i>');
+      expect(templates.first().html()).toBe(contents);
+      expect(templates.eq(1).html()).toBe(contents);
+    });
+
     it('should leave a template intact when given its own contents', () => {
       const markup = '<template><b>old</b></template>';
       const doc = load(markup, {}, false);

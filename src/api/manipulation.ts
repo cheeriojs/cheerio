@@ -1181,6 +1181,19 @@ export function empty<T extends AnyNode>(this: Cheerio<T>): Cheerio<T> {
   });
 }
 
+// Parse5 stores HTML template content in a document fragment.
+function templateContent(node: AnyNode): Document | undefined {
+  if (
+    isTag(node) &&
+    node.name === 'template' &&
+    node.children.length === 1 &&
+    isDocument(node.children[0])
+  ) {
+    return node.children[0];
+  }
+  return undefined;
+}
+
 /**
  * Gets an HTML content string from the first selected element.
  *
@@ -1255,10 +1268,13 @@ export function html<T extends AnyNode>(
   }
 
   let nodes = isCheerio(str) ? str.toArray() : null;
-  // Move the contents of a template, keeping its fragment on the source.
+  // A cloned fragment no longer has its source template as its parent.
   if (nodes?.length === 1 && isDocument(nodes[0])) {
     const { parent, children } = nodes[0];
-    if (parent && isTag(parent) && parent.name === 'template') {
+    if (
+      (parent && templateContent(parent)) ||
+      this.toArray().some(templateContent)
+    ) {
       nodes = [...children];
     }
   }
@@ -1277,14 +1293,7 @@ export function html<T extends AnyNode>(
 
   return domEach(this, (el, i) => {
     if (!hasChildren(el)) return;
-    // Parse5 stores HTML template content in a document fragment.
-    const target =
-      isTag(el) &&
-      el.name === 'template' &&
-      el.children.length === 1 &&
-      isDocument(el.children[0])
-        ? el.children[0]
-        : el;
+    const target = templateContent(el) ?? el;
     /*
      * Earlier targets receive copies. Skip the last target if the original
      * content contains it, since it cannot be moved into itself.
