@@ -1271,15 +1271,28 @@ export function html<T extends AnyNode>(
   if (nodes?.some(isDocument)) {
     // A cloned fragment no longer has its source template as its parent.
     const hasTemplateTarget = this.toArray().some(templateContent);
-    nodes = nodes.flatMap((node) => {
+    const externalRoots: Document[] = [];
+
+    // A selection can contain both a fragment and one of its children.
+    const expanded = new Set<AnyNode>();
+    for (const node of nodes) {
       if (
         isDocument(node) &&
         (hasTemplateTarget || (node.parent && templateContent(node.parent)))
       ) {
-        return node.children;
+        if (!node.parent && node !== this._root?.[0]) externalRoots.push(node);
+        for (const child of node.children) expanded.add(child);
+      } else {
+        expanded.add(node);
       }
-      return [node];
-    });
+    }
+
+    // An external root must remain reusable after its children are inserted.
+    const shouldCopy =
+      externalRoots.length > 0 ? containsCheck(externalRoots) : null;
+    nodes = Array.from(expanded, (node) =>
+      shouldCopy?.(node) ? cloneNode(node, true) : node,
+    );
   }
 
   let lastIdx = this.length - 1;

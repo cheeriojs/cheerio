@@ -2341,6 +2341,59 @@ describe('$(...)', () => {
       expect(original.parent).toBe(targets.last().contents()[0]);
     });
 
+    it('should insert a fragment child only once when also selected explicitly', () => {
+      const doc = load(
+        '<template><b>x</b><b>x</b></template><div></div><div></div>',
+        {},
+        false,
+      );
+      const children = doc('b');
+      const source = doc('template').contents().add(children.first());
+      const targets = doc('div');
+
+      targets.html(source);
+
+      for (const target of targets) {
+        const result = doc(target).children();
+        expect(result).toHaveLength(2);
+        expect(result[0]).not.toBe(result[1]);
+        expect(result[0].prev).toBeNull();
+        expect(result[0].next).toBe(result[1]);
+        expect(result[1].prev).toBe(result[0]);
+        expect(result[1].next).toBeNull();
+      }
+      expect(targets.last().children()[0]).toBe(children[0]);
+      expect(targets.last().children()[1]).toBe(children[1]);
+    });
+
+    it('should keep an external root reusable across template writes', () => {
+      const markup = '<b>one</b><i>two</i>';
+      const source = load(markup, {}, false);
+      const doc = load('<template></template><div></div>', {}, false);
+      const root = source.root();
+      const original = source('b')[0];
+      const targets = doc.root().children();
+
+      for (const input of [root, root, root.add(source('b'))]) {
+        targets.html(input);
+        expect(doc.html()).toBe(
+          `<template>${markup}</template><div>${markup}</div>`,
+        );
+        expect(source.html()).toBe(markup);
+        expect(original.parent).toBe(root[0]);
+        expect(doc('b').last()[0]).not.toBe(original);
+      }
+    });
+
+    it('should skip moving a root into its own template', () => {
+      const markup = '<template><b>old</b></template>';
+      const doc = load(markup, {}, false);
+
+      doc.root().contents().html(doc.root());
+
+      expect(doc.html()).toBe(markup);
+    });
+
     it('should leave a template intact when given its own contents', () => {
       const markup = '<template><b>old</b></template>';
       const doc = load(markup, {}, false);
