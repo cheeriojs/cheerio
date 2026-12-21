@@ -10,6 +10,14 @@ describe('$(...)', () => {
       expect(el.css('hai')).toBe('there');
     });
 
+    it('folds only ASCII names and respects priority across cases', () => {
+      const el = cheerio(
+        '<li style="Color: red !important; color: blue; bac\u212Aground: green">',
+      );
+      expect(el.css(['COLOR'])).toStrictEqual({ COLOR: 'red !important' });
+      expect(el.css('background')).toBeUndefined();
+    });
+
     it('(prop): should not return inherited Object.prototype members', () => {
       const el = cheerio('<li style="color: red">');
       expect(el.css('constructor')).toBeUndefined();
@@ -47,6 +55,17 @@ describe('$(...)', () => {
         margin: '1px',
         color: 'blue',
       });
+    });
+
+    it('(prop): should match property names case-insensitively', () => {
+      const el = cheerio('<li style="Color: blue; --Main-Color: red">');
+      expect(el.css('color')).toBe('blue');
+      expect(el.css('COLOR')).toBe('blue');
+      expect(el.css(['color'])).toStrictEqual({ color: 'blue' });
+      expect(el.css('--Main-Color')).toBe('red');
+      expect(el.css('--main-color')).toBeUndefined();
+      el.css('COLOR', 'green');
+      expect(el.attr('style')).toBe('color: green; --Main-Color: red;');
     });
 
     it('(prop, val): should set a css property', () => {
@@ -161,6 +180,22 @@ describe('$(...)', () => {
         expect(el.css('background-image')).toStrictEqual(
           'url(data:image/png;base64,iVBORw0KGgo)',
         );
+      });
+
+      it('should compare priority after assembling a semicolon value', () => {
+        const el = cheerio(
+          '<li style="background-image: url(old.png) !important; background-image: url(data:image/png;base64,AAAA) !important">',
+        );
+        expect(el.css('background-image')).toBe(
+          'url(data:image/png;base64,AAAA) !important',
+        );
+      });
+
+      it('should allow a comment after !important', () => {
+        const el = cheerio(
+          '<li style="color: red !important /* keep */; color: blue">',
+        );
+        expect(el.css('color')).toBe('red !important /* keep */');
       });
     });
   });

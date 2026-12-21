@@ -108,6 +108,7 @@ function setCss(
 ) {
   if (typeof prop === 'string') {
     const styles = parse(el.attribs['style']);
+    prop = normalizeName(prop);
 
     const val =
       typeof value === 'function' ? value.call(el, idx, styles[prop]) : value;
@@ -156,22 +157,23 @@ function getCss(
 
   const styles = parse(el.attribs['style']);
   if (typeof prop === 'string') {
-    return styles[prop];
+    return styles[normalizeName(prop)];
   }
   if (Array.isArray(prop)) {
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
-      if (styles[item] != null) {
+      const value = styles[normalizeName(item)];
+      if (value != null) {
         if (item === '__proto__') {
           // A plain write to `__proto__` would set the prototype.
           Object.defineProperty(newStyles, item, {
-            value: styles[item],
+            value,
             enumerable: true,
             writable: true,
             configurable: true,
           });
         } else {
-          newStyles[item] = styles[item];
+          newStyles[item] = value;
         }
       }
     }
@@ -195,6 +197,37 @@ function stringify(obj: Record<string, string>): string {
   );
 }
 
+const UPPERCASE_RE = /[A-Z]/g;
+const COMMENT_RE = /\/\*[\s\S]*?\*\//g;
+const IMPORTANT_RE = /!\s*important\s*$/i;
+
+/**
+ * Lowercase the ASCII letters of a property name. CSS property names are ASCII
+ * case-insensitive; custom properties (`--foo`) are case-sensitive.
+ *
+ * @private
+ * @param name - The property name.
+ * @returns The normalized name.
+ */
+function normalizeName(name: string): string {
+  return name.startsWith('--')
+    ? name
+    : name.replace(UPPERCASE_RE, (letter) => letter.toLowerCase());
+}
+
+/**
+ * Check whether a declaration value ends in `!important`, allowing comments.
+ *
+ * @private
+ * @param value - The declaration value.
+ * @returns Whether the value is important.
+ */
+function isImportant(value: string | undefined): boolean {
+  return (
+    value !== undefined && IMPORTANT_RE.test(value.replace(COMMENT_RE, ' '))
+  );
+}
+
 /**
  * Parse `styles`.
  *
@@ -211,20 +244,33 @@ function parse(styles: string): Record<string, string> {
   // No prototype, so names like `constructor` or `__proto__` are plain keys.
   const obj = Object.create(null) as Record<string, string>;
 
-  let key: string | undefined;
+  // Values may contain `;` (data URLs), so a declaration is assembled from its
+  // fragments before comparing priorities.
+  const declarations: [string, string][] = [];
+  let current: [string, string] | undefined;
 
   for (const str of styles.split(';')) {
     const n = str.indexOf(':');
     // If there is no :, or if it is the first/last character, add to the previous item's value
     if (n < 1 || n === str.length - 1) {
       const trimmed = str.trimEnd();
-      if (trimmed.length > 0 && key !== undefined) {
-        obj[key] += `;${trimmed}`;
+      if (trimmed.length > 0 && current !== undefined) {
+        current[1] += `;${trimmed}`;
       }
     } else {
-      key = str.slice(0, n).trim();
-      obj[key] = str.slice(n + 1).trim();
+      current = [
+        normalizeName(str.slice(0, n).trim()),
+        str.slice(n + 1).trim(),
+      ];
+      declarations.push(current);
     }
+  }
+
+  for (const [name, value] of declarations) {
+    // An `!important` declaration wins over a later declaration of the same
+    // property, whatever the casing; otherwise the later one wins.
+    if (isImportant(obj[name]) && !isImportant(value)) continue;
+    obj[name] = value;
   }
 
   return obj;
