@@ -2,6 +2,7 @@ import type { AnyNode, Element } from 'domhandler';
 
 import type { Cheerio } from '../cheerio.js';
 import type { prop } from './attributes.js';
+import { setOwnValue } from './own-property.js';
 
 type ExtractDescriptorFn = (
   el: Element,
@@ -93,17 +94,7 @@ export function extract<M extends ExtractMap, T extends AnyNode>(
       result = $.length > 0 ? fn($[0], key, ret) : undefined;
     }
 
-    if (key === '__proto__') {
-      // A plain write to `__proto__` would set the prototype.
-      Object.defineProperty(ret, key, {
-        value: result,
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      });
-    } else {
-      ret[key] = result;
-    }
+    setOwnValue(ret, key, result);
   }
 
   return ret as ExtractedMap<M>;
