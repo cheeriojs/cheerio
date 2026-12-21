@@ -154,12 +154,19 @@ function setCss(
     const val =
       typeof value === 'function' ? value.call(el, idx, current[prop]) : value;
 
-    // Re-read the attribute: the callback may have changed other properties.
-    const styles = parse(el.attribs['style']);
+    // A callback returning no value leaves the attribute untouched.
+    if (val == null) return;
+
+    /*
+     * Re-read the attribute after a callback, which may have changed other
+     * properties; plain values reuse the parse above.
+     */
+    const styles =
+      typeof value === 'function' ? parse(el.attribs['style']) : current;
 
     if (val === '') {
       delete styles[prop];
-    } else if (val != null) {
+    } else {
       styles[prop] = val;
     }
 

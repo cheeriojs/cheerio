@@ -196,6 +196,21 @@ describe('$(...)', () => {
       );
     });
 
+    it('(obj): a callback returning no value should leave style untouched', () => {
+      const el = cheerio('<li></li><li style="color:red"></li>');
+      el.css({
+        color() {
+          return;
+        },
+      });
+      expect(el.eq(0).attr('style')).toBeUndefined();
+      expect(el.eq(1).attr('style')).toBe('color:red');
+
+      el.css('color', () => undefined);
+      expect(el.eq(0).attr('style')).toBeUndefined();
+      expect(el.eq(1).attr('style')).toBe('color:red');
+    });
+
     it('(obj): should set each key and val', () => {
       const el = cheerio('<li style="padding: 0;"></li><li></li>');
       el.css({ foo: 0 } as never);
