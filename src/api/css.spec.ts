@@ -12,7 +12,7 @@ describe('$(...)', () => {
 
     it('folds only ASCII names and respects priority across cases', () => {
       const el = cheerio(
-        '<li style="Color: red !important; color: blue; bac\u212Aground: green">',
+        '<li style="Color: red !important; color: blue; bac\u{212A}ground: green">',
       );
       expect(el.css(['COLOR'])).toStrictEqual({ COLOR: 'red !important' });
       expect(el.css('background')).toBeUndefined();
@@ -65,7 +65,7 @@ describe('$(...)', () => {
       expect(el.css('--Main-Color')).toBe('red');
       expect(el.css('--main-color')).toBeUndefined();
       el.css('COLOR', 'green');
-      expect(el.attr('style')).toBe('color: green; --Main-Color: red;');
+      expect(el.attr('style')).toBe('--Main-Color: red; color: green;');
     });
 
     it('(prop, val): should set a css property', () => {
@@ -196,6 +196,37 @@ describe('$(...)', () => {
           '<li style="color: red !important /* keep */; color: blue">',
         );
         expect(el.css('color')).toBe('red !important /* keep */');
+      });
+
+      it('moves an updated property to its last declaration position', () => {
+        const el = cheerio(
+          '<li style="Margin: 1px; margin-left: 2px; margin: 3px">',
+        );
+        el.css('color', 'red');
+        expect(el.attr('style')).toBe(
+          'margin-left: 2px; margin: 3px; color: red;',
+        );
+      });
+
+      it('moves a set property to the end of the style', () => {
+        const el = cheerio('<li style="margin-left: 1px; margin: 2px">');
+        el.css('MARGIN-LEFT', '3px');
+        expect(el.attr('style')).toBe('margin: 2px; margin-left: 3px;');
+      });
+
+      it('keeps comment markers inside quoted values', () => {
+        const el = cheerio(
+          '<li style=\'Content: "/*" !important /* keep */; content: "fallback"\'>',
+        );
+        expect(el.css('content')).toBe('"/*" !important /* keep */');
+      });
+
+      it('keeps an escaped custom property name as written', () => {
+        const el = cheerio('<li style="\\--Theme: red; color: var(--Theme)">');
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe(
+          '\\--Theme: red; color: var(--Theme); padding: 0;',
+        );
       });
     });
   });

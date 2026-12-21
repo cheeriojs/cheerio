@@ -116,6 +116,7 @@ function setCss(
     if (val === '') {
       delete styles[prop];
     } else if (val != null) {
+      delete styles[prop];
       styles[prop] = val;
     }
 
@@ -198,7 +199,6 @@ function stringify(obj: Record<string, string>): string {
 }
 
 const UPPERCASE_RE = /[A-Z]/g;
-const COMMENT_RE = /\/\*[\s\S]*?\*\//g;
 const IMPORTANT_RE = /!\s*important\s*$/i;
 
 /**
@@ -210,9 +210,48 @@ const IMPORTANT_RE = /!\s*important\s*$/i;
  * @returns The normalized name.
  */
 function normalizeName(name: string): string {
-  return name.startsWith('--')
-    ? name
-    : name.replace(UPPERCASE_RE, (letter) => letter.toLowerCase());
+  /*
+   * Custom properties are case-sensitive, and an escaped first dash (`\--x`)
+   * still names one, so names with escapes are kept as written.
+   */
+  if (name.startsWith('--') || name.includes('\\')) return name;
+  return name.replace(UPPERCASE_RE, (letter) => letter.toLowerCase());
+}
+
+/**
+ * Remove CSS comments from a declaration value, leaving quoted text alone.
+ *
+ * @private
+ * @param value - The declaration value.
+ * @returns The value without comments.
+ */
+function stripComments(value: string): string {
+  let result = '';
+  let quote = '';
+  for (let i = 0; i < value.length; i++) {
+    const char = value[i];
+    if (quote) {
+      if (char === '\\') {
+        result += char;
+        if (i + 1 < value.length) {
+          result += value[i + 1];
+          i++;
+        }
+        continue;
+      }
+      if (char === quote) quote = '';
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === '/' && value[i + 1] === '*') {
+      const end = value.indexOf('*/', i + 2);
+      if (end === -1) break;
+      i = end + 1;
+      result += ' ';
+      continue;
+    }
+    result += char;
+  }
+  return result;
 }
 
 /**
@@ -222,10 +261,8 @@ function normalizeName(name: string): string {
  * @param value - The declaration value.
  * @returns Whether the value is important.
  */
-function isImportant(value: string | undefined): boolean {
-  return (
-    value !== undefined && IMPORTANT_RE.test(value.replace(COMMENT_RE, ' '))
-  );
+function isImportant(value: string): boolean {
+  return IMPORTANT_RE.test(stripComments(value));
 }
 
 /**
@@ -243,11 +280,15 @@ function parse(styles: string): Record<string, string> {
 
   // No prototype, so names like `constructor` or `__proto__` are plain keys.
   const obj = Object.create(null) as Record<string, string>;
+  const priorities: Record<string, boolean> = Object.create(null);
 
-  // Values may contain `;` (data URLs), so a declaration is assembled from its
-  // fragments before comparing priorities.
-  const declarations: [string, string][] = [];
-  let current: [string, string] | undefined;
+  /*
+   * Values may contain `;` (data URLs), so a declaration is assembled from its
+   * fragments before priorities are compared.
+   */
+  const declarations: { name: string; value: string; important: boolean }[] =
+    [];
+  let current: { name: string; value: string; important: boolean } | undefined;
 
   for (const str of styles.split(';')) {
     const n = str.indexOf(':');
@@ -255,22 +296,28 @@ function parse(styles: string): Record<string, string> {
     if (n < 1 || n === str.length - 1) {
       const trimmed = str.trimEnd();
       if (trimmed.length > 0 && current !== undefined) {
-        current[1] += `;${trimmed}`;
+        current.value += `;${trimmed}`;
       }
     } else {
-      current = [
-        normalizeName(str.slice(0, n).trim()),
-        str.slice(n + 1).trim(),
-      ];
+      current = {
+        name: normalizeName(str.slice(0, n).trim()),
+        value: str.slice(n + 1).trim(),
+        important: false,
+      };
       declarations.push(current);
     }
   }
 
-  for (const [name, value] of declarations) {
-    // An `!important` declaration wins over a later declaration of the same
-    // property, whatever the casing; otherwise the later one wins.
-    if (isImportant(obj[name]) && !isImportant(value)) continue;
-    obj[name] = value;
+  for (const declaration of declarations) {
+    declaration.important = isImportant(declaration.value);
+    /*
+     * An `!important` declaration wins over a later declaration of the same
+     * property, whatever the casing; otherwise the later one wins.
+     */
+    if (priorities[declaration.name] && !declaration.important) continue;
+    delete obj[declaration.name];
+    obj[declaration.name] = declaration.value;
+    priorities[declaration.name] = declaration.important;
   }
 
   return obj;
