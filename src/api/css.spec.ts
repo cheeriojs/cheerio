@@ -168,6 +168,34 @@ describe('$(...)', () => {
       expect(el.eq(1).attr('style')).toBe('color: none-1; font-weight: w1;');
     });
 
+    it('(null): should return the selection without throwing', () => {
+      const el = cheerio('<li style="color: red;"></li>text');
+      expect(el.css(null as never)).toBe(el);
+      expect(el.eq(0).attr('style')).toBe('color: red;');
+
+      const empty = cheerio('<li></li>').filter('span');
+      expect(empty.css(null as never)).toBe(empty);
+    });
+
+    it('(prop, function): should keep style writes made by the callback', () => {
+      const el = cheerio('<li style="color: red;"></li>');
+      el.css('color', function () {
+        this.attribs['style'] = 'color: red; font-weight: bold;';
+        return 'blue';
+      });
+      expect(el.attr('style')).toBe('color: blue; font-weight: bold;');
+
+      el.css({
+        color() {
+          this.attribs['style'] = 'color: blue; font-weight: bold; margin: 0;';
+          return;
+        },
+      });
+      expect(el.attr('style')).toBe(
+        'color: blue; font-weight: bold; margin: 0;',
+      );
+    });
+
     it('(obj): should set each key and val', () => {
       const el = cheerio('<li style="padding: 0;"></li><li></li>');
       el.css({ foo: 0 } as never);

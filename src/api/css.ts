@@ -97,7 +97,8 @@ export function css<T extends AnyNode>(
        * Apply each map entry to the whole set before the next entry, like
        * jQuery's access(), so function values receive the element index.
        */
-      for (const [key, value] of Object.entries(prop)) {
+      const entries = Object.entries(prop ?? {});
+      for (const [key, value] of entries) {
         domEach(this, (el, i) => {
           if (isTag(el)) setCss(el, key, value, i);
         });
@@ -148,10 +149,13 @@ function setCss(
   idx: number,
 ) {
   if (typeof prop === 'string') {
-    const styles = parse(el.attribs['style']);
+    const current = parse(el.attribs['style']);
 
     const val =
-      typeof value === 'function' ? value.call(el, idx, styles[prop]) : value;
+      typeof value === 'function' ? value.call(el, idx, current[prop]) : value;
+
+    // Re-read the attribute: the callback may have changed other properties.
+    const styles = parse(el.attribs['style']);
 
     if (val === '') {
       delete styles[prop];
