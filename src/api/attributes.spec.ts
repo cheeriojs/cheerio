@@ -453,6 +453,7 @@ describe('$(...)', () => {
           <input id="4" type="image" src="button.png">
           <video id="5" src="movie.mp4"></video>
           <svg><script id="6" src="icon.js"></script></svg>
+          <script id="7" src="http://"></script>
         `,
         { baseURI: 'http://example.com/page/1' },
       );
@@ -464,8 +465,9 @@ describe('$(...)', () => {
       expect($('#5').prop('src')).toBe('http://example.com/page/movie.mp4');
       // An SVG `<script>` has no URL property.
       expect($('#6').prop('src')).toBe('icon.js');
+      expect($('#7').prop('src')).toBe('http://');
 
-      // Elements parsed by htmlparser2 in HTML mode have no namespace.
+      // In HTML mode, every element htmlparser2 builds counts as HTML.
       const $htmlparser2 = load('<script src="app.js"></script>', {
         baseURI: 'http://example.com/page/1',
         xml: { xmlMode: false },

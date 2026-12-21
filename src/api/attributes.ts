@@ -20,6 +20,12 @@ const rboolean =
 // Matches strings that look like JSON objects or arrays
 const rbrace = /^{[\s\S]*}$|^\[[\s\S]*]$/;
 
+/** Element names for which Cheerio resolves URLs in every parser mode. */
+const nonHtmlUrlAttributeElements: Record<'href' | 'src', Set<string>> = {
+  href: new Set(['a', 'link']),
+  src: new Set(['audio', 'iframe', 'img', 'source', 'video']),
+};
+
 /**
  * Elements whose `href` and `src` attributes are reflected as resolved URLs in
  * the DOM.
@@ -27,30 +33,14 @@ const rbrace = /^{[\s\S]*}$|^\[[\s\S]*]$/;
  * @see https://html.spec.whatwg.org/multipage/urls-and-fetching.html#reflecting-url-attributes
  */
 const urlAttributeElements: Record<'href' | 'src', Set<string>> = {
-  href: new Set(['a', 'area', 'base', 'link']),
+  href: new Set([...nonHtmlUrlAttributeElements.href, 'area', 'base']),
   src: new Set([
-    'audio',
+    ...nonHtmlUrlAttributeElements.src,
     'embed',
-    'iframe',
-    'img',
     'input',
     'script',
-    'source',
     'track',
-    'video',
   ]),
-};
-
-/**
- * The elements of `urlAttributeElements` that also resolve in XML mode and on
- * SVG and MathML elements that carry their namespace (as parse5 sets it). The
- * DOM reflects these URLs only on HTML elements (an SVG `<script>` has no URL
- * property), but cheerio has always resolved these few on every element of
- * the name.
- */
-const nonHtmlUrlAttributeElements: Record<'href' | 'src', Set<string>> = {
-  href: new Set(['a', 'link']),
-  src: new Set(['audio', 'iframe', 'img', 'source', 'video']),
 };
 
 /**
@@ -364,10 +354,10 @@ export function prop<T extends AnyNode>(
  *
  * `href` is resolved for `a`, `area`, `base` and `link` elements, `src` for
  * `audio`, `embed`, `iframe`, `img`, `input`, `script`, `source`, `track` and
- * `video` elements. In XML mode and on SVG and MathML elements with a namespace
- * (parse5, the default, sets one), only `a`, `link`, `audio`, `iframe`, `img`,
- * `source` and `video` resolve. In HTML mode, elements without a namespace
- * (htmlparser2) count as HTML.
+ * `video` elements. In XML mode and on SVG and MathML elements as parse5 (the
+ * default) builds them, only `a`, `link`, `audio`, `iframe`, `img`, `source` and
+ * `video` resolve. In HTML mode, every element htmlparser2 builds counts as
+ * HTML.
  *
  * @example With `baseURI` set to `'https://example.com'`:
  *
@@ -511,7 +501,13 @@ export function prop<T extends AnyNode>(
           prop !== undefined &&
           this.options.baseURI
         ) {
-          return new URL(prop, this.options.baseURI).href;
+          try {
+            return new URL(prop, this.options.baseURI).href;
+          } catch (error) {
+            // Elements resolved in every mode throw; the others keep the value.
+            if (nonHtmlUrlAttributeElements[name].has(el.tagName)) throw error;
+            return prop;
+          }
         }
 
         return prop;
