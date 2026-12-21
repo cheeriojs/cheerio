@@ -1097,6 +1097,31 @@ describe('$(...)', () => {
       $existing.addClass('y');
       expect($existing.attr('class')).toBe('\u{A0}x y');
     });
+
+    it('should stay fast with a long run of spaces between classes', () => {
+      const gap = ' '.repeat(80_000);
+      const $el = cheerio(`<div class="a${gap}b"></div>`);
+
+      const start = performance.now();
+      $el.addClass('c');
+      const elapsed = performance.now() - start;
+
+      expect($el.attr('class')).toBe(`a${gap}b c`);
+      // The previous edge-trim regex needed seconds here (quadratic).
+      expect(elapsed).toBeLessThan(1000);
+    });
+
+    it('should remove every duplicate when toggling or removing', () => {
+      const dupes = Array.from({ length: 10_000 }, () => 'x').join(' ');
+
+      const $toggle = cheerio(`<div class="${dupes} y"></div>`);
+      $toggle.toggleClass(['x']);
+      expect($toggle.attr('class')).toBe('y');
+
+      const $remove = cheerio(`<div class="${dupes} y"></div>`);
+      $remove.removeClass(['x']);
+      expect($remove.attr('class')).toBe('y');
+    });
   });
 
   describe('.removeClass', () => {

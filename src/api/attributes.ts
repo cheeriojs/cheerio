@@ -13,10 +13,27 @@ import { camelCase, cssCase, domEach } from '../utils.js';
 // HTML class names are separated by ASCII whitespace only.
 const rasciiSpace = /[\t\n\f\r ]+/;
 /*
- * Matches ASCII whitespace at either end of a string, for trimming class
- * lists without stripping other Unicode spaces that are part of a class name.
+ * Trims ASCII whitespace from both ends of a class list, without stripping
+ * other Unicode spaces that are part of a class name. A linear scan: an
+ * anchored alternation regex backtracks quadratically on long internal
+ * whitespace runs.
  */
-const rasciiSpaceEdges = /^[\t\n\f\r ]+|[\t\n\f\r ]+$/g;
+function trimAsciiSpaceEdges(value: string): string {
+  let start = 0;
+  let end = value.length;
+
+  while (start < end && isAsciiSpace(value.charCodeAt(start))) start++;
+  while (end > start && isAsciiSpace(value.charCodeAt(end - 1))) end--;
+
+  return value.slice(start, end);
+}
+
+// Tab, line feed, form feed, carriage return, space.
+const asciiSpaceCodes = new Set([9, 10, 12, 13, 32]);
+
+function isAsciiSpace(code: number): boolean {
+  return asciiSpaceCodes.has(code);
+}
 // Attribute names keep the wider Unicode whitespace split.
 const rspace = /\s+/;
 const dataAttrPrefix = 'data-';
@@ -1035,9 +1052,9 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
       const missing = classNames.filter((cn) => !existing.has(cn));
       if (missing.length > 0) setClass += `${missing.join(' ')} `;
 
-      setAttr(el, 'class', setClass.replace(rasciiSpaceEdges, ''));
+      setAttr(el, 'class', trimAsciiSpaceEdges(setClass));
     } else {
-      setAttr(el, 'class', classNames.join(' ').replace(rasciiSpaceEdges, ''));
+      setAttr(el, 'class', classNames.join(' '));
     }
   }
 
@@ -1084,8 +1101,7 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  const classes = splitNames(name);
-  const numClasses = classes.length;
+  const classes = new Set(splitNames(name));
   const removeAll = arguments.length === 0;
 
   return domEach(this, (el) => {
@@ -1094,26 +1110,13 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
     if (removeAll) {
       // Short circuit the remove all case as this is the nice one
       el.attribs['class'] = '';
-    } else {
+    } else if (classes.size > 0) {
       const elClasses = splitNames(el.attribs['class']);
-      let changed = false;
+      // One pass removes every occurrence, including duplicates.
+      const kept = elClasses.filter((cn) => !classes.has(cn));
 
-      for (let j = 0; j < numClasses; j++) {
-        const index = elClasses.indexOf(classes[j]);
-
-        if (index !== -1) {
-          elClasses.splice(index, 1);
-          changed = true;
-
-          /*
-           * We have to do another pass to ensure that there are not duplicate
-           * classes listed
-           */
-          j--;
-        }
-      }
-      if (changed) {
-        el.attribs['class'] = elClasses.join(' ');
+      if (kept.length !== elClasses.length) {
+        el.attribs['class'] = kept.join(' ');
       }
     }
   });
@@ -1182,7 +1185,7 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
     // If selected element isn't a tag, move on
     if (!isTag(el)) continue;
 
-    const elementClasses = splitNames(el.attribs['class']);
+    let elementClasses = splitNames(el.attribs['class']);
 
     // Check if class already exists
     for (let j = 0; j < numClasses; j++) {
@@ -1195,15 +1198,9 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
       } else if (state <= 0 && index !== -1) {
         /*
          * Otherwise remove but only if the item exists. Remove every
-         * occurrence, like removeClass.
+         * occurrence, like removeClass, in one pass.
          */
-        for (
-          let dup = index;
-          dup !== -1;
-          dup = elementClasses.indexOf(classNames[j])
-        ) {
-          elementClasses.splice(dup, 1);
-        }
+        elementClasses = elementClasses.filter((cn) => cn !== classNames[j]);
       }
     }
 
