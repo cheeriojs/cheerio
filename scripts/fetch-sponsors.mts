@@ -8,7 +8,6 @@
                   @typescript-eslint/no-unsafe-return,
                   @typescript-eslint/no-unsafe-call,
                   @typescript-eslint/no-unsafe-argument,
-                  @typescript-eslint/no-unsafe-member-access,
                   @typescript-eslint/prefer-nullish-coalescing */
 import * as fs from 'node:fs/promises';
 import ImgixClient from '@imgix/js-core';
