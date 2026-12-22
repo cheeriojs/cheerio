@@ -7,6 +7,7 @@
 import { type AnyNode, type Element, isDocument, isTag } from 'domhandler';
 import { innerText, textContent } from 'domutils';
 import type { Cheerio } from '../cheerio.js';
+import { htmlUri } from '../constants.js';
 import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
@@ -445,7 +446,16 @@ export function prop<T extends AnyNode>(
       case 'tagName':
       case 'nodeName': {
         if (!isTag(el)) return;
-        return el.name.toUpperCase();
+        /*
+         * Only HTML elements in an HTML document have upper-cased names.
+         * Elements from the default parser record whether they are HTML;
+         * others follow the selection's mode.
+         */
+        const isHtml =
+          el.namespace === undefined
+            ? !this.options.xmlMode
+            : el.namespace === htmlUri;
+        return isHtml ? el.name.toUpperCase() : el.name;
       }
 
       case 'href':
