@@ -177,6 +177,10 @@ knowing:
   present, and from sniffing the bytes otherwise.
 - **`baseURI` is set to the final URL** — after redirects. That is what lets
   `prop('href')` and [`extract`](/docs/basics/extract) hand you absolute links.
+  If the global dispatcher has both a redirect interceptor and a cache, a
+  response replayed from the cache for a redirect within one origin carries no
+  final URL, and `baseURI` is the requested URL. Pass `baseURI` yourself, or use
+  `fetch()` and pass `response.url` as `baseURI` to `load()`.
 
 ### Customizing the request
 

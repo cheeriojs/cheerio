@@ -212,7 +212,10 @@ const defaultRequestOptions: UndiciStreamOptions = {
  * (for example, a proxy agent) is used. A redirect interceptor on that
  * dispatcher follows redirects with its own settings and limit. undici turns a
  * redirect interceptor off when its `maxRedirections` is 0 or not set, and
- * `fromURL` then follows up to five redirects itself.
+ * `fromURL` then follows up to five redirects itself. If that dispatcher also
+ * has a cache, a response it replays for a redirect within one origin carries
+ * no final URL, and `baseURI` is the requested URL; pass `baseURI`, or use
+ * `fetch()` and pass `response.url` as `baseURI` to `load()`.
  *
  * @category Loading
  * @example
