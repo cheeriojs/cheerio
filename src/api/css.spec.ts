@@ -303,6 +303,33 @@ describe('$(...)', () => {
         const el = cheerio(`<li style="--x: ${value}">`);
         expect(el.css('--x')).toBe(value);
       });
+
+      it('does not treat an escaped space as the important keyword', () => {
+        const el = cheerio(
+          String.raw`<li style="color: red !important\20; color: blue">`,
+        );
+        expect(el.css('color')).toBe('blue');
+      });
+
+      it('keeps a leading digit escaped when serializing', () => {
+        const el = cheerio(String.raw`<li style="\31 foo: red">`);
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe(String.raw`\31 foo: red; padding: 0;`);
+      });
+
+      it('escapes non-ASCII whitespace in serialized names', () => {
+        const el = cheerio(String.raw`<li style="--Theme\a0: red">`);
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe(
+          String.raw`--Theme\a0 : red; padding: 0;`,
+        );
+      });
+
+      it('finds the declaration colon outside comments', () => {
+        const el = cheerio('<li style="/* theme: dark */ color: red">');
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe('color: red; padding: 0;');
+      });
     });
   });
 });

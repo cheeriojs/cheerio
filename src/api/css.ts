@@ -202,7 +202,6 @@ const UPPERCASE_RE = /[A-Z]/g;
 const ESCAPE_RE = /\\(?:([\dA-Fa-f]{1,6})[ \t\n\f\r]?|(.))/g;
 const IDENT_CHAR_RE = /[-\w]/;
 const CSS_SPACE_RE = /[ \t\n\f\r]/;
-const CSS_TRIM_RE = /^[ \t\n\f\r]+|[ \t\n\f\r]+$/g;
 
 /**
  * Trim CSS whitespace only. `String.prototype.trim` also drops U+00A0, which
@@ -213,7 +212,24 @@ const CSS_TRIM_RE = /^[ \t\n\f\r]+|[ \t\n\f\r]+$/g;
  * @returns The trimmed text.
  */
 function trimCssSpace(value: string): string {
-  return value.replace(CSS_TRIM_RE, '');
+  let start = 0;
+  let end = value.length;
+  while (start < end && CSS_SPACE_RE.test(value[start])) start++;
+  while (end > start && CSS_SPACE_RE.test(value[end - 1])) end--;
+  return value.slice(start, end);
+}
+
+/**
+ * Trim trailing CSS whitespace.
+ *
+ * @private
+ * @param value - The text to trim.
+ * @returns The text without trailing CSS whitespace.
+ */
+function trimEndCssSpace(value: string): string {
+  let end = value.length;
+  while (end > 0 && CSS_SPACE_RE.test(value[end - 1])) end--;
+  return value.slice(0, end);
 }
 
 /**
@@ -228,8 +244,11 @@ function escapeName(name: string): string {
   let result = '';
   for (const char of name) {
     const code = char.codePointAt(0) ?? 0;
+    const invalidStart =
+      code >= 0x30 && code <= 0x39 && (result === '' || result === '-');
     result +=
-      code > 0x7f || IDENT_CHAR_RE.test(char)
+      !invalidStart &&
+      (IDENT_CHAR_RE.test(char) || (code > 0x7f && char.trim() !== ''))
         ? char
         : `\\${code.toString(16)} `;
   }
@@ -387,9 +406,41 @@ function isImportant(value: string): boolean {
   if (backslashes % 2 === 1) return false;
   // `important` may itself be written with escapes (`!impor\74 ant`).
   return (
-    trimCssSpace(decodeEscapes(cleaned.slice(bang + 1))).toLowerCase() ===
+    decodeEscapes(trimCssSpace(cleaned.slice(bang + 1))).toLowerCase() ===
     'important'
   );
+}
+
+/**
+ * Find the `:` of a declaration outside comments and quoted text.
+ *
+ * @private
+ * @param value - One `;`-separated fragment of the style.
+ * @returns The index of the colon, or -1.
+ */
+function declarationColon(value: string): number {
+  let quote = '';
+  for (let i = 0; i < value.length; i++) {
+    const char = value[i];
+    if (quote) {
+      if (char === '\\') {
+        i++;
+      } else if (char === quote) {
+        quote = '';
+      }
+    } else if (char === '\\') {
+      i++;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === '/' && value[i + 1] === '*') {
+      const end = value.indexOf('*/', i + 2);
+      if (end === -1) return -1;
+      i = end + 1;
+    } else if (char === ':') {
+      return i;
+    }
+  }
+  return -1;
 }
 
 /**
@@ -401,7 +452,7 @@ function isImportant(value: string): boolean {
  * @returns The parsed styles.
  */
 function parse(styles: string): Record<string, string> {
-  styles = (styles || '').trim();
+  styles = trimCssSpace(styles || '');
 
   if (!styles) return Object.create(null) as Record<string, string>;
 
@@ -418,16 +469,16 @@ function parse(styles: string): Record<string, string> {
   let current: { name: string; value: string; important: boolean } | undefined;
 
   for (const str of styles.split(';')) {
-    const n = str.indexOf(':');
+    const n = declarationColon(str);
     // If there is no :, or if it is the first/last character, add to the previous item's value
     if (n < 1 || n === str.length - 1) {
-      const trimmed = str.trimEnd();
+      const trimmed = trimEndCssSpace(str);
       if (trimmed.length > 0 && current !== undefined) {
         current.value += `;${trimmed}`;
       }
     } else {
       current = {
-        name: normalizeName(str.slice(0, n).trim()),
+        name: normalizeName(str.slice(0, n)),
         value: str.slice(n + 1).trim(),
         important: false,
       };
