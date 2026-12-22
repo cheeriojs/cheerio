@@ -14,18 +14,18 @@ This plan covers:
 
 ## Severity Levels
 
-| Severity     | Definition                                                            | Acknowledgment | Update Cadence | Target Fix    |
-| ------------ | --------------------------------------------------------------------- | -------------- | -------------- | ------------- |
-| **Critical** | Active exploitation, or RCE/supply-chain compromise                   | < 24 hours     | Daily           | < 7 days      |
-| **High**     | Easily exploitable DoS, prototype pollution, or XSS enablement        | < 72 hours     | Every 3 days    | < 14 days     |
-| **Medium**   | Issues requiring unusual configuration or limited impact              | < 1 week       | Weekly          | Next release  |
-| **Low**      | Defense-in-depth improvements, theoretical risks                      | < 2 weeks      | As needed       | Scheduled     |
+| Severity     | Definition                                                     | Acknowledgment | Update Cadence | Target Fix   |
+| ------------ | -------------------------------------------------------------- | -------------- | -------------- | ------------ |
+| **Critical** | Active exploitation, or RCE/supply-chain compromise            | < 24 hours     | Daily          | < 7 days     |
+| **High**     | Easily exploitable DoS, prototype pollution, or XSS enablement | < 72 hours     | Every 3 days   | < 14 days    |
+| **Medium**   | Issues requiring unusual configuration or limited impact       | < 1 week       | Weekly         | Next release |
+| **Low**      | Defense-in-depth improvements, theoretical risks               | < 2 weeks      | As needed      | Scheduled    |
 
 ## Response Process
 
 ### 1. Intake & Acknowledgment
 
-- A maintainer receives the report via the [Tidelift security contact](https://tidelift.com/security) or [GitHub private vulnerability reporting](https://github.com/cheeriojs/cheerio/security/advisories).
+- A maintainer receives the report via [GitHub private vulnerability reporting](https://github.com/cheeriojs/cheerio/security/advisories).
 - Acknowledge receipt to the reporter within the timeline above.
 - Create a private fork / security advisory draft if one doesn't already exist.
 
@@ -86,4 +86,4 @@ Within **one week** of resolution:
 
 ---
 
-*Last updated: April 2026*
+_Last updated: April 2026_

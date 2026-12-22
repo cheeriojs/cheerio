@@ -68,6 +68,7 @@ export function extract<M extends ExtractMap, T extends AnyNode>(
   const ret: Record<string, unknown> = {};
 
   for (const key in map) {
+    if (!Object.hasOwn(map, key)) continue;
     const descr = map[key];
     const isArray = Array.isArray(descr);
 
@@ -82,8 +83,9 @@ export function extract<M extends ExtractMap, T extends AnyNode>(
 
     if (isArray) {
       ret[key] = this._findBySelector(selector, Number.POSITIVE_INFINITY)
-        .map((_, el) => fn(el, key, ret))
-        .get();
+        .toArray()
+        .map((el) => fn(el, key, ret))
+        .filter((value) => value != null);
     } else {
       const $ = this._findBySelector(selector, 1);
       ret[key] = $.length > 0 ? fn($[0], key, ret) : undefined;
