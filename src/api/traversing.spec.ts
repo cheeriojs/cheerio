@@ -58,6 +58,31 @@ describe('$(...)', () => {
       expect($('#fruits').find('li')).toHaveLength(3);
     });
 
+    it('keeps template contents out of document queries until moved', () => {
+      const q = load(
+        '<template><div id="draft"></div></template><div id="published"></div>',
+        {},
+        false,
+      );
+
+      expect(q('#draft')).toHaveLength(0);
+      expect(q('div:first').attr('id')).toBe('published');
+      expect(q('template:has(#draft)')).toHaveLength(0);
+      expect(q('template').is(':has(#draft)')).toBe(false);
+      expect(q('template').filter(':has(#draft)')).toHaveLength(0);
+      expect(q('template').not(':has(#draft)')).toHaveLength(1);
+
+      const contents = q('template').contents();
+      expect(contents.find('#draft')).toHaveLength(1);
+      q('#published').append(contents);
+      expect(q('#draft')).toHaveLength(1);
+    });
+
+    it('treats an XML template as an ordinary element', () => {
+      const q = load('<template><draft/></template>', { xml: true });
+      expect(q('template draft')).toHaveLength(1);
+    });
+
     it('(many) : should merge all selected elems with matching descendants', () => {
       expect($('#fruits, #food', food).find('.apple')).toHaveLength(1);
     });
