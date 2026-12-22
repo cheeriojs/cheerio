@@ -261,7 +261,7 @@ export function getLoad(
                 options,
               )
             : // $('li', 'ul')
-              ((search = `${context} ${search}` as S), rootInstance)
+              ((search = `:is(${context}) ${search}` as S), rootInstance)
           : isCheerio<AnyNode>(context)
             ? // $('li', $)
               context

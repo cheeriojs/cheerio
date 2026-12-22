@@ -280,6 +280,18 @@ describe('cheerio', () => {
       expect(lis).toHaveLength(3);
     });
 
+    it('should support a selector list as the context string', () => {
+      const $ = cheerio.load(
+        '<ul id="a"><li id="a1">A</li></ul><ol id="b"><li id="b1">B</li></ol>',
+      );
+      const items = $('li', '#a, #b');
+
+      expect(items.map((_, el) => el.attribs['id']).get()).toStrictEqual([
+        'a1',
+        'b1',
+      ]);
+    });
+
     it('should preserve root content', () => {
       const $ = cheerio.load(fruits);
       // Root should not be overwritten
