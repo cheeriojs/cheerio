@@ -230,6 +230,12 @@ describe('$(...)', () => {
       expect(xmlDiv.prop('tagName')).toBe('DIV');
       expect(xmlDiv.prop('nodeName')).toBe('DIV');
 
+      // Elements from htmlparser2 follow the selection's mode.
+      const lax = load('<div></div>', { xml: { xmlMode: false } });
+      expect(lax('div').prop('tagName')).toBe('DIV');
+      const laxAsXml = lax(lax('div')[0], null, undefined, { xml: true });
+      expect(laxAsXml.prop('tagName')).toBe('div');
+
       const xml = load('<feed><Entry/><div/></feed>', { xml: true });
       expect(xml('Entry').prop('tagName')).toBe('Entry');
       expect(xml('Entry').prop('nodeName')).toBe('Entry');
