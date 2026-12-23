@@ -1,4 +1,4 @@
-import type { AnyNode, Element, ParentNode } from 'domhandler';
+import { type AnyNode, Element, type ParentNode, Text } from 'domhandler';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   divcontainers,
@@ -606,6 +606,14 @@ describe('$(...)', () => {
       );
     });
 
+    it('(element) : should not repeat a node that the wrapper already lists', () => {
+      const text = new Text('x');
+      const wrapper = new Element('b', {}, [new Text('a'), text]);
+      $(text).wrap(wrapper);
+
+      expect($.html(wrapper)).toBe('<b>ax</b>');
+    });
+
     it('(selector) : wraps the content with a copy of the first matched element', () => {
       $('.apple').wrap('.orange, .pear');
 
@@ -798,6 +806,14 @@ describe('$(...)', () => {
       $test('p').wrapInner($test('i'));
 
       expect($test.html()).toBe('<p><i>213</i></p>');
+    });
+
+    it('(element) : should not repeat a node that the wrapper already lists', () => {
+      const text = new Text('x');
+      const el = new Element('p', {}, [text]);
+      $(el).wrapInner(new Element('b', {}, [new Text('a'), text]));
+
+      expect($.html(el)).toBe('<p><b>ax</b></p>');
     });
 
     it("(selector) : should wrap the html of the element with the selector's first match", () => {
