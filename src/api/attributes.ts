@@ -68,6 +68,13 @@ function getAttr(
   }
 
   if (Object.hasOwn(elem.attribs, name)) {
+    // `hidden` keeps reading like a boolean attribute, except for `until-found`.
+    if (!xmlMode && name === 'hidden') {
+      return elem.attribs[name].toLowerCase() === 'until-found'
+        ? 'until-found'
+        : name;
+    }
+
     // Get the (decoded) attribute
     return !xmlMode && rboolean.test(name) ? name : elem.attribs[name];
   }
@@ -261,8 +268,8 @@ function getProp(
       const value = getAttr(el, 'hidden', false);
       return value === undefined
         ? false
-        : value.toLowerCase() === 'until-found'
-          ? 'until-found'
+        : value === 'until-found'
+          ? value
           : true;
     }
   }

@@ -50,7 +50,7 @@ describe('$(...)', () => {
       );
 
       expect($el.eq(0).attr('hidden')).toBe('until-found');
-      expect($el.eq(1).attr('hidden')).toBe('');
+      expect($el.eq(1).attr('hidden')).toBe('hidden');
       expect($el.eq(2).attr('hidden')).toBeUndefined();
     });
 
@@ -281,7 +281,7 @@ describe('$(...)', () => {
       const $el = $('<div hidden="Until-Found"></div>');
 
       expect($el.prop('hidden')).toBe('until-found');
-      expect($el.attr('hidden')).toBe('Until-Found');
+      expect($el.attr('hidden')).toBe('until-found');
     });
 
     it('(key, value) : should set the `until-found` state of `hidden`', () => {
@@ -293,7 +293,7 @@ describe('$(...)', () => {
 
       $el.prop('hidden', true);
       expect($el.prop('hidden')).toBe(true);
-      expect($el.attr('hidden')).toBe('');
+      expect($el.attr('hidden')).toBe('hidden');
 
       $el.prop('hidden', false);
       expect($el.prop('hidden')).toBe(false);
@@ -309,7 +309,7 @@ describe('$(...)', () => {
 
       $el.prop('hidden', 'false');
       expect($el.prop('hidden')).toBe(true);
-      expect($el.attr('hidden')).toBe('');
+      expect($el.attr('hidden')).toBe('hidden');
     });
 
     it('should recognize a boxed `until-found` string when setting `hidden`', () => {
