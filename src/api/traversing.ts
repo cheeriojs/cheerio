@@ -44,6 +44,22 @@ function hasTemplateContents(elem: Element): boolean {
   );
 }
 
+/**
+ * Identify the content fragment of an HTML template. Fragments that were moved
+ * elsewhere are also documents with a parent, but are not inert.
+ *
+ * @param node - Node to check.
+ * @returns Whether the node holds the contents of a template.
+ */
+function isTemplateContents(node: AnyNode): boolean {
+  return (
+    isDocument(node) &&
+    node.parent !== null &&
+    isTag(node.parent) &&
+    hasTemplateContents(node.parent)
+  );
+}
+
 const selectorAdapter: NonNullable<select.Options['adapter']> = {
   ...domutils,
   isTag,
@@ -72,6 +88,68 @@ function withSelectorAdapter(options?: select.Options): select.Options {
   return {
     ...options,
     adapter: options?.adapter ?? selectorAdapter,
+  };
+}
+
+/**
+ * Create a test that rejects elements the search only reaches by entering the
+ * contents of a template. Contents that were selected explicitly stay
+ * accessible.
+ *
+ * The tree is walked in the order of the search, and only as far as the tested
+ * element, so that limited queries can still stop early.
+ *
+ * @param context - Nodes selected by the caller.
+ * @param elems - Nodes the search starts from.
+ * @returns Function to test if an element is in scope.
+ */
+function getScopeTest(
+  context: AnyNode[],
+  elems: AnyNode[],
+): (elem: Element) => boolean {
+  const contextNodes = new Set(context);
+  const visited = new Set<AnyNode>();
+  const inert = new Set<AnyNode>();
+
+  /** Selectors starting with a sibling combinator also search the siblings. */
+  function getRootSiblings() {
+    const siblings = new Set<AnyNode>();
+    for (const elem of elems) {
+      if (siblings.has(elem)) continue;
+      for (const sibling of getSiblings(elem)) siblings.add(sibling);
+    }
+    return [...siblings];
+  }
+
+  const stack = [{ nodes: elems, index: 0, isInert: false }];
+  let searchedSiblings = false;
+
+  return (elem) => {
+    if (contextNodes.has(elem)) return true;
+
+    while (stack.length > 0 && !visited.has(elem)) {
+      const parent = stack[stack.length - 1];
+      if (parent.index >= parent.nodes.length) {
+        stack.pop();
+        if (stack.length === 0 && !searchedSiblings) {
+          searchedSiblings = true;
+          stack.push({ nodes: getRootSiblings(), index: 0, isInert: false });
+        }
+        continue;
+      }
+      const node = parent.nodes[parent.index++];
+      if (!hasChildren(node) || visited.has(node)) continue;
+      visited.add(node);
+
+      const isInert =
+        !contextNodes.has(node) && (parent.isInert || isTemplateContents(node));
+      if (isInert) inert.add(node);
+      if (node.children.length > 0) {
+        stack.push({ nodes: node.children, index: 0, isInert });
+      }
+    }
+
+    return !inert.has(elem);
   };
 }
 
@@ -131,34 +209,16 @@ export function _findBySelector<T extends AnyNode>(
   limit: number,
 ): Cheerio<Element> {
   const context = this.toArray();
-  const usesContext = reContextSelector.test(selector);
-  const elems = usesContext ? context : this.children().toArray();
-
-  const templates = domutils.findAll(
-    hasTemplateContents,
-    usesContext ? context.flatMap(getSiblings) : elems,
-  );
-  const templateContents = new Set<Element>();
-  for (const template of templates) {
-    if (templateContents.has(template)) continue;
-    const descendants = domutils.findAll(
-      () => true,
-      template.children.slice(0, 1),
-    );
-    for (const elem of descendants) {
-      templateContents.add(elem);
-    }
-  }
+  const elems = reContextSelector.test(selector)
+    ? context
+    : this.children().toArray();
 
   const options: select.Options = {
     context,
     root: this._root?.[0],
     adapter: selectorAdapter,
     // Apply the scope while matching, before positional selectors and limits.
-    rootFunc:
-      templateContents.size > 0
-        ? (elem) => !templateContents.has(elem)
-        : undefined,
+    rootFunc: getScopeTest(context, elems),
 
     // Pass options that are recognized by `cheerio-select`
     xmlMode: this.options.xmlMode,

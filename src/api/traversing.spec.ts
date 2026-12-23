@@ -1,5 +1,5 @@
 import { type AnyNode, type Element, isText, type Text } from 'domhandler';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cheerio,
   drinks,
@@ -18,6 +18,10 @@ function getText(el: Cheerio<Element>) {
   if (el.length === 0) return;
   const [firstChild] = el[0].childNodes;
   return isText(firstChild) ? firstChild.data : undefined;
+}
+
+function getIds(elems: Cheerio<Element>) {
+  return elems.toArray().map((elem) => elem.attribs['id']);
 }
 
 describe('$(...)', () => {
@@ -76,6 +80,65 @@ describe('$(...)', () => {
       expect(contents.find('#draft')).toHaveLength(1);
       q('#published').append(contents);
       expect(q('#draft')).toHaveLength(1);
+      expect(q('template').contents().find('#draft')).toHaveLength(0);
+    });
+
+    it('keeps access to selected template contents in mixed contexts', () => {
+      const q = load(
+        '<template><p id="a"></p><div><p id="b"></p><template><p id="c"></p></template></div></template><p id="d"></p>',
+        {},
+        false,
+      );
+      const contents = q('template').contents();
+      const mixed = contents.add(q.root()).find('p');
+      const mixedChild = contents.children('div').add(q.root()).find('p');
+
+      expect(getIds(mixed)).toStrictEqual(['a', 'b', 'd']);
+      expect(getIds(mixedChild)).toStrictEqual(['b', 'd']);
+      expect(getIds(contents.find('p'))).toStrictEqual(['a', 'b']);
+      expect(getIds(q.root().find('p'))).toStrictEqual(['d']);
+    });
+
+    it('keeps template contents out of sibling queries', () => {
+      const q = load(
+        '<h1></h1><section><template><p></p></template></section>',
+        {},
+        false,
+      );
+
+      expect(q('h1').find('+ section, p')).toHaveLength(1);
+    });
+
+    it('does not match template contents through the template', () => {
+      const q = load('<template><p></p></template>', {}, false);
+      const contents = q('template').contents();
+
+      expect(contents.find('template p')).toHaveLength(0);
+      expect(contents.find('p').is('template p')).toBe(false);
+      expect(contents.find('p').closest('template')).toHaveLength(0);
+    });
+
+    it('does not visit nodes after a limited query is satisfied', () => {
+      const q = load('<div></div><p></p>', {}, false);
+      const p = q('p')[0];
+      const { children } = p;
+      const getChildren = vi.fn(() => children);
+      Object.defineProperty(p, 'children', { get: getChildren });
+
+      expect(q('div:first')).toHaveLength(1);
+      expect(getChildren).not.toHaveBeenCalled();
+    });
+
+    it('does not list the siblings of every context element', () => {
+      const q = load(`<ul>${'<li></li>'.repeat(10)}</ul>`, {}, false);
+      const items = q('li');
+      const ul = q('ul')[0];
+      const { children } = ul;
+      const getChildren = vi.fn(() => children);
+      Object.defineProperty(ul, 'children', { get: getChildren });
+
+      expect(items.find(':scope')).toHaveLength(10);
+      expect(getChildren).not.toHaveBeenCalled();
     });
 
     it('treats an XML template as an ordinary element', () => {
