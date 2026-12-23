@@ -69,7 +69,7 @@ function getAttr(
 
   if (Object.hasOwn(elem.attribs, name)) {
     // `hidden` keeps reading like a boolean attribute, except for `until-found`.
-    if (!xmlMode && name === 'hidden') {
+    if (!xmlMode && name.toLowerCase() === 'hidden') {
       return elem.attribs[name].toLowerCase() === 'until-found'
         ? 'until-found'
         : name;
@@ -265,7 +265,7 @@ function getProp(
      * `until-found` state as a string, and `true` for the hidden state.
      */
     if (name.toLowerCase() === 'hidden') {
-      const value = getAttr(el, 'hidden', false);
+      const value = getAttr(el, name, false);
       return value === undefined
         ? false
         : value === 'until-found'
@@ -303,7 +303,7 @@ function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
         ? value
         : `${value as string}`;
     if (typeof hidden === 'string' && hidden.toLowerCase() === 'until-found') {
-      setAttr(el, 'hidden', 'until-found');
+      setAttr(el, name, 'until-found');
     } else if (
       hidden === false ||
       hidden == null ||
@@ -311,9 +311,9 @@ function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
       hidden === 0 ||
       Number.isNaN(hidden)
     ) {
-      setAttr(el, 'hidden', null);
+      setAttr(el, name, null);
     } else {
-      setAttr(el, 'hidden', '');
+      setAttr(el, name, '');
     }
     return;
   }

@@ -300,6 +300,23 @@ describe('$(...)', () => {
       expect($el.attr('hidden')).toBeUndefined();
     });
 
+    it('should use the attribute name as given for `HIDDEN`', () => {
+      const $el = $('<div></div>').attr('HIDDEN', '');
+
+      expect($el.attr('HIDDEN')).toBe('HIDDEN');
+      expect($el.prop('HIDDEN')).toBe(true);
+
+      $el.prop('HIDDEN', 'until-found');
+      expect($el.attr()).toEqual({ HIDDEN: 'until-found' });
+      expect($el.prop('HIDDEN')).toBe('until-found');
+
+      $el.prop('HIDDEN', true);
+      expect($el.attr()).toEqual({ HIDDEN: '' });
+
+      $el.prop('HIDDEN', false);
+      expect($el.attr()).toEqual({});
+    });
+
     it('(key, value) : should normalize values when setting `hidden`', () => {
       const $el = $('<div></div>');
 
