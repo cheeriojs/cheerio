@@ -498,6 +498,20 @@ export const prepend: <T extends AnyNode>(
   uniqueSplice(children, 0, 0, dom, parent);
 });
 
+/**
+ * Move nodes to the end of the innermost element of a wrapper.
+ *
+ * @param nodes - The nodes to move. Becomes the `children` array of `target`.
+ * @param target - The innermost element; it has no child elements.
+ */
+function moveIntoWrapper(nodes: AnyNode[], target: ParentNode): void {
+  // Keep text and comments, but not the content fragment of a template.
+  const kept = target.children.filter((child) => !isDocument(child));
+  // Refill the same array. Spreading a long list into `unshift` can overflow.
+  for (const node of [...kept, ...nodes.splice(0)]) nodes.push(node);
+  updateDOM(nodes, target);
+}
+
 function _wrap(
   insert: (
     el: AnyNode,
@@ -607,7 +621,7 @@ export const wrap: <T extends AnyNode>(
   const { parent } = el;
   const index = parent ? parent.children.indexOf(el) : 0;
 
-  updateDOM([el], elInsertLocation);
+  moveIntoWrapper([el], elInsertLocation);
   if (parent) {
     /*
      * The previous operation removed the current element from `parent.children`,
@@ -668,7 +682,7 @@ export const wrapInner: <T extends AnyNode>(
   wrapper: AcceptedElems<AnyNode>,
 ) => Cheerio<T> = _wrap((el, elInsertLocation, wrapperDom) => {
   if (!hasChildren(el)) return;
-  updateDOM(el.children, elInsertLocation);
+  moveIntoWrapper(el.children, elInsertLocation);
   updateDOM(wrapperDom, el);
 });
 

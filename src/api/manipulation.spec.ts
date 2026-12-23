@@ -575,6 +575,37 @@ describe('$(...)', () => {
       expect($('b>.apple')).toHaveLength(1);
     });
 
+    it('(html) : should keep the text and comments of the innermost element', () => {
+      const $test = load('<p>1</p><p>2</p>', null, false);
+      $test('p').wrap('<div>a<b>b<!--c--></b>d</div>');
+
+      expect($test.html()).toBe(
+        '<div>a<b>b<!--c--><p>1</p></b>d</div><div>a<b>b<!--c--><p>2</p></b>d</div>',
+      );
+
+      const p = $test('p')[0];
+      const comment = $test('b')[0].children[1];
+      expect(p.prev).toBe(comment);
+      expect(comment.next).toBe(p);
+      expect(p.next).toBeNull();
+    });
+
+    it('(fn) : should keep the text of each returned wrapper', () => {
+      const $test = load('<p>1</p><p>2</p>', null, false);
+      $test('p').wrap((i) => `<b>${i}: </b>`);
+
+      expect($test.html()).toBe('<b>0: <p>1</p></b><b>1: <p>2</p></b>');
+    });
+
+    it('(html) : should not keep the content fragment of a template', () => {
+      const $test = load('<p>1</p>', null, false);
+      $test('p').wrap('<template></template>');
+
+      expect($test('template').contents().toArray()).toStrictEqual(
+        $test('p').toArray(),
+      );
+    });
+
     it('(selector) : wraps the content with a copy of the first matched element', () => {
       $('.apple').wrap('.orange, .pear');
 
@@ -740,13 +771,42 @@ describe('$(...)', () => {
       expect($('.container').children()).toHaveLength(3);
     });
 
+    it('(html) : should keep the text and comments of the innermost element', () => {
+      const $test = load('<p>1<i>2</i></p><p></p>', null, false);
+      $test('p').wrapInner('<div>a<b>b<!--c--></b>d</div>');
+
+      expect($test.html()).toBe(
+        '<p><div>a<b>b<!--c-->1<i>2</i></b>d</div></p><p><div>a<b>b<!--c--></b>d</div></p>',
+      );
+
+      const [, comment, text, i] = $test('b')[0].children;
+      expect(comment.next).toBe(text);
+      expect(text.prev).toBe(comment);
+      expect(text.parent).toBe($test('b')[0]);
+      expect(i.next).toBeNull();
+    });
+
+    it('(fn) : should keep the text of each returned wrapper', () => {
+      const $test = load('<p>1</p><p>2</p>', null, false);
+      $test('p').wrapInner((i) => `<b>${i}: </b>`);
+
+      expect($test.html()).toBe('<p><b>0: 1</b></p><p><b>1: 2</b></p>');
+    });
+
+    it('(Cheerio object) : should keep the text of a wrapper inside the element', () => {
+      const $test = load('<p>1<i>2</i>3</p>', null, false);
+      $test('p').wrapInner($test('i'));
+
+      expect($test.html()).toBe('<p><i>213</i></p>');
+    });
+
     it("(selector) : should wrap the html of the element with the selector's first match", () => {
       $('.apple').wrapInner('.orange, .pear');
       const $oranges = $('.orange');
       expect($('.pear')).toHaveLength(1);
       expect($oranges).toHaveLength(2);
       expect($oranges.eq(0).parent()[0]).toBe($('.apple')[0]);
-      expect($oranges.eq(0).text()).toBe('Apple');
+      expect($oranges.eq(0).text()).toBe('OrangeApple');
       expect($('.apple').eq(0).children()[0]).toBe($oranges[0]);
       expect($oranges.eq(1).parent()[0]).toBe($fruits[0]);
       expect($oranges.eq(1).text()).toBe('Orange');
