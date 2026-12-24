@@ -10,6 +10,7 @@ import {
   script,
   vegetables,
 } from '../__fixtures__/fixtures.js';
+import { htmlUri } from '../constants.js';
 import { type Cheerio, type CheerioAPI, load } from '../index.js';
 
 function withClass(attr: string) {
@@ -215,6 +216,32 @@ describe('$(...)', () => {
       expect(checkbox.prop('nodeName')).toBe('INPUT');
     });
 
+    it('(tagName/nodeName) : should only upper-case HTML elements in an HTML document', () => {
+      const html = load(
+        '<svg><foreignObject></foreignObject></svg><math><mi>x</mi></math><div></div>',
+      );
+      expect(html('svg').prop('tagName')).toBe('svg');
+      expect(html('svg').children().prop('tagName')).toBe('foreignObject');
+      expect(html('svg').children().prop('nodeName')).toBe('foreignObject');
+      expect(html('mi').prop('tagName')).toBe('mi');
+      expect(html('div').prop('tagName')).toBe('DIV');
+      expect(html('div').prop('nodeName')).toBe('DIV');
+      const xmlDiv = html(html('div')[0], null, undefined, { xml: true });
+      expect(xmlDiv.prop('tagName')).toBe('DIV');
+      expect(xmlDiv.prop('nodeName')).toBe('DIV');
+
+      // Elements from htmlparser2 follow the selection's mode.
+      const lax = load('<div></div>', { xml: { xmlMode: false } });
+      expect(lax('div').prop('tagName')).toBe('DIV');
+      const laxAsXml = lax(lax('div')[0], null, undefined, { xml: true });
+      expect(laxAsXml.prop('tagName')).toBe('div');
+
+      const xml = load('<feed><Entry/><div/></feed>', { xml: true });
+      expect(xml('Entry').prop('tagName')).toBe('Entry');
+      expect(xml('Entry').prop('nodeName')).toBe('Entry');
+      expect(xml('div').prop('tagName')).toBe('div');
+    });
+
     it('(valid key) : should return on empty collection', () => {
       expect($(undefined).prop('checked')).toBeUndefined();
       expect($(undefined).prop('style')).toBeUndefined();
@@ -258,9 +285,8 @@ describe('$(...)', () => {
 
     it('(key, value) : should update namespace', () => {
       const imgs = $('<img>\n\n<img>\n\n<img>');
-      const nsHtml = 'http://www.w3.org/1999/xhtml';
-      imgs.prop('src', '#').prop('namespace', nsHtml);
-      expect(imgs.prop('namespace')).toBe(nsHtml);
+      imgs.prop('src', '#').prop('namespace', htmlUri);
+      expect(imgs.prop('namespace')).toBe(htmlUri);
       imgs.prop('attribs', null);
       expect(imgs.prop('src')).toBeUndefined();
       expect(imgs.prop('data-foo')).toBeUndefined();
