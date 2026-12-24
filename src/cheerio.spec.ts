@@ -233,11 +233,8 @@ describe('cheerio', () => {
         };
     const $empty = cheerio(extended);
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     expect($empty.find).toBe(cheerio.prototype.find);
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     expect($empty.children).toBe(cheerio.prototype.children);
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     expect($empty.each).toBe(cheerio.prototype.each);
   });
 

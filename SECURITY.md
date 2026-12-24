@@ -14,10 +14,6 @@ Only the latest release on the `1.x` branch receives security updates. If you ar
 **Please do NOT open a public GitHub issue for security vulnerabilities.**
 
 To report a security vulnerability, use
-[Tidelift security contact](https://tidelift.com/security). Tidelift will
-coordinate the fix and disclosure.
-
-If Tidelift doesn't respond, you can also report vulnerabilities via
 [GitHub's private vulnerability reporting](https://github.com/cheeriojs/cheerio/security/advisories/new).
 This ensures the report stays confidential while we work on a fix.
 

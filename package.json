@@ -30,11 +30,11 @@
   "type": "module",
   "exports": {
     ".": {
+      "browser": {
+        "types": "./dist/esm/index-browser.d.mts",
+        "default": "./dist/esm/index-browser.mjs"
+      },
       "import": {
-        "browser": {
-          "types": "./dist/esm/browser/index.d.ts",
-          "default": "./dist/esm/browser/index.js"
-        },
         "types": "./dist/esm/index.d.ts",
         "default": "./dist/esm/index.js"
       },
@@ -45,11 +45,11 @@
     },
     "./package.json": "./package.json",
     "./slim": {
+      "browser": {
+        "types": "./dist/esm/slim.d.ts",
+        "default": "./dist/esm/slim.js"
+      },
       "import": {
-        "browser": {
-          "types": "./dist/esm/browser/slim.d.ts",
-          "default": "./dist/esm/browser/slim.js"
-        },
         "types": "./dist/esm/slim.d.ts",
         "default": "./dist/esm/slim.js"
       },
@@ -59,11 +59,11 @@
       }
     },
     "./utils": {
+      "browser": {
+        "types": "./dist/esm/utils.d.ts",
+        "default": "./dist/esm/utils.js"
+      },
       "import": {
-        "browser": {
-          "types": "./dist/esm/browser/utils.d.ts",
-          "default": "./dist/esm/browser/utils.js"
-        },
         "types": "./dist/esm/utils.d.ts",
         "default": "./dist/esm/utils.js"
       },
@@ -75,7 +75,7 @@
   },
   "main": "./dist/commonjs/index.js",
   "module": "./dist/esm/index.js",
-  "browser": "./dist/esm/browser/index.js",
+  "browser": "./dist/esm/index-browser.mjs",
   "types": "./dist/commonjs/index.d.ts",
   "files": [
     "dist",
@@ -111,54 +111,90 @@
   },
   "dependencies": {
     "cheerio-select": "^2.1.0",
-    "dom-serializer": "^3.1.1",
+    "dom-serializer": "^3.2.0",
     "domhandler": "^6.0.1",
-    "domutils": "^4.0.2",
+    "domutils": "^4.1.2",
     "encoding-sniffer": "^1.0.2",
     "htmlparser2": "^12.0.0",
     "parse5": "^8.1.1",
     "parse5-htmlparser2-tree-adapter": "^8.0.2",
     "parse5-parser-stream": "^8.1.1",
-    "undici": "^8.12.4",
+    "undici": "^8.14.0",
     "whatwg-mimetype": "^5.0.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.11",
     "@eslint/compat": "^2.1.1",
     "@feedic/eslint-config": "^0.5.0",
     "@imgix/js-core": "^3.8.0",
-    "@octokit/graphql": "^9.0.5",
+    "@octokit/graphql": "^9.0.6",
     "@types/jsdom": "^30.0.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "@types/whatwg-mimetype": "^5.0.0",
-    "@vitest/coverage-v8": "^5.1.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "@vitest/eslint-plugin": "^1.6.28",
-    "eslint": "^10.15.0",
-    "eslint-config-biome": "^2.1.3",
-    "globals": "^17.14.0",
+    "eslint": "^10.17.0",
+    "eslint-config-biome": "^2.6.12",
+    "globals": "^17.15.0",
     "husky": "^9.1.7",
     "jquery": "^4.1.0",
-    "jsdom": "^30.1.3",
-    "lint-staged": "^17.6.1",
-    "tinybench": "^6.2.3",
-    "tshy": "^4.1.4",
-    "tsx": "^4.23.15",
+    "jsdom": "^31.3.0",
+    "lint-staged": "^17.7.0",
+    "tinybench": "^6.2.5",
+    "tshy": "^4.3.0",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.73.0",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.0.3"
   },
   "engines": {
     "node": ">=22.19.0"
   },
   "tshy": {
-    "esmDialects": [
-      "browser"
-    ],
     "exports": {
-      ".": "./src/index.ts",
-      "./slim": "./src/slim.ts",
-      "./utils": "./src/utils.ts",
-      "./package.json": "./package.json"
+      ".": {
+        "browser": {
+          "types": "./dist/esm/index-browser.d.mts",
+          "default": "./dist/esm/index-browser.mjs"
+        },
+        "import": {
+          "types": "./dist/esm/index.d.ts",
+          "default": "./dist/esm/index.js"
+        },
+        "require": {
+          "types": "./dist/commonjs/index.d.ts",
+          "default": "./dist/commonjs/index.js"
+        }
+      },
+      "./package.json": "./package.json",
+      "./slim": {
+        "browser": {
+          "types": "./dist/esm/slim.d.ts",
+          "default": "./dist/esm/slim.js"
+        },
+        "import": {
+          "types": "./dist/esm/slim.d.ts",
+          "default": "./dist/esm/slim.js"
+        },
+        "require": {
+          "types": "./dist/commonjs/slim.d.ts",
+          "default": "./dist/commonjs/slim.js"
+        }
+      },
+      "./utils": {
+        "browser": {
+          "types": "./dist/esm/utils.d.ts",
+          "default": "./dist/esm/utils.js"
+        },
+        "import": {
+          "types": "./dist/esm/utils.d.ts",
+          "default": "./dist/esm/utils.js"
+        },
+        "require": {
+          "types": "./dist/commonjs/utils.d.ts",
+          "default": "./dist/commonjs/utils.js"
+        }
+      }
     },
     "exclude": [
       "**/*.spec.ts",

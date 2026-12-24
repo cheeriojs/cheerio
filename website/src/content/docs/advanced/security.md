@@ -55,6 +55,12 @@ $('#greeting').text(`Hello, ${name}`);
 Use `text()` when you mean text. Reach for the markup-parsing methods only with
 content you construct or have sanitized.
 
+With the default HTML parser, only `html()` parses a string in the context of
+the element it fills. `append()`, `prepend()`, `after()`, `before()`,
+`replaceWith()`, `wrap()`, `wrapInner()` and `wrapAll()` parse markup strings
+without the target's context, as jQuery does, so inside `<svg>` or `<math>` they
+can build a different tree than the same markup written in place.
+
 ## Selectors built from user input
 
 Treat a selector from an untrusted source the way you would treat a regular
