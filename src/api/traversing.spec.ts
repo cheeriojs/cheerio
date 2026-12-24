@@ -54,6 +54,12 @@ describe('$(...)', () => {
       expect($root.find('.apple')[0].attribs).toHaveProperty('class', 'apple');
     });
 
+    it('(single) : should skip a hole in the selection', () => {
+      const $fruits = $('#fruits');
+      delete $fruits[0];
+      expect($fruits.find('li')).toHaveLength(0);
+    });
+
     it('(many) : should find all matching descendant', () => {
       expect($('#fruits').find('li')).toHaveLength(3);
     });

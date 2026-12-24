@@ -84,9 +84,15 @@ export function _findBySelector<T extends AnyNode>(
 ): Cheerio<Element> {
   const context = this.toArray();
 
+  /*
+   * One context element is read directly. `children()` handles several
+   * elements and holes in the selection.
+   */
   const elems = reContextSelector.test(selector)
     ? context
-    : this.children().toArray();
+    : context.length === 1 && 0 in context
+      ? getChildren(context[0]).filter(isTag)
+      : this.children().toArray();
 
   const options = {
     context,
