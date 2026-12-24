@@ -20,6 +20,20 @@ const rboolean =
 // Matches strings that look like JSON objects or arrays
 const rbrace = /^{[\s\S]*}$|^\[[\s\S]*]$/;
 
+// Characters the DOM's `setAttribute` rejects in names: NUL, ASCII whitespace, `/`, `=` or `>`.
+const rinvalidAttrName = /[\0\t\n\f\r />=]/;
+
+/**
+ * Checks whether the DOM's `setAttribute` accepts `name`.
+ *
+ * @private
+ * @param name - The attribute's name.
+ * @returns Whether `name` is non-empty and holds no rejected character.
+ */
+function isValidAttrName(name: string): boolean {
+  return name.length > 0 && !rinvalidAttrName.test(name);
+}
+
 // Tags whose `href`/`src` is resolved against `baseURI`
 const hrefTags = new Set(['a', 'link']);
 const srcTags = new Set(['img', 'iframe', 'audio', 'video', 'source']);
@@ -89,17 +103,25 @@ function getAttr(
 
 /**
  * Sets the value of an attribute. The attribute will be deleted if the value is
- * `null`.
+ * `null`. A name the DOM rejects (empty, or holding ASCII whitespace, NUL, `/`,
+ * `=` or `>`) is not set; the next major version will throw for it.
  *
  * @private
  * @param el - The element to set the attribute on.
  * @param name - The attribute's name.
  * @param value - The attribute's value.
+ * @param isValidName - Whether `name` passed `isValidAttrName()`; callers check
+ *   it once per call.
  */
-function setAttr(el: Element, name: string, value: string | null) {
+function setAttr(
+  el: Element,
+  name: string,
+  value: string | null,
+  isValidName = true,
+) {
   if (value === null) {
     removeAttribute(el, name);
-  } else {
+  } else if (isValidName) {
     el.attribs[name] = `${value}`;
   }
 }
@@ -203,24 +225,58 @@ export function attr<T extends AnyNode>(
       if (typeof name !== 'string') {
         throw new TypeError('Bad combination of arguments.');
       }
+      const isValidName = isValidAttrName(name);
       return domEach(this, (el, i) => {
-        if (isTag(el)) setAttr(el, name, value.call(el, i, el.attribs[name]));
+        if (isTag(el)) {
+          setAttr(el, name, value.call(el, i, el.attribs[name]), isValidName);
+        }
       });
     }
-    return domEach(this, (el) => {
-      if (!isTag(el)) return;
-
-      if (typeof name === 'object') {
-        for (const [objName, objValue] of Object.entries(name)) {
-          setAttr(el, objName, objValue);
+    const len = this.length;
+    if (len === 0) return this;
+    if (typeof name === 'object') {
+      if (len === 1) {
+        const el = this[0];
+        if (isTag(el)) {
+          for (const [objName, objValue] of Object.entries(name)) {
+            setAttr(el, objName, objValue, isValidAttrName(objName));
+          }
         }
-      } else {
-        if (typeof name !== 'string') {
-          throw new TypeError('Bad combination of arguments.');
-        }
-        setAttr(el, name, value ?? null);
+        return this;
       }
-    });
+      // Names are checked once per call while they keep their position.
+      let names: string[] | undefined;
+      let isValidNames: boolean[] | undefined;
+      for (let i = 0; i < len; i++) {
+        const el = this[i];
+        if (!isTag(el)) continue;
+        const entries = Object.entries(name);
+        if (entries.length === 0) continue;
+        names ??= [];
+        isValidNames ??= [];
+        for (let k = 0; k < entries.length; k++) {
+          const [objName, objValue] = entries[k];
+          if (names[k] !== objName) {
+            names[k] = objName;
+            isValidNames[k] = isValidAttrName(objName);
+          }
+          setAttr(el, objName, objValue, isValidNames[k]);
+        }
+      }
+      return this;
+    }
+    // A removal needs no check: `setAttr()` removes before it reads the result.
+    const isValidName =
+      typeof name === 'string' && (value == null || isValidAttrName(name));
+    for (let i = 0; i < len; i++) {
+      const el = this[i];
+      if (!isTag(el)) continue;
+      if (typeof name !== 'string') {
+        throw new TypeError('Bad combination of arguments.');
+      }
+      setAttr(el, name, value ?? null, isValidName);
+    }
+    return this;
   }
 
   return arguments.length > 1
@@ -259,8 +315,15 @@ function getProp(
  * @param name - The prop's name.
  * @param value - The new value.
  * @param xmlMode - Disable handling of special HTML attributes.
+ * @param isValidName - Whether `name` passed `isValidAttrName()`.
  */
-function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
+function setProp(
+  el: Element,
+  name: string,
+  value: unknown,
+  xmlMode: boolean | undefined,
+  isValidName: boolean,
+) {
   if (name === 'tagName' || name === 'nodeName') return;
   if (name in el && name !== 'name' && name !== 'type') {
     // @ts-expect-error Overriding value
@@ -274,6 +337,7 @@ function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
           ? ''
           : null
         : `${value as string}`,
+      isValidName,
     );
   }
 }
@@ -504,6 +568,7 @@ export function prop<T extends AnyNode>(
       if (typeof name === 'object') {
         throw new TypeError('Bad combination of arguments.');
       }
+      const isValidName = typeof name !== 'string' || isValidAttrName(name);
       return domEach(this, (el, i) => {
         if (isTag(el)) {
           setProp(
@@ -511,22 +576,54 @@ export function prop<T extends AnyNode>(
             name,
             value.call(el, i, getProp(el, name, this.options.xmlMode)),
             this.options.xmlMode,
+            isValidName,
           );
         }
       });
     }
 
-    return domEach(this, (el) => {
-      if (!isTag(el)) return;
-
-      if (typeof name === 'object') {
-        for (const [key, val] of Object.entries(name)) {
-          setProp(el, key, val, this.options.xmlMode);
+    const len = this.length;
+    if (len === 0) return this;
+    if (typeof name === 'object') {
+      if (len === 1) {
+        const el = this[0];
+        if (isTag(el)) {
+          for (const [key, val] of Object.entries(name)) {
+            setProp(el, key, val, this.options.xmlMode, isValidAttrName(key));
+          }
         }
-      } else {
-        setProp(el, name, value, this.options.xmlMode);
+        return this;
       }
-    });
+      // Names are checked once per call while they keep their position.
+      let names: string[] | undefined;
+      let isValidNames: boolean[] | undefined;
+      for (let i = 0; i < len; i++) {
+        const el = this[i];
+        if (!isTag(el)) continue;
+        const entries = Object.entries(name);
+        if (entries.length === 0) continue;
+        names ??= [];
+        isValidNames ??= [];
+        for (let k = 0; k < entries.length; k++) {
+          const [key, val] = entries[k];
+          if (names[k] !== key) {
+            names[k] = key;
+            isValidNames[k] = isValidAttrName(key);
+          }
+          setProp(el, key, val, this.options.xmlMode, isValidNames[k]);
+        }
+      }
+      return this;
+    }
+
+    const isValidName = typeof name !== 'string' || isValidAttrName(name);
+    for (let i = 0; i < len; i++) {
+      const el = this[i];
+      if (isTag(el)) {
+        setProp(el, name, value, this.options.xmlMode, isValidName);
+      }
+    }
+    return this;
   }
 
   return;
