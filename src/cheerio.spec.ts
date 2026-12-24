@@ -321,6 +321,15 @@ describe('cheerio', () => {
       expect(items.map((_, el) => el.attribs['id']).get()).toStrictEqual(['b']);
     });
 
+    it('should keep the options of a custom root when the context is a string', () => {
+      const $ = cheerio.load('<p>main</p>');
+      const $xml = cheerio.load('<Root><Item id="a"/><item id="b"/></Root>', {
+        xml: true,
+      });
+
+      expect($('Item', 'Root', $xml.root()).attr('id')).toBe('a');
+    });
+
     it('should preserve root content', () => {
       const $ = cheerio.load(fruits);
       // Root should not be overwritten

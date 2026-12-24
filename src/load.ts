@@ -261,7 +261,7 @@ export function getLoad(
               new LoadedCheerio<AnyNode>(
                 rootInstance.find(context).toArray(),
                 rootInstance,
-                options,
+                rootInstance.options,
               )
           : isCheerio<AnyNode>(context)
             ? // $('li', $)
