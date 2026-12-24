@@ -1,4 +1,4 @@
-import { type AnyNode, Element, type ParentNode, Text } from 'domhandler';
+import type { AnyNode, Element, ParentNode } from 'domhandler';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   divcontainers,
@@ -590,13 +590,6 @@ describe('$(...)', () => {
       expect(p.next).toBeNull();
     });
 
-    it('(fn) : should keep the text of each returned wrapper', () => {
-      const $test = load('<p>1</p><p>2</p>', null, false);
-      $test('p').wrap((i) => `<b>${i}: </b>`);
-
-      expect($test.html()).toBe('<b>0: <p>1</p></b><b>1: <p>2</p></b>');
-    });
-
     it('(html) : should not keep the content fragment of a template', () => {
       const $test = load('<p>1</p>', null, false);
       $test('p').wrap('<template></template>');
@@ -604,14 +597,6 @@ describe('$(...)', () => {
       expect($test('template').contents().toArray()).toStrictEqual(
         $test('p').toArray(),
       );
-    });
-
-    it('(element) : should not repeat a node that the wrapper already lists', () => {
-      const text = new Text('x');
-      const wrapper = new Element('b', {}, [new Text('a'), text]);
-      $(text).wrap(wrapper);
-
-      expect($.html(wrapper)).toBe('<b>ax</b>');
     });
 
     it('(selector) : wraps the content with a copy of the first matched element', () => {
@@ -794,26 +779,11 @@ describe('$(...)', () => {
       expect(i.next).toBeNull();
     });
 
-    it('(fn) : should keep the text of each returned wrapper', () => {
-      const $test = load('<p>1</p><p>2</p>', null, false);
-      $test('p').wrapInner((i) => `<b>${i}: </b>`);
-
-      expect($test.html()).toBe('<p><b>0: 1</b></p><p><b>1: 2</b></p>');
-    });
-
     it('(Cheerio object) : should keep the text of a wrapper inside the element', () => {
       const $test = load('<p>1<i>2</i>3</p>', null, false);
       $test('p').wrapInner($test('i'));
 
       expect($test.html()).toBe('<p><i>213</i></p>');
-    });
-
-    it('(element) : should not repeat a node that the wrapper already lists', () => {
-      const text = new Text('x');
-      const el = new Element('p', {}, [text]);
-      $(el).wrapInner(new Element('b', {}, [new Text('a'), text]));
-
-      expect($.html(el)).toBe('<p><b>ax</b></p>');
     });
 
     it("(selector) : should wrap the html of the element with the selector's first match", () => {

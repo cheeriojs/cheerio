@@ -505,14 +505,16 @@ export const prepend: <T extends AnyNode>(
  * @param target - The innermost element; it has no child elements.
  */
 function moveIntoWrapper(nodes: AnyNode[], target: ParentNode): void {
-  // `target` can already list a node that has no `parent` link to it.
-  const moved = new Set(nodes);
-  // Keep text and comments, but not the content fragment of a template.
-  const kept = target.children.filter(
-    (child) => !(isDocument(child) || moved.has(child)),
-  );
-  // Refill the same array. Spreading a long list into `unshift` can overflow.
-  for (const node of [...kept, ...nodes.splice(0)]) nodes.push(node);
+  if (target.children.length > 0) {
+    // Keep text and comments, but not the content fragment of a template.
+    const kept = target.children.filter((child) => !isDocument(child));
+    // Put them first in the same array, so `updateDOM` finds the moved nodes in place.
+    for (const node of kept) nodes.push(node);
+    for (let i = nodes.length - 1; i >= kept.length; i--) {
+      nodes[i] = nodes[i - kept.length];
+    }
+    for (let i = 0; i < kept.length; i++) nodes[i] = kept[i];
+  }
   updateDOM(nodes, target);
 }
 
