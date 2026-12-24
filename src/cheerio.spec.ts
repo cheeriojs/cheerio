@@ -313,6 +313,14 @@ describe('cheerio', () => {
       ]);
     });
 
+    it('should keep a custom root when the context is a string', () => {
+      const $ = cheerio.load('<p>main</p>');
+      const root = '<ul><li id="a"></li><li id="b"></li></ul>';
+      const items = $('li:not(ul li:first)', 'ul', root);
+
+      expect(items.map((_, el) => el.attribs['id']).get()).toStrictEqual(['b']);
+    });
+
     it('should preserve root content', () => {
       const $ = cheerio.load(fruits);
       // Root should not be overwritten

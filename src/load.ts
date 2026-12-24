@@ -258,7 +258,11 @@ export function getLoad(
                 options,
               )
             : // $('li', 'ul')
-              rootInstance.find(context)
+              new LoadedCheerio<AnyNode>(
+                rootInstance.find(context).toArray(),
+                rootInstance,
+                options,
+              )
           : isCheerio<AnyNode>(context)
             ? // $('li', $)
               context
