@@ -247,9 +247,6 @@ export function getLoad(
         throw new TypeError('Unexpected type of selector');
       }
 
-      // We know that our selector is a string now.
-      let search = selector;
-
       const searchContext: Cheerio<AnyNode> | undefined = context
         ? // If we don't have a context, maybe we have a root, from loading
           typeof context === 'string'
@@ -261,7 +258,7 @@ export function getLoad(
                 options,
               )
             : // $('li', 'ul')
-              ((search = `:is(${context}) ${search}` as S), rootInstance)
+              rootInstance.find(context)
           : isCheerio<AnyNode>(context)
             ? // $('li', $)
               context
@@ -279,7 +276,7 @@ export function getLoad(
       /*
        * #id, .class, tag
        */
-      return searchContext.find(search) as Cheerio<Result>;
+      return searchContext.find(selector) as Cheerio<Result>;
     }
 
     // Add in static methods & properties

@@ -292,6 +292,27 @@ describe('cheerio', () => {
       ]);
     });
 
+    it('should support positional selectors in the context string', () => {
+      const $ = cheerio.load(
+        '<ul id="a"><li id="a1">A</li></ul><ul id="b"><li id="b1">B</li></ul>',
+      );
+
+      expect($('li', 'ul:first').attr('id')).toBe('a1');
+      expect($('li', 'ul:eq(1)').attr('id')).toBe('b1');
+    });
+
+    it('should apply the context string to every selector in a list', () => {
+      const $ = cheerio.load(
+        '<div id="a"><b id="a1"></b><i id="a2"></i></div><i id="outside"></i>',
+      );
+      const items = $('b, i', '#a');
+
+      expect(items.map((_, el) => el.attribs['id']).get()).toStrictEqual([
+        'a1',
+        'a2',
+      ]);
+    });
+
     it('should preserve root content', () => {
       const $ = cheerio.load(fruits);
       // Root should not be overwritten
