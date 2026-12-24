@@ -105,6 +105,61 @@ describe('$(...)', () => {
     });
   });
 
+  describe('content that is part of the target collection', () => {
+    const html =
+      '<ul><li id="a">A</li><li id="b">B</li><li id="c">C</li></ul><p id="p">P</p>';
+
+    it.each([
+      ['append', (doc: CheerioAPI) => doc('li').append(doc('#b'))],
+      ['prepend', (doc: CheerioAPI) => doc('li').prepend(doc('#b'))],
+      ['after', (doc: CheerioAPI) => doc('li').after(doc('#b'))],
+      ['before', (doc: CheerioAPI) => doc('li').before(doc('#b'))],
+      [
+        'append with a raw node',
+        (doc: CheerioAPI) => doc('li').append(doc('#b')[0]!),
+      ],
+    ] as const)(
+      '%s should ignore content nodes that are themselves targets',
+      (_name, move) => {
+        const doc = load(html);
+
+        move(doc);
+
+        expect(doc('body').html()).toBe(html);
+      },
+    );
+
+    it('should still insert the other content nodes', () => {
+      const doc = load(html);
+
+      doc('li').append(doc('#b, #p'));
+
+      expect(doc('body').html()).toBe(
+        '<ul><li id="a">A<p id="p">P</p></li><li id="b">B<p id="p">P</p></li><li id="c">C<p id="p">P</p></li></ul>',
+      );
+    });
+
+    it('appendTo should still move content into the other targets', () => {
+      const doc = load(html);
+
+      doc('#b').appendTo(doc('li'));
+
+      expect(doc('body').html()).toBe(
+        '<ul><li id="a">A<li id="b">B</li></li><li id="c">C<li id="b">B<li id="b">B</li></li></li></ul><p id="p">P</p>',
+      );
+    });
+
+    it('prependTo should still move content into the other targets', () => {
+      const doc = load(html);
+
+      doc('#b').prependTo(doc('li'));
+
+      expect(doc('body').html()).toBe(
+        '<ul><li id="a"><li id="b">B</li>A</li><li id="c"><li id="b"><li id="b">B</li>B</li>C</li></ul><p id="p">P</p>',
+      );
+    });
+  });
+
   describe('cyclic insertion', () => {
     it.each([
       {
