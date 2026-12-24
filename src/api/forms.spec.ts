@@ -39,12 +39,40 @@ describe('$(...)', () => {
         <form id="second"></form>
       `);
 
-      // Controls outside the selected form are not looked up.
+      // Controls outside the form that name it are included, in tree order.
       expect($('#owner').serializeArray()).toStrictEqual([
+        { name: 'before', value: '1' },
         { name: 'inside', value: '2' },
         { name: 'named', value: '4' },
+        { name: 'after', value: '5' },
       ]);
-      expect($('#second').serializeArray()).toStrictEqual([]);
+      expect($('#second').serializeArray()).toStrictEqual([
+        { name: 'reassigned', value: '3' },
+      ]);
+    });
+
+    it('() : should resolve the form attribute to the first element with the ID', () => {
+      $ = cheerio.load(`
+        <div id="dup"></div>
+        <form id="dup"><input name="inside" value="1"></form>
+        <input form="dup" name="outside" value="2">
+        <form id="twice"><input name="first" value="3"></form>
+        <form id="twice"><input name="second" value="4"></form>
+        <input form="twice" name="named" value="5">
+      `);
+
+      // The first `#dup` is not a form, so the outside control is disowned.
+      expect($('form#dup').serializeArray()).toStrictEqual([
+        { name: 'inside', value: '1' },
+      ]);
+      // The named control belongs to the first of the duplicate forms.
+      expect($('form#twice').first().serializeArray()).toStrictEqual([
+        { name: 'first', value: '3' },
+        { name: 'named', value: '5' },
+      ]);
+      expect($('form#twice').last().serializeArray()).toStrictEqual([
+        { name: 'second', value: '4' },
+      ]);
     });
 
     it('() : should not fall back to ancestry for unmatched form attributes', () => {

@@ -24,53 +24,77 @@ function isHtml(elem: Element): boolean {
 }
 
 /**
- * Get the controls inside a form that the form owns, in tree order. A control
- * with a `form` attribute belongs to the form if the attribute names the
- * form's ID; other controls belong to their nearest HTML form ancestor.
+ * Get the controls that a form owns, in tree order, following the HTML form
+ * owner rules: a control with a `form` attribute belongs to the first
+ * element in tree order with that ID, if it is an HTML form, and to no form
+ * otherwise (there is no fallback to the ancestor form); a control without
+ * one belongs to its nearest HTML form ancestor. Controls associated with
+ * the form through the `form` attribute may live outside it, so the whole
+ * tree is searched when the form has an ID they could reference.
  *
  * @private
  * @param form - The form.
  * @returns The controls of the form.
  */
 function getFormControls(form: Element): Element[] {
-  const { id } = form.attribs;
-  const controls: Element[] = [];
-  // A null entry restores ownership after an outermost nested HTML form.
-  const stack: (Element | null)[] = [form];
-  let isOwned = true;
-
-  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
-    if (node === null) {
-      isOwned = true;
-      continue;
+  let root: AnyNode = form;
+  if (form.attribs['id']) {
+    while (root.parent) {
+      root = root.parent;
     }
-    if (node !== form) {
-      const { name } = node;
-      if (name === 'form' && isHtml(node)) {
-        if (isOwned) {
-          isOwned = false;
-          stack.push(null);
-        }
-      } else if (submittableTags.has(name)) {
-        const owner = node.attribs['form'];
-        if (owner === undefined ? isOwned : owner !== '' && owner === id) {
-          controls.push(node);
-        }
+  }
+
+  const firstById = new Map<string, Element>();
+  const candidates: { node: Element; ancestorForm: Element | null }[] = [];
+  const stack: { node: AnyNode; ancestorForm: Element | null }[] = [
+    { node: root, ancestorForm: null },
+  ];
+
+  for (let entry = stack.pop(); entry !== undefined; entry = stack.pop()) {
+    const { node, ancestorForm } = entry;
+    let childAncestorForm = ancestorForm;
+
+    if (isTag(node)) {
+      const { id } = node.attribs;
+      if (id && !firstById.has(id)) {
+        firstById.set(id, node);
+      }
+      if (node.name === 'form' && isHtml(node)) {
+        childAncestorForm = node;
+      } else if (submittableTags.has(node.name)) {
+        candidates.push({ node, ancestorForm });
+      }
+      // Template contents are in a separate tree and own no controls here.
+      if (node.name === 'template') {
+        continue;
       }
     }
-    const { children } = node;
-    for (let i = children.length - 1; i >= 0; i--) {
-      const child = children[i];
-      // Elements only, which also skips parse5's template Document.
-      if (
-        isTag(child) &&
-        (child.children.length > 0 || submittableTags.has(child.name))
-      ) {
-        stack.push(child);
+
+    if ('children' in node) {
+      const { children } = node;
+      for (let i = children.length - 1; i >= 0; i--) {
+        const child = children[i];
+        /*
+         * Elements and the root only, which also skips parse5's template
+         * Document and text nodes.
+         */
+        if (isTag(child) || 'children' in child) {
+          stack.push({ node: child, ancestorForm: childAncestorForm });
+        }
       }
     }
   }
-  return controls;
+
+  return candidates
+    .filter(({ node, ancestorForm }) => {
+      const ownerId = node.attribs['form'];
+      if (ownerId === undefined) {
+        return ancestorForm === form;
+      }
+      const owner = ownerId ? firstById.get(ownerId) : undefined;
+      return owner === form;
+    })
+    .map(({ node }) => node);
 }
 
 /**
@@ -103,8 +127,9 @@ export function serialize<T extends AnyNode>(this: Cheerio<T>): string {
 
 /**
  * Encode a set of form elements as an array of names and values.
- * When a form is selected, a control inside it that names another form with
- * the `form` attribute is not serialized with it.
+ * When a form is selected, the controls it owns are serialized: its
+ * descendants, except those that name another form with the `form`
+ * attribute, plus controls outside it that name it with that attribute.
  *
  * @category Forms
  * @example
