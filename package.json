@@ -30,6 +30,10 @@
   "type": "module",
   "exports": {
     ".": {
+      "react-native": {
+        "types": "./dist/esm/browser/index.d.ts",
+        "default": "./dist/esm/browser/index.js"
+      },
       "import": {
         "browser": {
           "types": "./dist/esm/browser/index.d.ts",
@@ -155,7 +159,24 @@
       "browser"
     ],
     "exports": {
-      ".": "./src/index.ts",
+      ".": {
+        "react-native": {
+          "types": "./dist/esm/browser/index.d.ts",
+          "default": "./dist/esm/browser/index.js"
+        },
+        "import": {
+          "browser": {
+            "types": "./dist/esm/browser/index.d.ts",
+            "default": "./dist/esm/browser/index.js"
+          },
+          "types": "./dist/esm/index.d.ts",
+          "default": "./dist/esm/index.js"
+        },
+        "require": {
+          "types": "./dist/commonjs/index.d.ts",
+          "default": "./dist/commonjs/index.js"
+        }
+      },
       "./slim": "./src/slim.ts",
       "./utils": "./src/utils.ts",
       "./package.json": "./package.json"
