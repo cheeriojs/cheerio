@@ -40,7 +40,9 @@ export function css<T extends AnyNode>(
 export function css<T extends AnyNode>(
   this: Cheerio<T>,
   prop: string,
-  val: string | ((this: Element, i: number, style: string) => string | void),
+  val:
+    | string
+    | ((this: Element, i: number, style: string | undefined) => string | void),
 ): Cheerio<T>;
 /**
  * Set multiple CSS properties for every matched element.
@@ -52,7 +54,11 @@ export function css<T extends AnyNode>(
  */
 export function css<T extends AnyNode>(
   this: Cheerio<T>,
-  map: Record<string, string>,
+  map: Record<
+    string,
+    | string
+    | ((this: Element, i: number, style: string | undefined) => string | void)
+  >,
 ): Cheerio<T>;
 /**
  * Set multiple CSS properties for every matched element.
@@ -65,14 +71,40 @@ export function css<T extends AnyNode>(
  */
 export function css<T extends AnyNode>(
   this: Cheerio<T>,
-  prop?: string | string[] | Record<string, string>,
-  val?: string | ((this: Element, i: number, style: string) => string | void),
+  prop?:
+    | string
+    | string[]
+    | Record<
+        string,
+        | string
+        | ((
+            this: Element,
+            i: number,
+            style: string | undefined,
+          ) => string | void)
+      >,
+  val?:
+    | string
+    | ((this: Element, i: number, style: string | undefined) => string | void),
 ): Cheerio<T> | Record<string, string> | string | undefined {
   if (
     (prop != null && val != null) ||
     // When `prop` is a "plain" object
     (typeof prop === 'object' && !Array.isArray(prop))
   ) {
+    if (typeof prop === 'object' && !Array.isArray(prop)) {
+      /*
+       * Apply each map entry to the whole set before the next entry, like
+       * jQuery's access(), so function values receive the element index.
+       */
+      const entries = Object.entries(prop ?? {});
+      for (const [key, value] of entries) {
+        domEach(this, (el, i) => {
+          if (isTag(el)) setCss(el, key, value, i);
+        });
+      }
+      return this;
+    }
     return domEach(this, (el, i) => {
       if (isTag(el)) {
         // `prop` can't be an array here anymore.
@@ -99,31 +131,50 @@ export function css<T extends AnyNode>(
  */
 function setCss(
   el: Element,
-  prop: string | Record<string, string>,
+  prop:
+    | string
+    | Record<
+        string,
+        | string
+        | ((
+            this: Element,
+            i: number,
+            style: string | undefined,
+          ) => string | void)
+      >,
   value:
     | string
-    | ((this: Element, i: number, style: string) => string | void)
+    | ((this: Element, i: number, style: string | undefined) => string | void)
     | undefined,
   idx: number,
 ) {
   if (typeof prop === 'string') {
-    const styles = parse(el.attribs['style']);
+    const current = parse(el.attribs['style']);
 
     const val =
-      typeof value === 'function' ? value.call(el, idx, styles[prop]) : value;
+      typeof value === 'function' ? value.call(el, idx, current[prop]) : value;
+
+    // A callback returning no value leaves the attribute untouched.
+    if (val == null) return;
+
+    /*
+     * Re-read the attribute after a callback, which may have changed other
+     * properties; plain values reuse the parse above.
+     */
+    const styles =
+      typeof value === 'function' ? parse(el.attribs['style']) : current;
 
     if (val === '') {
       delete styles[prop];
-    } else if (val != null) {
+    } else {
       styles[prop] = val;
     }
 
     el.attribs['style'] = stringify(styles);
   } else if (typeof prop === 'object') {
     const keys = Object.keys(prop);
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i];
-      setCss(el, k, prop[k], i);
+    for (const k of keys) {
+      setCss(el, k, prop[k], idx);
     }
   }
 }

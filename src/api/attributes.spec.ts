@@ -80,6 +80,37 @@ describe('$(...)', () => {
       expect(attrs).toHaveProperty('data-url', 'http://apple.com');
     });
 
+    it('(map) : function values should be called per element with index and old value', () => {
+      const $items = load('<li id="a" title="one"></li><li id="b"></li>')('li');
+      const calls: [string, number, string | undefined, string | undefined][] =
+        [];
+      $items.attr({
+        title(index, value) {
+          calls.push(['title', index, this.attribs['id'], value]);
+          return `${value ?? 'none'}-${index}`;
+        },
+        'data-static': 'yes',
+        /*
+         * Reads the title written by the first entry, so this also pins
+         * down key-major order: all titles are set before any id is read.
+         */
+        id(index, value) {
+          calls.push(['id', index, this.attribs['title'], value]);
+          return null;
+        },
+      });
+      expect(calls).toStrictEqual([
+        ['title', 0, 'a', 'one'],
+        ['title', 1, 'b', undefined],
+        ['id', 0, 'one-0', 'a'],
+        ['id', 1, 'none-1', 'b'],
+      ]);
+      expect($items.eq(0).attr('title')).toBe('one-0');
+      expect($items.eq(1).attr('title')).toBe('none-1');
+      expect($items.eq(0).attr('data-static')).toBe('yes');
+      expect($items.eq(0).attr('id')).toBeUndefined();
+    });
+
     it('(map, val) : should throw with wrong combination of arguments', () => {
       expect(() =>
         $('.apple').attr(
@@ -339,6 +370,52 @@ describe('$(...)', () => {
       });
       expect(checkbox.prop('id')).toBe('check');
       expect(checkbox.prop('checked')).toBe(false);
+    });
+
+    it('(map) : function values should be called with index and old value', () => {
+      const $inputs = load(
+        '<input id="a" type="checkbox" checked><input id="b" type="checkbox">',
+      )('input');
+      const calls: [string, number, string | undefined, unknown][] = [];
+      $inputs.prop({
+        checked(index, value) {
+          calls.push(['checked', index, this.attribs['id'], value]);
+          return !value;
+        },
+        /*
+         * Reads the checked attribute written by the first entry, so this
+         * also pins down key-major order.
+         */
+        title(index, value) {
+          calls.push(['title', index, this.attribs['checked'], value]);
+          return `t-${index}`;
+        },
+      });
+      expect(calls).toStrictEqual([
+        ['checked', 0, 'a', true],
+        ['checked', 1, 'b', false],
+        ['title', 0, undefined, undefined],
+        ['title', 1, '', undefined],
+      ]);
+      expect($inputs.eq(0).prop('checked')).toBe(false);
+      expect($inputs.eq(1).prop('checked')).toBe(true);
+      /*
+       * Element fields pass through getProp, so the old value can be an
+       * array rather than a string or boolean.
+       */
+      $inputs.prop({
+        children: (_index, value) => {
+          expect(Array.isArray(value)).toBe(true);
+          return value;
+        },
+      });
+    });
+
+    it('(null) : should throw with wrong combination of arguments', () => {
+      expect(() => checkbox.prop(null as never)).toThrow(
+        'Bad combination of arguments.',
+      );
+      expect(checkbox.attr('null')).toBeUndefined();
     });
 
     it('(map, val) : should throw with wrong combination of arguments', () => {
