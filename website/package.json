@@ -40,7 +40,7 @@
     "@types/react-dom": "^19.3.0",
     "mdast-util-to-string": "^4.0.0",
     "typeref": "^0.5.0",
-    "typescript": "^6.0.3"
+    "typescript": "^7.1.2"
   },
   "engines": {
     "node": ">=22.19.0"
