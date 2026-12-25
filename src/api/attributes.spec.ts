@@ -1,5 +1,5 @@
 import type { Element } from 'domhandler';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import {
   cheerio,
   chocolates,
@@ -521,6 +521,40 @@ describe('$(...)', () => {
         return false;
       });
       expect(checkbox.prop('checked')).toBe(false);
+    });
+
+    it('(key, function) : should pass the current value with the property type', () => {
+      const img = $('<img src="a.png">');
+      img.prop('attribs', (_, attribs) => {
+        expectTypeOf(attribs).toEqualTypeOf<Record<string, string>>();
+        return { ...attribs, alt: 'A' };
+      });
+      expect(img.attr('alt')).toBe('A');
+    });
+
+    it('(key, function) : should pass the attribute value for `name` and `type`', () => {
+      const input = $('<input type="checkbox">');
+      input.prop('name', (_, name) => {
+        expectTypeOf(name).toEqualTypeOf<string | undefined>();
+        return name ?? 'unnamed';
+      });
+      input.prop('type', (_, type) => {
+        expectTypeOf(type).toEqualTypeOf<string | undefined>();
+        return type === 'checkbox' ? 'radio' : 'text';
+      });
+      expect(input.attr('name')).toBe('unnamed');
+      expect(input.attr('type')).toBe('radio');
+    });
+
+    it('(key, function) : should pass an XML `sourceCodeLocation` attribute', () => {
+      const $xml = load('<item sourceCodeLocation="caption"/>', { xml: true });
+      $xml('item').prop('sourceCodeLocation', (_, value) => {
+        expectTypeOf(value).toEqualTypeOf<
+          Element['sourceCodeLocation'] | string
+        >();
+        expect(value).toBe('caption');
+        return value;
+      });
     });
 
     it('(key, value) : should support chaining after setting props', () => {

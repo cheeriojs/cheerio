@@ -433,7 +433,19 @@ export function prop<T extends AnyNode, K extends keyof Element>(
   name: K,
   value:
     | Element[K]
-    | ((this: Element, i: number, prop: K) => Element[keyof Element]),
+    | ((
+        this: Element,
+        i: number,
+        /*
+         * `name` and `type` are read from the attributes, not the element.
+         * Without parse locations, `sourceCodeLocation` falls back to the attribute.
+         */
+        prop: K extends 'name' | 'type'
+          ? string | undefined
+          : K extends 'sourceCodeLocation'
+            ? Element[K] | string
+            : Element[K],
+      ) => Element[keyof Element]),
 ): Cheerio<T>;
 /**
  * Set multiple properties of an element.
