@@ -226,14 +226,12 @@ const ORIGIN_ROUTING_DISPATCHER_NAMES = new Set([
   'Socks5ProxyAgent',
   'MockAgent',
   'SnapshotAgent',
-  'RetryAgent',
 ]);
 
 /*
- * Fixed-origin dispatchers (and `RetryAgent` wrappers around them) store
- * their bound origin under `Symbol('url')` or mark themselves originless
- * (`BalancedPool`) under `Symbol('originless')`. Matching by description
- * works across separate Undici copies.
+ * Fixed-origin dispatchers store their bound origin under `Symbol('url')` or
+ * mark themselves originless (`BalancedPool`) under `Symbol('originless')`.
+ * Matching by description works across separate Undici copies.
  */
 function hasFixedOriginSymbol(dispatcher: object): boolean {
   return Object.getOwnPropertySymbols(dispatcher).some((symbol) => {
@@ -269,8 +267,8 @@ function hasOriginRoutingPrototype(dispatcher: object): boolean {
  * By default, redirects are allowed and non-2xx responses are rejected. Uses
  * the global `undici` dispatcher only when it is a recognized origin-routing
  * dispatcher (`Agent`, `ProxyAgent`, `EnvHttpProxyAgent`, `Socks5ProxyAgent`,
- * `MockAgent`, `SnapshotAgent`, or `RetryAgent` without a fixed-origin
- * binding) with `compose`; otherwise falls back to a per-call `Agent`.
+ * `MockAgent`, or `SnapshotAgent`) with `compose`; otherwise falls back to a
+ * per-call `Agent`.
  *
  * @category Loading
  * @example
@@ -304,7 +302,6 @@ export async function fromURL(
     interceptors,
     MockAgent,
     ProxyAgent,
-    RetryAgent,
     Socks5ProxyAgent,
   } = await import('undici');
 
@@ -322,10 +319,12 @@ export async function fromURL(
    * origin-routing dispatcher with `compose` and no fixed-origin binding.
    * Fixed-origin dispatchers (`Client`, `Pool`, `BalancedPool`,
    * `RoundRobinPool`, `H2CClient`, `MockClient`, `MockPool`, including copies
-   * from another Undici 8.x installation), `RetryAgent` wrappers around them,
-   * and unrecognized custom or composed wrappers fall back to a per-call
-   * `Agent` so requests and cross-origin redirects always target the requested
-   * origin.
+   * from another Undici 8.x installation), `RetryAgent` wrappers (which keep
+   * the wrapped dispatcher in a private `#agent` field and only mirror
+   * same-copy `kUrl`/`kOriginless` symbols, so mixed-copy wrappers cannot be
+   * verified), and unrecognized custom or composed wrappers fall back to a
+   * per-call `Agent` so requests and cross-origin redirects always target the
+   * requested origin.
    */
   const globalDispatcher = getGlobalDispatcher();
   const isOriginRoutingDispatcher =
@@ -338,7 +337,6 @@ export async function fromURL(
       globalDispatcher instanceof EnvHttpProxyAgent ||
       globalDispatcher instanceof Socks5ProxyAgent ||
       globalDispatcher instanceof MockAgent ||
-      globalDispatcher instanceof RetryAgent ||
       hasOriginRoutingPrototype(globalDispatcher));
   const scopedAgent = isOriginRoutingDispatcher ? undefined : new Agent();
   const dispatcher = scopedAgent ?? globalDispatcher;

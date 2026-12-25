@@ -579,7 +579,7 @@ describe('fromURL', () => {
     }
   });
 
-  it('should reuse MockAgent and RetryAgent wrapping Agent', async () => {
+  it('should reuse MockAgent and fall back for RetryAgent wrapping Agent', async () => {
     const originalDispatcher = getGlobalDispatcher();
     const mockAgent = new MockAgent();
     mockAgent.disableNetConnect();
@@ -613,11 +613,81 @@ describe('fromURL', () => {
 
     try {
       const $ = await cheerio.fromURL(`http://localhost:${port}/page`);
-      expect(composeSpy).toHaveBeenCalledOnce();
+      expect(composeSpy).not.toHaveBeenCalled();
       expect($('p').text()).toBe('retried');
     } finally {
       setGlobalDispatcher(originalDispatcher);
       await retryAgent.close();
+    }
+  });
+
+  it.each([
+    [
+      'local RetryAgent wrapping foreign Client',
+      (otherUndici: typeof import('undici'), origin: string) =>
+        new RetryAgent(new otherUndici.Client(origin)),
+    ],
+    [
+      'foreign RetryAgent wrapping local Client',
+      (otherUndici: typeof import('undici'), origin: string) =>
+        new otherUndici.RetryAgent(new Client(origin)),
+    ],
+  ])('should fall back for mixed-copy %s', async (_name, createDispatcher) => {
+    let wrongOriginHit = false;
+    const targetPort = await createTestServer(
+      'text/html',
+      '<p>target origin</p><a href="page">target</a>',
+    );
+    const originPort = await createTestServer('text/html', '', (_req, res) => {
+      res.writeHead(302, {
+        Location: `http://localhost:${targetPort}/final/path`,
+      });
+      res.end();
+    });
+    const wrongPort = await createTestServer(
+      'text/html',
+      '<p>wrong origin</p>',
+      (_req, res) => {
+        wrongOriginHit = true;
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end('<p>wrong origin</p>');
+      },
+    );
+
+    const otherUndici = loadFreshUndici();
+    expect(otherUndici.Client).not.toBe(Client);
+    expect(otherUndici.RetryAgent).not.toBe(RetryAgent);
+
+    const originalDispatcher = getGlobalDispatcher();
+    const mixedRetryAgent = createDispatcher(
+      otherUndici,
+      `http://localhost:${wrongPort}`,
+    );
+    const hasMarker = Object.getOwnPropertySymbols(mixedRetryAgent).some(
+      (symbol) => {
+        const value = (mixedRetryAgent as unknown as Record<symbol, unknown>)[
+          symbol
+        ];
+        return (
+          (symbol.description === 'url' && value != null) ||
+          (symbol.description === 'originless' && value === true)
+        );
+      },
+    );
+    expect(hasMarker).toBe(false);
+    setGlobalDispatcher(mixedRetryAgent);
+
+    try {
+      const $ = await cheerio.fromURL(`http://localhost:${originPort}/start`);
+
+      expect(wrongOriginHit).toBe(false);
+      expect($('p').text()).toBe('target origin');
+      expect($('a').prop('href')).toBe(
+        `http://localhost:${targetPort}/final/page`,
+      );
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
+      await mixedRetryAgent.close();
     }
   });
 
