@@ -1,6 +1,7 @@
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { defineCollection } from 'astro:content';
+import { typerefLoader } from 'typeref/astro';
 
 const docs = defineCollection({
   loader: glob({ pattern: '**/[^_]*.{md,mdx}', base: './src/content/docs' }),
@@ -26,4 +27,20 @@ const blog = defineCollection({
   }),
 });
 
-export const collections = { docs, blog };
+// The API reference, documented from the package's declaration files.
+const api = defineCollection({
+  loader: typerefLoader({
+    root: '..',
+    basePath: '/docs/api/',
+    entryPoints: ['.'],
+    readme: false,
+    // `Cheerio` has a page per category of its methods.
+    categoryPages: 30,
+    links: {
+      domhandler: 'https://domhandler.js.org/',
+      parse5: 'https://parse5.js.org/{kind}/parse5.{name}.html',
+    },
+  }),
+});
+
+export const collections = { docs, blog, api };
