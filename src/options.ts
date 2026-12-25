@@ -118,21 +118,25 @@ export function flattenOptions(
     return baseOptions ?? defaultOpts;
   }
 
+  const { xml, ...rest } = options;
+
   const opts: InternalOptions = {
-    _useHtmlParser2: !!options.xmlMode,
+    _useHtmlParser2: !!rest.xmlMode,
     ...baseOptions,
-    ...options,
+    ...rest,
   };
 
-  if (options.xml) {
+  if (xml) {
     opts._useHtmlParser2 = true;
     opts.xmlMode = true;
 
-    if (options.xml !== true) {
-      Object.assign(opts, options.xml);
+    if (xml !== true) {
+      Object.assign(opts, xml);
     }
-  } else if (options.xmlMode) {
+  } else if (rest.xmlMode) {
     opts._useHtmlParser2 = true;
+  } else if (xml === false) {
+    opts.xmlMode = false;
   }
 
   return opts;
