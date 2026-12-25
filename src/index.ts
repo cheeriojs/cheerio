@@ -205,10 +205,72 @@ const defaultRequestOptions: UndiciStreamOptions = {
   },
 };
 
+/*
+ * Disable any redirect interceptor already composed on the global dispatcher
+ * so `fromURL`'s redirect interceptor handles redirects and populates
+ * `res.context.history` with the final URL for `baseURI`.
+ */
+const disableInnerRedirects: undici.Dispatcher.DispatcherComposeInterceptor =
+  (dispatch) => (opts, handler) => {
+    const nextOpts = { ...opts, maxRedirections: 0 };
+    return dispatch(nextOpts, handler);
+  };
+
+/*
+ * Known Undici origin-routing dispatcher class names used to recognize
+ * dispatchers installed by another Undici 8.x copy via
+ * `Symbol.for('undici.globalDispatcher.2')`.
+ */
+const ORIGIN_ROUTING_DISPATCHER_NAMES = new Set([
+  'Agent',
+  'ProxyAgent',
+  'EnvHttpProxyAgent',
+  'Socks5ProxyAgent',
+  'MockAgent',
+  'SnapshotAgent',
+]);
+
+/*
+ * Fixed-origin dispatchers store their bound origin under `Symbol('url')` or
+ * mark themselves originless (`BalancedPool`) under `Symbol('originless')`.
+ * Matching by description works across separate Undici copies.
+ */
+function hasFixedOriginSymbol(dispatcher: object): boolean {
+  return Object.getOwnPropertySymbols(dispatcher).some((symbol) => {
+    const value = (dispatcher as Record<symbol, unknown>)[symbol];
+    return (
+      (symbol.description === 'url' && value != null) ||
+      (symbol.description === 'originless' && value === true)
+    );
+  });
+}
+
+function hasOriginRoutingPrototype(dispatcher: object): boolean {
+  let proto = Object.getPrototypeOf(dispatcher) as object | null;
+  let isDispatcher = false;
+  let isOriginRouter = false;
+
+  while (proto !== null && proto !== Object.prototype) {
+    const name = proto.constructor?.name;
+    if (name === 'Dispatcher') {
+      isDispatcher = true;
+    } else if (name && ORIGIN_ROUTING_DISPATCHER_NAMES.has(name)) {
+      isOriginRouter = true;
+    }
+    proto = Object.getPrototypeOf(proto) as object | null;
+  }
+
+  return isDispatcher && isOriginRouter;
+}
+
 /**
  * `fromURL` loads a document from a URL.
  *
- * By default, redirects are allowed and non-2xx responses are rejected.
+ * By default, redirects are allowed and non-2xx responses are rejected. Uses
+ * the global `undici` dispatcher only when it is a recognized origin-routing
+ * dispatcher (`Agent`, `ProxyAgent`, `EnvHttpProxyAgent`, `Socks5ProxyAgent`,
+ * `MockAgent`, or `SnapshotAgent`) with `compose`; otherwise falls back to a
+ * per-call `Agent`.
  *
  * @category Loading
  * @example
@@ -234,7 +296,16 @@ export async function fromURL(
   } = options;
   let undiciStream: Promise<undici.Dispatcher.StreamData<unknown>> | undefined;
 
-  const { Client, errors, interceptors } = await import('undici');
+  const {
+    Agent,
+    EnvHttpProxyAgent,
+    errors,
+    getGlobalDispatcher,
+    interceptors,
+    MockAgent,
+    ProxyAgent,
+    Socks5ProxyAgent,
+  } = await import('undici');
 
   // Add headers if none were supplied.
   const urlObject = typeof url === 'string' ? new URL(url) : url;
@@ -242,11 +313,42 @@ export async function fromURL(
     headers: defaultRequestOptions.headers,
     path: urlObject.pathname + urlObject.search,
     ...requestOptions,
+    origin: urlObject.origin,
   };
 
+  /*
+   * Only reuse the global dispatcher when it is positively identified as an
+   * origin-routing dispatcher with `compose` and no fixed-origin binding.
+   * Fixed-origin dispatchers (`Client`, `Pool`, `BalancedPool`,
+   * `RoundRobinPool`, `H2CClient`, `MockClient`, `MockPool`, including copies
+   * from another Undici 8.x installation), `RetryAgent` wrappers (which keep
+   * the wrapped dispatcher in a private `#agent` field and only mirror
+   * same-copy `kUrl`/`kOriginless` symbols, so mixed-copy wrappers cannot be
+   * verified), and unrecognized custom or composed wrappers fall back to a
+   * per-call `Agent` so requests and cross-origin redirects always target the
+   * requested origin.
+   */
+  const globalDispatcher = getGlobalDispatcher();
+  const isOriginRoutingDispatcher =
+    globalDispatcher !== null &&
+    typeof globalDispatcher === 'object' &&
+    typeof globalDispatcher.compose === 'function' &&
+    !hasFixedOriginSymbol(globalDispatcher) &&
+    (globalDispatcher instanceof Agent ||
+      globalDispatcher instanceof ProxyAgent ||
+      globalDispatcher instanceof EnvHttpProxyAgent ||
+      globalDispatcher instanceof Socks5ProxyAgent ||
+      globalDispatcher instanceof MockAgent ||
+      hasOriginRoutingPrototype(globalDispatcher));
+  const scopedAgent = isOriginRoutingDispatcher ? undefined : new Agent();
+  const dispatcher = scopedAgent ?? globalDispatcher;
+
   const promise = new Promise<CheerioAPI>((resolve, reject) => {
-    undiciStream = new Client(urlObject.origin)
-      .compose(interceptors.redirect({ maxRedirections: 5 }))
+    undiciStream = dispatcher
+      .compose(
+        disableInnerRedirects,
+        interceptors.redirect({ maxRedirections: 5 }),
+      )
       .stream(streamOptions, (res) => {
         if (res.statusCode < 200 || res.statusCode >= 300) {
           throw new errors.ResponseError('Response Error', res.statusCode, {
@@ -297,8 +399,13 @@ export async function fromURL(
       });
   });
 
-  // Let's make sure the request is completed before returning the promise.
-  await undiciStream;
-
-  return promise;
+  try {
+    // Let's make sure the request is completed before returning the promise.
+    await undiciStream;
+    return await promise;
+  } finally {
+    if (scopedAgent) {
+      await scopedAgent.close();
+    }
+  }
 }
