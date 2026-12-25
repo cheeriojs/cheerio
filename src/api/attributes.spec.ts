@@ -114,6 +114,18 @@ describe('$(...)', () => {
       expect(attrs).toHaveProperty('id', 'ninja');
     });
 
+    it('(key, function) : should leave the attribute unchanged when the function returns undefined', () => {
+      const $links = load('<a href="/a"></a><a href="//b.c"></a><a></a>')('a');
+      $links.attr('href', (_, href) =>
+        href === '/a' ? `http://a.b${href}` : undefined,
+      );
+      expect($links.map((_, el) => $.html(el)).get()).toEqual([
+        '<a href="http://a.b/a"></a>',
+        '<a href="//b.c"></a>',
+        '<a></a>',
+      ]);
+    });
+
     it('(key, function) : should ignore text nodes', () => {
       const $text = $(mixedText);
       $text.attr('class', () => 'ninja');
@@ -326,6 +338,19 @@ describe('$(...)', () => {
       expect($pear.attr('autofocus')).toBeUndefined();
       expect($pear.attr('style')).toBe('color:blue');
     });
+
+    it.each([1, 2])(
+      '(map) : should leave attributes with undefined values unchanged on %i element(s)',
+      (count) => {
+        const $items = $('li').slice(0, count).attr('title', 'fruit');
+        $items.attr({ title: undefined, lang: undefined, id: 'set' });
+        for (const el of $items) {
+          expect($(el).attr('title')).toBe('fruit');
+          expect($(el).attr('lang')).toBeUndefined();
+          expect($(el).attr('id')).toBe('set');
+        }
+      },
+    );
 
     it('(chaining) setting value and calling attr returns result', () => {
       const pearAttr = $('.pear').attr('foo', 'bar').attr('foo');
