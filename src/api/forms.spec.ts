@@ -197,6 +197,16 @@ describe('$(...)', () => {
       ]);
     });
 
+    it('() : should standardize lone carriage returns in textarea values', () => {
+      const form = $('<form><textarea name="notes"></textarea></form>');
+      form.find('textarea').val('one\rtwo\r\nthree\nfour');
+
+      expect(form.serializeArray()).toStrictEqual([
+        { name: 'notes', value: 'one\r\ntwo\r\nthree\r\nfour' },
+      ]);
+      expect(form.serialize()).toBe('notes=one%0D%0Atwo%0D%0Athree%0D%0Afour');
+    });
+
     it("() : shouldn't serialize the empty string", () => {
       expect($('<input value=pineapple>').serializeArray()).toStrictEqual([]);
       expect(
