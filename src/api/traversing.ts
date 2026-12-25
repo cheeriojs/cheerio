@@ -20,6 +20,7 @@ import {
   prevElementSibling,
   uniqueSort,
 } from 'domutils';
+
 import type { Cheerio } from '../cheerio.js';
 import { contains } from '../static.js';
 import type { AcceptedFilters, FilterFunction } from '../types.js';
@@ -84,9 +85,15 @@ export function _findBySelector<T extends AnyNode>(
 ): Cheerio<Element> {
   const context = this.toArray();
 
+  /*
+   * One context element is read directly. `children()` handles several
+   * elements and holes in the selection.
+   */
   const elems = reContextSelector.test(selector)
     ? context
-    : this.children().toArray();
+    : context.length === 1 && 0 in context
+      ? getChildren(context[0]).filter(isTag)
+      : this.children().toArray();
 
   const options = {
     context,
@@ -276,7 +283,7 @@ export const parents: <T extends AnyNode>(
     return matched;
   },
   uniqueSort,
-  // eslint-disable-next-line unicorn/no-array-reverse
+  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
   (elems) => elems.reverse(),
 );
 
@@ -305,7 +312,7 @@ export const parentsUntil: <T extends AnyNode>(
 ) => Cheerio<Element> = _matchUntil(
   ({ parent }) => (parent && !isDocument(parent) ? (parent as Element) : null),
   uniqueSort,
-  // eslint-disable-next-line unicorn/no-array-reverse
+  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
   (elems) => elems.reverse(),
 );
 
@@ -813,6 +820,7 @@ export function filter<T>(
  * @param xmlMode - Whether selector matching should use XML mode.
  * @param root - Optional document root used for selector matching.
  * @param options - Options used for selector matching.
+ * @returns The nodes that match the selector or predicate.
  */
 export function filterArray<T>(
   nodes: T[],
@@ -948,7 +956,6 @@ function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {
    * Not redundant: JavaScript callers pass string indices, and `eq('-1')`
    * would otherwise reach `self.length + i` as string concatenation.
    */
-  // eslint-disable-next-line unicorn/no-useless-coercion
   i = +i;
 
   const isZero = i === 0;
@@ -1112,11 +1119,10 @@ export function index<T extends AnyNode>(
     $haystack = this._make<AnyNode>(selectorOrNeedle);
     needle = this[0];
   } else {
-    // eslint-disable-next-line unicorn/no-this-assignment
-    $haystack = this;
     needle = isCheerio(selectorOrNeedle)
       ? selectorOrNeedle[0]
       : selectorOrNeedle;
+    return Array.prototype.indexOf.call(this, needle);
   }
 
   return Array.prototype.indexOf.call($haystack, needle);

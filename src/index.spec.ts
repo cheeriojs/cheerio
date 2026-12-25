@@ -2,6 +2,8 @@ import { createServer, type RequestListener, type Server } from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { Writable } from 'node:stream';
+
+import type * as undici from 'undici';
 import {
   Agent,
   BalancedPool,
@@ -18,9 +20,10 @@ import {
   setGlobalDispatcher,
 } from 'undici';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import * as cheerio from './index.js';
 
-function loadFreshUndici(): typeof import('undici') {
+function loadFreshUndici(): typeof undici {
   const req = createRequire(import.meta.url);
   const undiciDir = `${path.dirname(req.resolve('undici'))}${path.sep}`;
   for (const key of Object.keys(req.cache)) {
@@ -28,7 +31,7 @@ function loadFreshUndici(): typeof import('undici') {
       delete req.cache[key];
     }
   }
-  return req('undici') as typeof import('undici');
+  return req('undici') as typeof undici;
 }
 
 function noop() {
@@ -175,9 +178,9 @@ describe('fromURL', () => {
     await Promise.all(
       openServers.map(
         (server) =>
-          new Promise<void>((resolve, reject) =>
-            server.close((err) => (err ? reject(err) : resolve())),
-          ),
+          new Promise<void>((resolve, reject) => {
+            server.close((err) => (err ? reject(err) : resolve()));
+          }),
       ),
     );
   });
@@ -624,12 +627,12 @@ describe('fromURL', () => {
   it.each([
     [
       'local RetryAgent wrapping foreign Client',
-      (otherUndici: typeof import('undici'), origin: string) =>
+      (otherUndici: typeof undici, origin: string) =>
         new RetryAgent(new otherUndici.Client(origin)),
     ],
     [
       'foreign RetryAgent wrapping local Client',
-      (otherUndici: typeof import('undici'), origin: string) =>
+      (otherUndici: typeof undici, origin: string) =>
         new otherUndici.RetryAgent(new Client(origin)),
     ],
   ])('should fall back for mixed-copy %s', async (_name, createDispatcher) => {
