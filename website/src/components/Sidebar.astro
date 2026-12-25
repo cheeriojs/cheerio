@@ -259,14 +259,18 @@ const normalizedPath = currentPath.endsWith('/')
 
 <script>
   // Scroll a sidebar, but not the page, to the current page's link if it is
-  // out of view. Hidden sidebars have no size, so nothing is out of view.
+  // out of view. Does nothing if the sidebar or the link's group is hidden.
   function revealCurrentPage(nav: Element | null | undefined) {
     const link = nav?.querySelector('[aria-current="page"]');
-    if (!nav || !link) return;
+    if (!nav || !link?.checkVisibility()) return;
     const view = nav.getBoundingClientRect();
     const { top, bottom } = link.getBoundingClientRect();
     if (top >= view.top && bottom <= view.bottom) return;
     nav.scrollTop += (top + bottom - view.top - view.bottom) / 2;
+  }
+
+  function revealDesktopSidebar() {
+    revealCurrentPage(document.querySelector('aside nav'));
   }
 
   // Sidebar drawer — re-bind after each View Transition navigation.
@@ -307,12 +311,16 @@ const normalizedPath = currentPath.endsWith('/')
     if (closeBtn) closeBtn.onclick = closeDrawer;
     if (overlay) overlay.onclick = closeDrawer;
 
-    revealCurrentPage(document.querySelector('aside nav'));
+    revealDesktopSidebar();
   }
 
   initSidebarDrawer();
   if (!window.__cheerio_sidebar_swap) {
     window.__cheerio_sidebar_swap = true;
     document.addEventListener('astro:after-swap', initSidebarDrawer);
+    // The desktop sidebar appears at Tailwind's `lg` breakpoint.
+    window
+      .matchMedia('(min-width: 64rem)')
+      .addEventListener('change', revealDesktopSidebar);
   }
 </script>
