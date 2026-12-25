@@ -10,7 +10,7 @@ import { htmlUri } from '../constants.js';
 const submittableTags = new Set(['input', 'select', 'textarea', 'keygen']);
 const submittableSelector = [...submittableTags].join(',');
 const r20 = /%20/g;
-const rCRLF = /\r?\n/g;
+const rLineBreak = /\r\n|[\r\n]/g;
 
 /**
  * Check whether an element is in the HTML namespace. Elements without a
@@ -159,16 +159,13 @@ export function serializeArray<T extends AnyNode>(
 
       // If we have an array of values (e.g. `<select multiple>`), return an array of key/value pairs
       if (Array.isArray(value)) {
-        return value.map((val) =>
-          /*
-           * We trim replace any line endings (e.g. `\r` or `\r\n` with `\r\n`) to guarantee consistency across platforms
-           * These can occur inside of `<textarea>'s`
-           */
-          ({ name, value: val.replace(rCRLF, '\r\n') }),
-        );
+        return value.map((val) => ({
+          name,
+          value: val.replace(rLineBreak, '\r\n'),
+        }));
       }
       // Otherwise (e.g. `<input type="text">`, return only one key/value pair
-      return { name, value: value.replace(rCRLF, '\r\n') };
+      return { name, value: value.replace(rLineBreak, '\r\n') };
     })
     .toArray();
 }
