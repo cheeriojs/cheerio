@@ -214,12 +214,63 @@ const disableInnerRedirects: undici.Dispatcher.DispatcherComposeInterceptor =
     return dispatch(nextOpts, handler);
   };
 
+/*
+ * Known Undici origin-routing dispatcher class names used to recognize
+ * dispatchers installed by another Undici 8.x copy via
+ * `Symbol.for('undici.globalDispatcher.2')`.
+ */
+const ORIGIN_ROUTING_DISPATCHER_NAMES = new Set([
+  'Agent',
+  'ProxyAgent',
+  'EnvHttpProxyAgent',
+  'Socks5ProxyAgent',
+  'MockAgent',
+  'SnapshotAgent',
+  'RetryAgent',
+]);
+
+/*
+ * Fixed-origin dispatchers (and `RetryAgent` wrappers around them) store
+ * their bound origin under `Symbol('url')` or mark themselves originless
+ * (`BalancedPool`) under `Symbol('originless')`. Matching by description
+ * works across separate Undici copies.
+ */
+function hasFixedOriginSymbol(dispatcher: object): boolean {
+  return Object.getOwnPropertySymbols(dispatcher).some((symbol) => {
+    const value = (dispatcher as Record<symbol, unknown>)[symbol];
+    return (
+      (symbol.description === 'url' && value != null) ||
+      (symbol.description === 'originless' && value === true)
+    );
+  });
+}
+
+function hasOriginRoutingPrototype(dispatcher: object): boolean {
+  let proto = Object.getPrototypeOf(dispatcher) as object | null;
+  let isDispatcher = false;
+  let isOriginRouter = false;
+
+  while (proto !== null && proto !== Object.prototype) {
+    const name = proto.constructor?.name;
+    if (name === 'Dispatcher') {
+      isDispatcher = true;
+    } else if (name && ORIGIN_ROUTING_DISPATCHER_NAMES.has(name)) {
+      isOriginRouter = true;
+    }
+    proto = Object.getPrototypeOf(proto) as object | null;
+  }
+
+  return isDispatcher && isOriginRouter;
+}
+
 /**
  * `fromURL` loads a document from a URL.
  *
  * By default, redirects are allowed and non-2xx responses are rejected. Uses
- * the global `undici` dispatcher when it supports origin-based routing and
- * `compose`; otherwise falls back to a per-call `Agent`.
+ * the global `undici` dispatcher only when it is a recognized origin-routing
+ * dispatcher (`Agent`, `ProxyAgent`, `EnvHttpProxyAgent`, `Socks5ProxyAgent`,
+ * `MockAgent`, `SnapshotAgent`, or `RetryAgent` without a fixed-origin
+ * binding) with `compose`; otherwise falls back to a per-call `Agent`.
  *
  * @category Loading
  * @example
@@ -247,13 +298,14 @@ export async function fromURL(
 
   const {
     Agent,
-    BalancedPool,
-    Client,
+    EnvHttpProxyAgent,
     errors,
     getGlobalDispatcher,
     interceptors,
-    Pool,
-    RoundRobinPool,
+    MockAgent,
+    ProxyAgent,
+    RetryAgent,
+    Socks5ProxyAgent,
   } = await import('undici');
 
   // Add headers if none were supplied.
@@ -266,22 +318,29 @@ export async function fromURL(
   };
 
   /*
+   * Only reuse the global dispatcher when it is positively identified as an
+   * origin-routing dispatcher with `compose` and no fixed-origin binding.
    * Fixed-origin dispatchers (`Client`, `Pool`, `BalancedPool`,
-   * `RoundRobinPool`, and subclasses such as `H2CClient`, `MockClient`, and
-   * `MockPool`) ignore `opts.origin`, and untyped custom dispatchers may omit
-   * `compose`. Fall back to a per-call `Agent` so requests and cross-origin
-   * redirects always target the requested origin.
+   * `RoundRobinPool`, `H2CClient`, `MockClient`, `MockPool`, including copies
+   * from another Undici 8.x installation), `RetryAgent` wrappers around them,
+   * and unrecognized custom or composed wrappers fall back to a per-call
+   * `Agent` so requests and cross-origin redirects always target the requested
+   * origin.
    */
   const globalDispatcher = getGlobalDispatcher();
-  const isFixedOriginDispatcher =
-    globalDispatcher instanceof Client ||
-    globalDispatcher instanceof Pool ||
-    globalDispatcher instanceof BalancedPool ||
-    globalDispatcher instanceof RoundRobinPool;
-  const scopedAgent =
-    isFixedOriginDispatcher || typeof globalDispatcher.compose !== 'function'
-      ? new Agent()
-      : undefined;
+  const isOriginRoutingDispatcher =
+    globalDispatcher !== null &&
+    typeof globalDispatcher === 'object' &&
+    typeof globalDispatcher.compose === 'function' &&
+    !hasFixedOriginSymbol(globalDispatcher) &&
+    (globalDispatcher instanceof Agent ||
+      globalDispatcher instanceof ProxyAgent ||
+      globalDispatcher instanceof EnvHttpProxyAgent ||
+      globalDispatcher instanceof Socks5ProxyAgent ||
+      globalDispatcher instanceof MockAgent ||
+      globalDispatcher instanceof RetryAgent ||
+      hasOriginRoutingPrototype(globalDispatcher));
+  const scopedAgent = isOriginRoutingDispatcher ? undefined : new Agent();
   const dispatcher = scopedAgent ?? globalDispatcher;
 
   const promise = new Promise<CheerioAPI>((resolve, reject) => {

@@ -1,4 +1,6 @@
 import { createServer, type RequestListener, type Server } from 'node:http';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { Writable } from 'node:stream';
 import {
   Agent,
@@ -6,13 +8,28 @@ import {
   Client,
   type Dispatcher,
   getGlobalDispatcher,
+  H2CClient,
   interceptors,
+  MockAgent,
   Pool,
+  ProxyAgent,
+  RetryAgent,
   RoundRobinPool,
   setGlobalDispatcher,
 } from 'undici';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as cheerio from './index.js';
+
+function loadFreshUndici(): typeof import('undici') {
+  const req = createRequire(import.meta.url);
+  const undiciDir = `${path.dirname(req.resolve('undici'))}${path.sep}`;
+  for (const key of Object.keys(req.cache)) {
+    if (key.startsWith(undiciDir)) {
+      delete req.cache[key];
+    }
+  }
+  return req('undici') as typeof import('undici');
+}
 
 function noop() {
   // Ignore
@@ -372,6 +389,22 @@ describe('fromURL', () => {
     ['Pool', (origin: string) => new Pool(origin)],
     ['BalancedPool', (origin: string) => new BalancedPool(origin)],
     ['RoundRobinPool', (origin: string) => new RoundRobinPool(origin)],
+    ['H2CClient', (origin: string) => new H2CClient(origin)],
+    [
+      'composed Client',
+      (origin: string) =>
+        new Client(origin).compose(
+          interceptors.redirect({ maxRedirections: 5 }),
+        ),
+    ],
+    [
+      'RetryAgent wrapping Client',
+      (origin: string) => new RetryAgent(new Client(origin)),
+    ],
+    [
+      'RetryAgent wrapping BalancedPool',
+      (origin: string) => new RetryAgent(new BalancedPool(origin)),
+    ],
   ])(
     'should not route to a fixed-origin global %s dispatcher',
     async (_name, createDispatcher) => {
@@ -418,6 +451,175 @@ describe('fromURL', () => {
       }
     },
   );
+
+  it('should fall back for a custom composed wrapper around a fixed-origin dispatcher', async () => {
+    let wrongOriginHit = false;
+    const targetPort = await createTestServer(
+      'text/html',
+      '<p>target origin</p><a href="page">target</a>',
+    );
+    const originPort = await createTestServer('text/html', '', (_req, res) => {
+      res.writeHead(302, {
+        Location: `http://localhost:${targetPort}/final/path`,
+      });
+      res.end();
+    });
+    const wrongPort = await createTestServer(
+      'text/html',
+      '<p>wrong origin</p>',
+      (_req, res) => {
+        wrongOriginHit = true;
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end('<p>wrong origin</p>');
+      },
+    );
+
+    const originalDispatcher = getGlobalDispatcher();
+    const fixedClient = new Client(`http://localhost:${wrongPort}`);
+    const wrappedDispatcher = {
+      dispatch: fixedClient.dispatch.bind(fixedClient),
+      compose: fixedClient.compose.bind(fixedClient),
+    } as unknown as Dispatcher;
+    setGlobalDispatcher(wrappedDispatcher);
+
+    try {
+      const $ = await cheerio.fromURL(`http://localhost:${originPort}/start`);
+
+      expect(wrongOriginHit).toBe(false);
+      expect($('p').text()).toBe('target origin');
+      expect($('a').prop('href')).toBe(
+        `http://localhost:${targetPort}/final/page`,
+      );
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
+      await fixedClient.close();
+    }
+  });
+
+  it('should fall back for a fixed-origin Client from another Undici copy', async () => {
+    let wrongOriginHit = false;
+    const targetPort = await createTestServer(
+      'text/html',
+      '<p>target origin</p><a href="page">target</a>',
+    );
+    const originPort = await createTestServer('text/html', '', (_req, res) => {
+      res.writeHead(302, {
+        Location: `http://localhost:${targetPort}/final/path`,
+      });
+      res.end();
+    });
+    const wrongPort = await createTestServer(
+      'text/html',
+      '<p>wrong origin</p>',
+      (_req, res) => {
+        wrongOriginHit = true;
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end('<p>wrong origin</p>');
+      },
+    );
+
+    const otherUndici = loadFreshUndici();
+    expect(otherUndici.Client).not.toBe(Client);
+
+    const originalDispatcher = getGlobalDispatcher();
+    const foreignClient = new otherUndici.Client(
+      `http://localhost:${wrongPort}`,
+    );
+    expect(foreignClient).not.toBeInstanceOf(Client);
+    otherUndici.setGlobalDispatcher(foreignClient);
+
+    try {
+      const $ = await cheerio.fromURL(`http://localhost:${originPort}/start`);
+
+      expect(wrongOriginHit).toBe(false);
+      expect($('p').text()).toBe('target origin');
+      expect($('a').prop('href')).toBe(
+        `http://localhost:${targetPort}/final/page`,
+      );
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
+      await foreignClient.close();
+    }
+  });
+
+  it('should reuse a ProxyAgent from another Undici copy', async () => {
+    let proxyHit = false;
+    const targetPort = await createTestServer(
+      'text/html',
+      '<p>target origin</p>',
+    );
+    const proxyPort = await createTestServer(
+      'text/html',
+      '<p>via proxy</p>',
+      (req, res) => {
+        proxyHit = req.url === `http://localhost:${targetPort}/page`;
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end('<p>via proxy</p>');
+      },
+    );
+
+    const otherUndici = loadFreshUndici();
+    expect(otherUndici.ProxyAgent).not.toBe(ProxyAgent);
+
+    const originalDispatcher = getGlobalDispatcher();
+    const foreignProxyAgent = new otherUndici.ProxyAgent(
+      `http://localhost:${proxyPort}`,
+    );
+    expect(foreignProxyAgent).not.toBeInstanceOf(ProxyAgent);
+    otherUndici.setGlobalDispatcher(foreignProxyAgent);
+
+    try {
+      const $ = await cheerio.fromURL(`http://localhost:${targetPort}/page`);
+
+      expect(proxyHit).toBe(true);
+      expect($('p').text()).toBe('via proxy');
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
+      await foreignProxyAgent.close();
+    }
+  });
+
+  it('should reuse MockAgent and RetryAgent wrapping Agent', async () => {
+    const originalDispatcher = getGlobalDispatcher();
+    const mockAgent = new MockAgent();
+    mockAgent.disableNetConnect();
+    mockAgent
+      .get('http://origin.example')
+      .intercept({ path: '/start', method: 'GET' })
+      .reply(302, '', {
+        headers: { location: 'http://target.example/final/path' },
+      });
+    mockAgent
+      .get('http://target.example')
+      .intercept({ path: '/final/path', method: 'GET' })
+      .reply(200, '<p>mock target</p><a href="page">target</a>', {
+        headers: { 'content-type': 'text/html' },
+      });
+    setGlobalDispatcher(mockAgent);
+
+    try {
+      const $ = await cheerio.fromURL('http://origin.example/start');
+      expect($('p').text()).toBe('mock target');
+      expect($('a').prop('href')).toBe('http://target.example/final/page');
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
+      await mockAgent.close();
+    }
+
+    const port = await createTestServer('text/html', '<p>retried</p>');
+    const retryAgent = new RetryAgent(new Agent());
+    const composeSpy = vi.spyOn(retryAgent, 'compose');
+    setGlobalDispatcher(retryAgent);
+
+    try {
+      const $ = await cheerio.fromURL(`http://localhost:${port}/page`);
+      expect(composeSpy).toHaveBeenCalledOnce();
+      expect($('p').text()).toBe('retried');
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
+      await retryAgent.close();
+    }
+  });
 
   it('should fall back when the global dispatcher does not implement `compose`', async () => {
     const targetPort = await createTestServer(
