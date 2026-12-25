@@ -13,20 +13,146 @@ import {
   isDocument,
   isTag,
 } from 'domhandler';
-import {
-  getChildren,
-  getSiblings,
-  nextElementSibling,
-  prevElementSibling,
-  uniqueSort,
-} from 'domutils';
+import * as domutils from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
+import { htmlUri } from '../constants.js';
 import { contains } from '../static.js';
 import type { AcceptedFilters, FilterFunction } from '../types.js';
 import { domEach, isCheerio } from '../utils.js';
 
 const reContextSelector = /^\s*(?:[+~]|:scope\b)/;
+const {
+  getChildren,
+  getSiblings,
+  nextElementSibling,
+  prevElementSibling,
+  uniqueSort,
+} = domutils;
+
+/**
+ * Identify HTML templates represented by a separate content fragment.
+ *
+ * @param elem - Element to check.
+ * @returns Whether the element contains a template fragment.
+ */
+function hasTemplateContents(elem: Element): boolean {
+  return (
+    elem.name === 'template' &&
+    elem.namespace === htmlUri &&
+    elem.children.length > 0 &&
+    isDocument(elem.children[0])
+  );
+}
+
+/**
+ * Identify the content fragment of an HTML template. Fragments that were moved
+ * elsewhere are also documents with a parent, but are not inert.
+ *
+ * @param node - Node to check.
+ * @returns Whether the node holds the contents of a template.
+ */
+function isTemplateContents(node: AnyNode): boolean {
+  return (
+    isDocument(node) &&
+    node.parent !== null &&
+    isTag(node.parent) &&
+    hasTemplateContents(node.parent)
+  );
+}
+
+const selectorAdapter: NonNullable<select.Options['adapter']> = {
+  ...domutils,
+  isTag,
+  getChildren(node) {
+    return isTag(node) && hasTemplateContents(node)
+      ? node.children.slice(1)
+      : getChildren(node);
+  },
+  existsOne(test, nodes) {
+    const stack = [nodes[Symbol.iterator]()];
+    while (stack.length > 0) {
+      const { value: node, done } = stack[stack.length - 1].next();
+      if (done) {
+        stack.pop();
+        continue;
+      }
+      if (isTag(node) && test(node)) return true;
+      const children = selectorAdapter.getChildren(node);
+      if (children.length > 0) stack.push(children[Symbol.iterator]());
+    }
+    return false;
+  },
+};
+
+function withSelectorAdapter(options?: select.Options): select.Options {
+  return {
+    ...options,
+    adapter: options?.adapter ?? selectorAdapter,
+  };
+}
+
+/**
+ * Create a test that rejects elements the search only reaches by entering the
+ * contents of a template. Contents that were selected explicitly stay
+ * accessible.
+ *
+ * The tree is walked in the order of the search, and only as far as the tested
+ * element, so that limited queries can still stop early.
+ *
+ * @param context - Nodes selected by the caller.
+ * @param elems - Nodes the search starts from.
+ * @returns Function to test if an element is in scope.
+ */
+function getScopeTest(
+  context: AnyNode[],
+  elems: AnyNode[],
+): (elem: Element) => boolean {
+  const contextNodes = new Set(context);
+  const visited = new Set<AnyNode>();
+  const inert = new Set<AnyNode>();
+
+  // Selectors starting with a sibling combinator also search the siblings.
+  function getRootSiblings() {
+    const siblings = new Set<AnyNode>();
+    for (const elem of elems) {
+      if (siblings.has(elem)) continue;
+      for (const sibling of getSiblings(elem)) siblings.add(sibling);
+    }
+    return [...siblings];
+  }
+
+  const stack = [{ nodes: elems, index: 0, isInert: false }];
+  let searchedSiblings = false;
+
+  return (elem) => {
+    if (contextNodes.has(elem)) return true;
+
+    while (stack.length > 0 && !visited.has(elem)) {
+      const parent = stack[stack.length - 1];
+      if (parent.index >= parent.nodes.length) {
+        stack.pop();
+        if (stack.length === 0 && !searchedSiblings) {
+          searchedSiblings = true;
+          stack.push({ nodes: getRootSiblings(), index: 0, isInert: false });
+        }
+        continue;
+      }
+      const node = parent.nodes[parent.index++];
+      if (!hasChildren(node) || visited.has(node)) continue;
+      visited.add(node);
+
+      const isInert =
+        !contextNodes.has(node) && (parent.isInert || isTemplateContents(node));
+      if (isInert) inert.add(node);
+      if (node.children.length > 0) {
+        stack.push({ nodes: node.children, index: 0, isInert });
+      }
+    }
+
+    return !inert.has(elem);
+  };
+}
 
 /**
  * Get the descendants of each element in the current set of matched elements,
@@ -95,9 +221,12 @@ export function _findBySelector<T extends AnyNode>(
       ? getChildren(context[0]).filter(isTag)
       : this.children().toArray();
 
-  const options = {
+  const options: select.Options = {
     context,
     root: this._root?.[0],
+    adapter: selectorAdapter,
+    // Apply the scope while matching, before positional selectors and limits.
+    rootFunc: getScopeTest(context, elems),
 
     // Pass options that are recognized by `cheerio-select`
     xmlMode: this.options.xmlMode,
@@ -211,7 +340,8 @@ function _matchUntil(
     const outerMatches = matches;
     matches =
       typeof selector === 'string'
-        ? (elem: Element) => select.is(elem, selector, this.options)
+        ? (elem: Element) =>
+            select.is(elem, selector, withSelectorAdapter(this.options))
         : selector
           ? getFilterFn(selector)
           : null;
@@ -352,10 +482,10 @@ export function closest<T extends AnyNode>(
     return this._make(set);
   }
 
-  const selectOpts = {
+  const selectOpts = withSelectorAdapter({
     ...this.options,
     root: this._root?.[0],
-  };
+  });
 
   const selectFn =
     typeof selector === 'string'
@@ -830,11 +960,15 @@ export function filterArray<T>(
   options?: select.Options,
 ): Element[] | T[] {
   return typeof match === 'string'
-    ? select.filter(match, nodes as unknown as AnyNode[], {
-        ...options,
-        xmlMode: xmlMode ?? options?.xmlMode,
-        root: root ?? options?.root,
-      })
+    ? select.filter(
+        match,
+        nodes as unknown as AnyNode[],
+        withSelectorAdapter({
+          ...options,
+          xmlMode: xmlMode ?? options?.xmlMode,
+          root: root ?? options?.root,
+        }),
+      )
     : nodes.filter(getFilterFn<T>(match));
 }
 
@@ -859,7 +993,7 @@ export function is<T>(
     ? select.some(
         (nodes as unknown as AnyNode[]).filter(isTag),
         selector,
-        this.options,
+        withSelectorAdapter(this.options),
       )
     : selector
       ? nodes.some(getFilterFn<T>(selector))
@@ -905,7 +1039,9 @@ export function not<T extends AnyNode>(
   let nodes = this.toArray();
 
   if (typeof match === 'string') {
-    const matches = new Set<AnyNode>(select.filter(match, nodes, this.options));
+    const matches = new Set<AnyNode>(
+      select.filter(match, nodes, withSelectorAdapter(this.options)),
+    );
     nodes = nodes.filter((el) => !matches.has(el));
   } else {
     const filterFn = getFilterFn(match);
