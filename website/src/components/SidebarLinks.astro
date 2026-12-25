@@ -1,0 +1,33 @@
+---
+import type { SidebarItem } from '@/lib/docs-nav';
+
+interface Props {
+  items: SidebarItem[];
+  /** The current page's path, with a trailing slash. */
+  currentPath: string;
+}
+
+const { items, currentPath } = Astro.props;
+---
+
+<ul class="mt-1 space-y-0.5 pl-2">
+  {items.map((item) => (
+    <li>
+      <a
+        href={item.href}
+        aria-current={currentPath === item.href ? 'page' : undefined}
+        class:list={[
+          'block rounded-lg px-3 py-1.5 text-sm transition-all duration-150',
+          currentPath === item.href
+            ? 'bg-primary/10 font-semibold text-primary border-l-2 border-primary'
+            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100',
+        ]}
+      >
+        {item.label}
+      </a>
+      {item.items && (
+        <Astro.self items={item.items} currentPath={currentPath} />
+      )}
+    </li>
+  ))}
+</ul>
