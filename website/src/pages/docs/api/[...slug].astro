@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from 'astro:content';
+
 import DocsLayout from '@/layouts/DocsLayout.astro';
 
 export async function getStaticPaths() {
@@ -26,6 +27,12 @@ const title =
   'API Documentation';
 ---
 
-<DocsLayout title={title} description={doc.data.description} headings={headings} sourceFile={doc.filePath} wide>
+<DocsLayout
+  title={title}
+  description={doc.data.description}
+  headings={headings}
+  sourceFile={doc.filePath}
+  wide
+>
   <Content />
 </DocsLayout>
