@@ -1,5 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
+
 import { type SidebarItem, sidebar } from '@/lib/docs-nav';
 
 interface ApiGroup {
@@ -13,11 +14,8 @@ interface Props {
 
 const { currentPath } = Astro.props;
 
-// Dynamically build API sub-pages from the content collection
-const allDocs = await getCollection('docs');
-const apiDocs = allDocs.filter(
-  (doc) => doc.id.startsWith('api/') && doc.id !== 'api/index',
-);
+// API pages, from the API collection
+const apiDocs = await getCollection('api');
 
 // Group by kind (directory name)
 const kindLabels: Record<string, string> = {
@@ -32,22 +30,13 @@ const kindOrder = ['classes', 'variables', 'functions', 'interfaces', 'types'];
 const apiGroups: ApiGroup[] = [];
 const groupedByKind = new Map<string, SidebarItem[]>();
 
-for (const doc of apiDocs) {
-  // id is lowercase (e.g. "api/functions/fromurl"); use filePath for proper casing
-  const parts = doc.id.replace(/^api\//, '').split('/');
+for (const { id, data } of apiDocs) {
+  // Declarations are at `<kind>/<name>`; skip the index and category pages.
+  const parts = id.split('/');
   if (parts.length !== 2) continue;
   const [kind] = parts;
-  // `filePath` keeps the declaration's casing, which `id` lowercases away.
-  const name = (doc.filePath ?? doc.id)
-    .split('/')
-    .pop()
-    ?.replace(/\.mdx?$/, '');
-  if (!name) continue;
   if (!groupedByKind.has(kind)) groupedByKind.set(kind, []);
-  groupedByKind.get(kind)!.push({
-    label: name,
-    href: `/docs/api/${kind}/${name.toLowerCase()}/`,
-  });
+  groupedByKind.get(kind)!.push({ label: data.name, href: data.href });
 }
 
 // Sort items within each group alphabetically
@@ -69,40 +58,42 @@ const isApiPage = currentPath.startsWith('/docs/api');
 const normalizedPath = currentPath.endsWith('/')
   ? currentPath
   : `${currentPath}/`;
+
+// A category of a class's members has its own page, below the class's.
+function ariaCurrent(href: string): 'page' | 'true' | undefined {
+  if (normalizedPath === href) return 'page';
+  return normalizedPath.startsWith(href) ? 'true' : undefined;
+}
 ---
 
 {/* ── Desktop sidebar ── */}
-<aside
-  class="hidden w-64 shrink-0 border-r border-slate-200 dark:border-slate-700 lg:block"
->
+<aside class="hidden w-64 shrink-0 border-r border-slate-200 dark:border-slate-700 lg:block">
   <nav class="sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto px-6 py-8">
-    {
-      sidebar.map((section) => (
-        <div class="mb-8">
-          <h3 class="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            {section.title}
-          </h3>
-          <ul class="space-y-1">
-            {section.items.map((item) => (
-              <li>
-                <a
-                  href={item.href}
-                  aria-current={normalizedPath === item.href ? 'page' : undefined}
-                  class:list={[
-                    'block rounded-lg px-3 py-2 text-sm transition-all duration-150',
-                    normalizedPath === item.href
-                      ? 'bg-primary/10 font-semibold text-primary border-l-2 border-primary'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100',
-                  ]}
-                >
-                  {item.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))
-    }
+    {sidebar.map((section) => (
+      <div class="mb-8">
+        <h3 class="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          {section.title}
+        </h3>
+        <ul class="space-y-1">
+          {section.items.map((item) => (
+            <li>
+              <a
+                href={item.href}
+                aria-current={normalizedPath === item.href ? 'page' : undefined}
+                class:list={[
+                  'block rounded-lg px-3 py-2 text-sm transition-all duration-150',
+                  normalizedPath === item.href
+                    ? 'bg-primary/10 font-semibold text-primary border-l-2 border-primary'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100',
+                ]}
+              >
+                {item.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
 
     {/* Reference / API section */}
     <div class="mb-8">
@@ -128,8 +119,18 @@ const normalizedPath = currentPath.endsWith('/')
       {apiGroups.map((group) => (
         <details class="group/api mt-2" open={isApiPage}>
           <summary class="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300">
-            <svg class="h-3 w-3 shrink-0 transition-transform group-open/api:rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+            <svg
+              class="h-3 w-3 shrink-0 transition-transform group-open/api:rotate-90"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M8.25 4.5l7.5 7.5-7.5 7.5"
+              />
             </svg>
             {group.title}
           </summary>
@@ -138,10 +139,10 @@ const normalizedPath = currentPath.endsWith('/')
               <li>
                 <a
                   href={item.href}
-                  aria-current={normalizedPath === item.href ? 'page' : undefined}
+                  aria-current={ariaCurrent(item.href)}
                   class:list={[
                     'block rounded-lg px-3 py-1.5 text-sm transition-all duration-150',
-                    normalizedPath === item.href
+                    ariaCurrent(item.href)
                       ? 'bg-primary/10 font-semibold text-primary border-l-2 border-primary'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100',
                   ]}
@@ -161,53 +162,62 @@ const normalizedPath = currentPath.endsWith('/')
 <div
   id="sidebar-overlay"
   class="fixed inset-0 z-40 hidden bg-black/50 backdrop-blur-sm lg:hidden"
->
-</div>
+></div>
 <aside
   id="sidebar-drawer"
   class="fixed left-0 top-0 z-50 hidden h-full w-72 -translate-x-full transform bg-white shadow-2xl transition-transform duration-300 ease-in-out lg:hidden dark:bg-slate-900"
 >
   <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-700">
-    <span class="text-sm font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Documentation</span>
+    <span class="text-sm font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+      Documentation
+    </span>
     <button
       type="button"
       id="sidebar-close"
       class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
       aria-label="Close sidebar"
     >
-      <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+      <svg
+        class="h-5 w-5"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M6 18L18 6M6 6l12 12"
+        />
       </svg>
     </button>
   </div>
   <nav class="overflow-y-auto px-6 py-6" style="max-height: calc(100% - 57px);">
-    {
-      sidebar.map((section) => (
-        <div class="mb-8">
-          <h3 class="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            {section.title}
-          </h3>
-          <ul class="space-y-1">
-            {section.items.map((item) => (
-              <li>
-                <a
-                  href={item.href}
-                  aria-current={normalizedPath === item.href ? 'page' : undefined}
-                  class:list={[
-                    'block rounded-lg px-3 py-2 text-sm transition-all duration-150',
-                    normalizedPath === item.href
-                      ? 'bg-primary/10 font-semibold text-primary border-l-2 border-primary'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100',
-                  ]}
-                >
-                  {item.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))
-    }
+    {sidebar.map((section) => (
+      <div class="mb-8">
+        <h3 class="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          {section.title}
+        </h3>
+        <ul class="space-y-1">
+          {section.items.map((item) => (
+            <li>
+              <a
+                href={item.href}
+                aria-current={normalizedPath === item.href ? 'page' : undefined}
+                class:list={[
+                  'block rounded-lg px-3 py-2 text-sm transition-all duration-150',
+                  normalizedPath === item.href
+                    ? 'bg-primary/10 font-semibold text-primary border-l-2 border-primary'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100',
+                ]}
+              >
+                {item.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
 
     {/* Reference / API section */}
     <div class="mb-8">
@@ -233,8 +243,18 @@ const normalizedPath = currentPath.endsWith('/')
       {apiGroups.map((group) => (
         <details class="group/api mt-2" open={isApiPage}>
           <summary class="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300">
-            <svg class="h-3 w-3 shrink-0 transition-transform group-open/api:rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+            <svg
+              class="h-3 w-3 shrink-0 transition-transform group-open/api:rotate-90"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M8.25 4.5l7.5 7.5-7.5 7.5"
+              />
             </svg>
             {group.title}
           </summary>
@@ -243,10 +263,10 @@ const normalizedPath = currentPath.endsWith('/')
               <li>
                 <a
                   href={item.href}
-                  aria-current={normalizedPath === item.href ? 'page' : undefined}
+                  aria-current={ariaCurrent(item.href)}
                   class:list={[
                     'block rounded-lg px-3 py-1.5 text-sm transition-all duration-150',
-                    normalizedPath === item.href
+                    ariaCurrent(item.href)
                       ? 'bg-primary/10 font-semibold text-primary border-l-2 border-primary'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100',
                   ]}
@@ -276,7 +296,7 @@ const normalizedPath = currentPath.endsWith('/')
       if (!overlay || !drawer) return;
       overlay.classList.remove('hidden');
       drawer.classList.remove('hidden');
-      // Force reflow before adding transform
+      // oxlint-disable-next-line no-unused-expressions -- Flush layout so the drawer has an offscreen starting position before the transition to translate-x-0.
       drawer.offsetHeight;
       drawer.classList.remove('-translate-x-full');
       drawer.classList.add('translate-x-0');
@@ -302,8 +322,8 @@ const normalizedPath = currentPath.endsWith('/')
   }
 
   initSidebarDrawer();
-  if (!(window as any).__cheerio_sidebar_swap) {
-    (window as any).__cheerio_sidebar_swap = true;
+  if (!window.__cheerio_sidebar_swap) {
+    window.__cheerio_sidebar_swap = true;
     document.addEventListener('astro:after-swap', initSidebarDrawer);
   }
 </script>

@@ -1,5 +1,6 @@
 import type { Element } from 'domhandler';
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import {
   cheerio,
   chocolates,
@@ -15,6 +16,15 @@ import { type Cheerio, type CheerioAPI, load } from '../index.js';
 
 function withClass(attr: string) {
   return cheerio(`<div class="${attr}"></div>`);
+}
+
+function setMap(
+  $items: Cheerio<Element>,
+  method: 'attr' | 'prop',
+  map: Record<string, string>,
+) {
+  if (method === 'attr') $items.attr(map);
+  else $items.prop(map);
 }
 
 describe('$(...)', () => {
@@ -64,7 +74,7 @@ describe('$(...)', () => {
 
     it('(key, value) : should return an empty object for an empty object', () => {
       const $src = $().attr('key', 'value');
-      expect($src.length).toBe(0);
+      expect($src).toHaveProperty('length', 0);
       expect($src[0]).toBeUndefined();
     });
 
@@ -134,6 +144,153 @@ describe('$(...)', () => {
       expect($apple[0].attribs['data-test']).toBe('1');
       expect($apple.attr('data-test')).toBe('1');
     });
+
+    it.each([
+      '',
+      'a hidden',
+      'a\thidden',
+      'a\nhidden',
+      'a\fhidden',
+      'a\rhidden',
+      'a\0hidden',
+      'a/hidden',
+      'hidden=1',
+      'a><b',
+    ])('(key, value) : should not set the invalid name %j', (name) => {
+      const $img = $('<img src="x">').attr(name, 'v');
+      expect($img.prop('outerHTML')).toBe('<img src="x">');
+      expect($img.attr()).toEqual({ src: 'x' });
+    });
+
+    it('(key, null) : should remove an attribute with an invalid name', () => {
+      const $div = $('<div =x=2 id="a"></div>').attr('=x', null);
+      expect($div.attr()).toEqual({ id: 'a' });
+    });
+
+    it('(map) : should skip invalid names and still remove them', () => {
+      const $div = $('<div =x=2></div>').attr({
+        '=x': null,
+        '@click': 'a',
+        'a hidden': 'b',
+        ':class': 'c',
+        'x-on:click.prevent': 'd',
+        '*ngIf': 'e',
+      });
+      expect($div.attr()).toEqual({
+        '@click': 'a',
+        ':class': 'c',
+        'x-on:click.prevent': 'd',
+        '*ngIf': 'e',
+      });
+    });
+
+    it.each(['attr', 'prop'] as const)(
+      '(map) : %s should read map getters once per element',
+      (method) => {
+        let reads = 0;
+        const map = {
+          get 'data-n'() {
+            reads++;
+            return 'n';
+          },
+        };
+        // Guards per-element reads against snapshotting the map once per call.
+        const $items = $('li').slice(0, 2);
+        setMap($items, method, map);
+        expect(reads).toBe(2);
+        expect($items.map((_, el) => $(el).attr('data-n')).get()).toEqual([
+          'n',
+          'n',
+        ]);
+      },
+    );
+
+    it.each(['attr', 'prop'] as const)(
+      '(map) : %s should read all values of an element before writing it',
+      (method) => {
+        const $items = $('li').slice(0, 2).attr('data-a', 'before');
+        const seen: (string | undefined)[] = [];
+        setMap($items, method, {
+          'data-a': 'after',
+          get 'data-b'() {
+            seen.push($items.eq(seen.length).attr('data-a'));
+            return 'b';
+          },
+        });
+        expect(seen).toEqual(['before', 'before']);
+      },
+    );
+
+    it.each(['attr', 'prop'] as const)(
+      '(map) : %s should set keys a getter adds on later elements',
+      (method) => {
+        const map: Record<string, string> = {
+          get 'data-a'() {
+            map['data-b'] = 'b';
+            return 'a';
+          },
+        };
+        const $items = $('li').slice(0, 2);
+        setMap($items, method, map);
+        expect(
+          $items.map((_, el) => $(el).attr('data-b') ?? '-').get(),
+        ).toEqual(['-', 'b']);
+      },
+    );
+
+    it.each(['attr', 'prop'] as const)(
+      '(map) : %s should skip keys a getter deletes',
+      (method) => {
+        const map: Record<string, string> = {
+          get 'data-a'() {
+            delete map['data-b'];
+            return 'a';
+          },
+          'data-b': 'b',
+        };
+        const $items = $('li').slice(0, 2);
+        setMap($items, method, map);
+        expect(
+          $items.map((_, el) => $(el).attr('data-b') ?? '-').get(),
+        ).toEqual(['-', '-']);
+      },
+    );
+
+    it.each(['attr', 'prop'] as const)(
+      '(map) : %s should check names a getter adds',
+      (method) => {
+        const map: Record<string, string> = {
+          'data-b': 'b',
+          get 'data-a'() {
+            delete map['data-b'];
+            map['a b'] = 'c';
+            return 'a';
+          },
+        };
+        const $items = $('li').slice(0, 2);
+        setMap($items, method, map);
+        expect($items.map((_, el) => $(el).attr('a b') ?? '-').get()).toEqual([
+          '-',
+          '-',
+        ]);
+      },
+    );
+
+    it.each(['attr', 'prop'] as const)(
+      '(map) : %s should leave elements a getter adds to the selection',
+      (method) => {
+        const [first, second] = $('li').toArray();
+        const $items = $(first);
+        setMap($items, method, {
+          get 'data-a'() {
+            if ($items.length === 1) Array.prototype.push.call($items, second);
+            return 'a';
+          },
+        });
+        expect($items).toHaveLength(2);
+        expect($(second).attr('data-a')).toBeUndefined();
+      },
+    );
 
     it('(key, value) : handle removed boolean attributes', () => {
       const $apple = $('.apple');
@@ -324,6 +481,11 @@ describe('$(...)', () => {
       checkbox.prop('nodeName', 'script');
       expect(checkbox.prop('tagName')).toBe('INPUT');
       expect(checkbox.attr('nodeName')).toBeUndefined();
+    });
+
+    it('(key, value) : should not set an invalid attribute name', () => {
+      checkbox.prop('a hidden', 'x');
+      expect(checkbox.attr('a hidden')).toBeUndefined();
     });
 
     it('(key, value) : should ignore empty collection', () => {
@@ -642,16 +804,16 @@ describe('$(...)', () => {
       expect(() => {
         a.data(4 as never, 'throw');
       }).not.toThrow();
-      expect(a.data('balls')).toStrictEqual('giandor');
-      expect(b.data('snack')).toStrictEqual('chocoletti');
+      expect(a.data('balls')).toBe('giandor');
+      expect(b.data('snack')).toBe('chocoletti');
     });
 
     it('(key, value) : should set data for all elements in the selection', () => {
       $('li').data('foo', 'bar');
 
-      expect($('li').eq(0).data('foo')).toStrictEqual('bar');
-      expect($('li').eq(1).data('foo')).toStrictEqual('bar');
-      expect($('li').eq(2).data('foo')).toStrictEqual('bar');
+      expect($('li').eq(0).data('foo')).toBe('bar');
+      expect($('li').eq(1).data('foo')).toBe('bar');
+      expect($('li').eq(2).data('foo')).toBe('bar');
     });
 
     it('should set data when the selection starts with a text node', () => {
@@ -696,7 +858,7 @@ describe('$(...)', () => {
 
       it('null', () => {
         const $el = cheerio('<div data-null="null">');
-        expect($el.data('null')).toBe(null);
+        expect($el.data('null')).toBeNull();
       });
 
       it('object', () => {
@@ -821,7 +983,7 @@ describe('$(...)', () => {
     });
     it('(invalid value): should only handle arrays when it has the attribute multiple', () => {
       const val = $('select#one').val([]);
-      expect(val).not.toBeUndefined();
+      expect(val).toBeDefined();
     });
     it('(value): on empty set should get `this`', () => {
       const $empty = $([]);
@@ -894,7 +1056,7 @@ describe('$(...)', () => {
 
     it('(key) : should remove a single attr', () => {
       const $fruits = $('#fruits');
-      expect($fruits.attr('id')).not.toBeUndefined();
+      expect($fruits.attr('id')).toBeDefined();
       $fruits.removeAttr('id');
       expect($fruits.attr('id')).toBeUndefined();
     });

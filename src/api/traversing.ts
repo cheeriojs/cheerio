@@ -14,6 +14,7 @@ import {
   isTag,
 } from 'domhandler';
 import * as domutils from 'domutils';
+
 import type { Cheerio } from '../cheerio.js';
 import { htmlUri } from '../constants.js';
 import { contains } from '../static.js';
@@ -111,7 +112,7 @@ function getScopeTest(
   const visited = new Set<AnyNode>();
   const inert = new Set<AnyNode>();
 
-  /** Selectors starting with a sibling combinator also search the siblings. */
+  // Selectors starting with a sibling combinator also search the siblings.
   function getRootSiblings() {
     const siblings = new Set<AnyNode>();
     for (const elem of elems) {
@@ -412,7 +413,7 @@ export const parents: <T extends AnyNode>(
     return matched;
   },
   uniqueSort,
-  // eslint-disable-next-line unicorn/no-array-reverse
+  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
   (elems) => elems.reverse(),
 );
 
@@ -441,7 +442,7 @@ export const parentsUntil: <T extends AnyNode>(
 ) => Cheerio<Element> = _matchUntil(
   ({ parent }) => (parent && !isDocument(parent) ? (parent as Element) : null),
   uniqueSort,
-  // eslint-disable-next-line unicorn/no-array-reverse
+  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
   (elems) => elems.reverse(),
 );
 
@@ -949,6 +950,7 @@ export function filter<T>(
  * @param xmlMode - Whether selector matching should use XML mode.
  * @param root - Optional document root used for selector matching.
  * @param options - Options used for selector matching.
+ * @returns The nodes that match the selector or predicate.
  */
 export function filterArray<T>(
   nodes: T[],
@@ -1090,7 +1092,6 @@ function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {
    * Not redundant: JavaScript callers pass string indices, and `eq('-1')`
    * would otherwise reach `self.length + i` as string concatenation.
    */
-  // eslint-disable-next-line unicorn/no-useless-coercion
   i = +i;
 
   const isZero = i === 0;
@@ -1254,11 +1255,10 @@ export function index<T extends AnyNode>(
     $haystack = this._make<AnyNode>(selectorOrNeedle);
     needle = this[0];
   } else {
-    // eslint-disable-next-line unicorn/no-this-assignment
-    $haystack = this;
     needle = isCheerio(selectorOrNeedle)
       ? selectorOrNeedle[0]
       : selectorOrNeedle;
+    return Array.prototype.indexOf.call(this, needle);
   }
 
   return Array.prototype.indexOf.call($haystack, needle);
