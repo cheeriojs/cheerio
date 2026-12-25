@@ -217,7 +217,9 @@ const disableInnerRedirects: undici.Dispatcher.DispatcherComposeInterceptor =
 /**
  * `fromURL` loads a document from a URL.
  *
- * By default, redirects are allowed and non-2xx responses are rejected.
+ * By default, redirects are allowed and non-2xx responses are rejected. Uses
+ * the global `undici` dispatcher when it supports origin-based routing and
+ * `compose`; otherwise falls back to a per-call `Agent`.
  *
  * @category Loading
  * @example
@@ -243,7 +245,16 @@ export async function fromURL(
   } = options;
   let undiciStream: Promise<undici.Dispatcher.StreamData<unknown>> | undefined;
 
-  const { errors, getGlobalDispatcher, interceptors } = await import('undici');
+  const {
+    Agent,
+    BalancedPool,
+    Client,
+    errors,
+    getGlobalDispatcher,
+    interceptors,
+    Pool,
+    RoundRobinPool,
+  } = await import('undici');
 
   // Add headers if none were supplied.
   const urlObject = typeof url === 'string' ? new URL(url) : url;
@@ -254,8 +265,27 @@ export async function fromURL(
     origin: urlObject.origin,
   };
 
+  /*
+   * Fixed-origin dispatchers (`Client`, `Pool`, `BalancedPool`,
+   * `RoundRobinPool`, and subclasses such as `H2CClient`, `MockClient`, and
+   * `MockPool`) ignore `opts.origin`, and untyped custom dispatchers may omit
+   * `compose`. Fall back to a per-call `Agent` so requests and cross-origin
+   * redirects always target the requested origin.
+   */
+  const globalDispatcher = getGlobalDispatcher();
+  const isFixedOriginDispatcher =
+    globalDispatcher instanceof Client ||
+    globalDispatcher instanceof Pool ||
+    globalDispatcher instanceof BalancedPool ||
+    globalDispatcher instanceof RoundRobinPool;
+  const scopedAgent =
+    isFixedOriginDispatcher || typeof globalDispatcher.compose !== 'function'
+      ? new Agent()
+      : undefined;
+  const dispatcher = scopedAgent ?? globalDispatcher;
+
   const promise = new Promise<CheerioAPI>((resolve, reject) => {
-    undiciStream = getGlobalDispatcher()
+    undiciStream = dispatcher
       .compose(
         disableInnerRedirects,
         interceptors.redirect({ maxRedirections: 5 }),
@@ -310,8 +340,13 @@ export async function fromURL(
       });
   });
 
-  // Let's make sure the request is completed before returning the promise.
-  await undiciStream;
-
-  return promise;
+  try {
+    // Let's make sure the request is completed before returning the promise.
+    await undiciStream;
+    return await promise;
+  } finally {
+    if (scopedAgent) {
+      await scopedAgent.close();
+    }
+  }
 }

@@ -2,8 +2,13 @@ import { createServer, type RequestListener, type Server } from 'node:http';
 import { Writable } from 'node:stream';
 import {
   Agent,
+  BalancedPool,
+  Client,
+  type Dispatcher,
   getGlobalDispatcher,
   interceptors,
+  Pool,
+  RoundRobinPool,
   setGlobalDispatcher,
 } from 'undici';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -359,6 +364,90 @@ describe('fromURL', () => {
     } finally {
       setGlobalDispatcher(originalDispatcher);
       await customDispatcher.close();
+    }
+  });
+
+  it.each([
+    ['Client', (origin: string) => new Client(origin)],
+    ['Pool', (origin: string) => new Pool(origin)],
+    ['BalancedPool', (origin: string) => new BalancedPool(origin)],
+    ['RoundRobinPool', (origin: string) => new RoundRobinPool(origin)],
+  ])(
+    'should not route to a fixed-origin global %s dispatcher',
+    async (_name, createDispatcher) => {
+      let wrongOriginHit = false;
+      const targetPort = await createTestServer(
+        'text/html',
+        '<p>target origin</p><a href="page">target</a>',
+      );
+      const originPort = await createTestServer(
+        'text/html',
+        '',
+        (_req, res) => {
+          res.writeHead(302, {
+            Location: `http://localhost:${targetPort}/final/path`,
+          });
+          res.end();
+        },
+      );
+      const wrongPort = await createTestServer(
+        'text/html',
+        '<p>wrong origin</p>',
+        (_req, res) => {
+          wrongOriginHit = true;
+          res.writeHead(200, { 'Content-Type': 'text/html' });
+          res.end('<p>wrong origin</p>');
+        },
+      );
+
+      const originalDispatcher = getGlobalDispatcher();
+      const fixedDispatcher = createDispatcher(`http://localhost:${wrongPort}`);
+      setGlobalDispatcher(fixedDispatcher);
+
+      try {
+        const $ = await cheerio.fromURL(`http://localhost:${originPort}/start`);
+
+        expect(wrongOriginHit).toBe(false);
+        expect($('p').text()).toBe('target origin');
+        expect($('a').prop('href')).toBe(
+          `http://localhost:${targetPort}/final/page`,
+        );
+      } finally {
+        setGlobalDispatcher(originalDispatcher);
+        await fixedDispatcher.close();
+      }
+    },
+  );
+
+  it('should fall back when the global dispatcher does not implement `compose`', async () => {
+    const targetPort = await createTestServer(
+      'text/html',
+      '<p>target origin</p><a href="page">target</a>',
+    );
+    const originPort = await createTestServer('text/html', '', (_req, res) => {
+      res.writeHead(302, {
+        Location: `http://localhost:${targetPort}/final/path`,
+      });
+      res.end();
+    });
+
+    const originalDispatcher = getGlobalDispatcher();
+    const minimalDispatcher = {
+      dispatch() {
+        throw new Error('Should not use compose-less dispatcher');
+      },
+    } as unknown as Dispatcher;
+    setGlobalDispatcher(minimalDispatcher);
+
+    try {
+      const $ = await cheerio.fromURL(`http://localhost:${originPort}/start`);
+
+      expect($('p').text()).toBe('target origin');
+      expect($('a').prop('href')).toBe(
+        `http://localhost:${targetPort}/final/page`,
+      );
+    } finally {
+      setGlobalDispatcher(originalDispatcher);
     }
   });
 });
