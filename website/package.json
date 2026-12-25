@@ -6,8 +6,7 @@
   "type": "module",
   "scripts": {
     "astro": "astro",
-    "build": "npm run build:api && astro build",
-    "build:api": "typedoc",
+    "build": "astro build",
     "check": "astro check",
     "dev": "astro dev",
     "preview": "astro preview",
@@ -40,9 +39,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "mdast-util-to-string": "^4.0.0",
-    "typedoc": "^0.28.20",
-    "typedoc-plugin-markdown": "^4.14.1",
-    "typedoc-plugin-mdn-links": "^5.1.1",
+    "typeref": "^0.5.0",
     "typescript": "^6.0.3"
   },
   "engines": {

@@ -14,11 +14,8 @@ interface Props {
 
 const { currentPath } = Astro.props;
 
-// Dynamically build API sub-pages from the content collection
-const allDocs = await getCollection('docs');
-const apiDocs = allDocs.filter(
-  (doc) => doc.id.startsWith('api/') && doc.id !== 'api/index',
-);
+// API pages, from the API collection
+const apiDocs = await getCollection('api');
 
 // Group by kind (directory name)
 const kindLabels: Record<string, string> = {
@@ -33,22 +30,13 @@ const kindOrder = ['classes', 'variables', 'functions', 'interfaces', 'types'];
 const apiGroups: ApiGroup[] = [];
 const groupedByKind = new Map<string, SidebarItem[]>();
 
-for (const doc of apiDocs) {
-  // id is lowercase (e.g. "api/functions/fromurl"); use filePath for proper casing
-  const parts = doc.id.replace(/^api\//, '').split('/');
+for (const { id, data } of apiDocs) {
+  // Declarations are at `<kind>/<name>`; skip the index and category pages.
+  const parts = id.split('/');
   if (parts.length !== 2) continue;
   const [kind] = parts;
-  // `filePath` keeps the declaration's casing, which `id` lowercases away.
-  const name = (doc.filePath ?? doc.id)
-    .split('/')
-    .pop()
-    ?.replace(/\.mdx?$/, '');
-  if (!name) continue;
   if (!groupedByKind.has(kind)) groupedByKind.set(kind, []);
-  groupedByKind.get(kind)!.push({
-    label: name,
-    href: `/docs/api/${kind}/${name.toLowerCase()}/`,
-  });
+  groupedByKind.get(kind)!.push({ label: data.name, href: data.href });
 }
 
 // Sort items within each group alphabetically
@@ -70,6 +58,12 @@ const isApiPage = currentPath.startsWith('/docs/api');
 const normalizedPath = currentPath.endsWith('/')
   ? currentPath
   : `${currentPath}/`;
+
+// A category of a class's members has its own page, below the class's.
+function ariaCurrent(href: string): 'page' | 'true' | undefined {
+  if (normalizedPath === href) return 'page';
+  return normalizedPath.startsWith(href) ? 'true' : undefined;
+}
 ---
 
 {/* ── Desktop sidebar ── */}
@@ -145,12 +139,10 @@ const normalizedPath = currentPath.endsWith('/')
               <li>
                 <a
                   href={item.href}
-                  aria-current={
-                    normalizedPath === item.href ? 'page' : undefined
-                  }
+                  aria-current={ariaCurrent(item.href)}
                   class:list={[
                     'block rounded-lg px-3 py-1.5 text-sm transition-all duration-150',
-                    normalizedPath === item.href
+                    ariaCurrent(item.href)
                       ? 'bg-primary/10 font-semibold text-primary border-l-2 border-primary'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100',
                   ]}
@@ -271,12 +263,10 @@ const normalizedPath = currentPath.endsWith('/')
               <li>
                 <a
                   href={item.href}
-                  aria-current={
-                    normalizedPath === item.href ? 'page' : undefined
-                  }
+                  aria-current={ariaCurrent(item.href)}
                   class:list={[
                     'block rounded-lg px-3 py-1.5 text-sm transition-all duration-150',
-                    normalizedPath === item.href
+                    ariaCurrent(item.href)
                       ? 'bg-primary/10 font-semibold text-primary border-l-2 border-primary'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100',
                   ]}
