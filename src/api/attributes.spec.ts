@@ -55,6 +55,16 @@ describe('$(...)', () => {
       expect(attr).toBe('autofocus');
     });
 
+    it('(valid key) : should keep the value of the enumerated `hidden` attribute', () => {
+      const $el = $(
+        '<div hidden="until-found"></div><div hidden></div><div></div>',
+      );
+
+      expect($el.eq(0).attr('hidden')).toBe('until-found');
+      expect($el.eq(1).attr('hidden')).toBe('hidden');
+      expect($el.eq(2).attr('hidden')).toBeUndefined();
+    });
+
     it('(key, value) : should set one attr', () => {
       const $pear = $('.pear').attr('id', 'pear');
       expect($('#pear')).toHaveLength(1);
@@ -438,6 +448,104 @@ describe('$(...)', () => {
       checkbox.prop('checked', true);
       expect(checkbox.prop('checked')).toBe(true);
       expect(checkbox.attr('checked')).toBe('checked');
+    });
+
+    it('(valid key) : should return the `until-found` state of `hidden`', () => {
+      const $el = $(
+        '<div hidden="until-found"></div><div hidden></div><div hidden=""></div><div></div>',
+      );
+
+      expect($el.eq(0).prop('hidden')).toBe('until-found');
+      expect($el.eq(1).prop('hidden')).toBe(true);
+      expect($el.eq(2).prop('hidden')).toBe(true);
+      expect($el.eq(3).prop('hidden')).toBe(false);
+    });
+
+    it('(valid key) : should match `until-found` without changing the attribute', () => {
+      const $el = $('<div hidden="Until-Found"></div>');
+
+      expect($el.prop('hidden')).toBe('until-found');
+      expect($el.attr('hidden')).toBe('until-found');
+    });
+
+    it('(key, value) : should set the `until-found` state of `hidden`', () => {
+      const $el = $('<div></div>');
+
+      $el.prop('hidden', 'until-found');
+      expect($el.prop('hidden')).toBe('until-found');
+      expect($el.attr('hidden')).toBe('until-found');
+
+      $el.prop('hidden', true);
+      expect($el.prop('hidden')).toBe(true);
+      expect($el.attr('hidden')).toBe('hidden');
+
+      $el.prop('hidden', false);
+      expect($el.prop('hidden')).toBe(false);
+      expect($el.attr('hidden')).toBeUndefined();
+    });
+
+    it('should use the attribute name as given for `HIDDEN`', () => {
+      const $el = $('<div></div>').attr('HIDDEN', '');
+
+      expect($el.attr('HIDDEN')).toBe('HIDDEN');
+      expect($el.prop('HIDDEN')).toBe(true);
+
+      $el.prop('HIDDEN', 'until-found');
+      expect($el.attr()).toEqual({ HIDDEN: 'until-found' });
+      expect($el.prop('HIDDEN')).toBe('until-found');
+
+      $el.prop('HIDDEN', true);
+      expect($el.attr()).toEqual({ HIDDEN: '' });
+
+      $el.prop('HIDDEN', false);
+      expect($el.attr()).toEqual({});
+    });
+
+    it('(key, value) : should normalize values when setting `hidden`', () => {
+      const $el = $('<div></div>');
+
+      $el.prop('hidden', 'UNTIL-FOUND');
+      expect($el.prop('hidden')).toBe('until-found');
+      expect($el.attr('hidden')).toBe('until-found');
+
+      $el.prop('hidden', 'false');
+      expect($el.prop('hidden')).toBe(true);
+      expect($el.attr('hidden')).toBe('hidden');
+    });
+
+    it('should recognize a boxed `until-found` string when setting `hidden`', () => {
+      const $el = $('<div></div>');
+
+      $el.prop({ hidden: Object('UNTIL-FOUND') as never });
+      expect($el.prop('hidden')).toBe('until-found');
+      expect($el.attr('hidden')).toBe('until-found');
+    });
+
+    it('should reject a symbol without changing `hidden`', () => {
+      const $el = $('<div hidden="until-found"></div>');
+
+      expect(() => $el.prop({ hidden: Symbol() as never })).toThrow(TypeError);
+      expect($el.attr('hidden')).toBe('until-found');
+    });
+
+    it.each([[''], [0], [Number.NaN], [null], [[]]])(
+      'should remove the `hidden` attribute when set to %o',
+      (hidden) => {
+        const $el = $('<div hidden></div>');
+
+        $el.prop({ hidden });
+        expect($el.prop('hidden')).toBe(false);
+        expect($el.attr('hidden')).toBeUndefined();
+      },
+    );
+
+    it("(bool) shouldn't treat `hidden` differently in XML mode", () => {
+      const $xml = $.load('<div hidden="until-found"/>', {
+        xml: true,
+      })('div');
+
+      expect($xml.attr('hidden')).toBe('until-found');
+      expect($xml.prop('hidden')).toBe('until-found');
     });
 
     it('(key, value) : should update namespace', () => {

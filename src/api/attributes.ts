@@ -15,9 +15,12 @@ import { camelCase, cssCase, domEach } from '../utils.js';
 const rspace = /\s+/;
 const dataAttrPrefix = 'data-';
 
-// Attributes that are booleans
+/*
+ * Attributes that are booleans. `hidden` is not one of them: it is an
+ * enumerated attribute, as `hidden="until-found"` is a state of its own.
+ */
 const rboolean =
-  /^(?:autofocus|autoplay|async|checked|controls|defer|disabled|hidden|loop|multiple|open|readonly|required|scoped|selected)$/i;
+  /^(?:autofocus|autoplay|async|checked|controls|defer|disabled|loop|multiple|open|readonly|required|scoped|selected)$/i;
 // Matches strings that look like JSON objects or arrays
 const rbrace = /^{[\s\S]*}$|^\[[\s\S]*]$/;
 
@@ -81,6 +84,13 @@ function getAttr(
   }
 
   if (Object.hasOwn(elem.attribs, name)) {
+    // `hidden` keeps reading like a boolean attribute, except for `until-found`.
+    if (!xmlMode && name.toLowerCase() === 'hidden') {
+      return elem.attribs[name].toLowerCase() === 'until-found'
+        ? 'until-found'
+        : name;
+    }
+
     // Get the (decoded) attribute
     return !xmlMode && rboolean.test(name) ? name : elem.attribs[name];
   }
@@ -300,12 +310,29 @@ function getProp(
   name: string,
   xmlMode?: boolean,
 ): string | undefined | boolean | Element[keyof Element] {
-  return name in el && name !== 'name' && name !== 'type'
-    ? // @ts-expect-error TS doesn't like us accessing the value directly here.
-      (el[name] as string | undefined)
-    : !xmlMode && rboolean.test(name)
-      ? getAttr(el, name, false) !== undefined
-      : getAttr(el, name, xmlMode);
+  if (name in el && name !== 'name' && name !== 'type') {
+    // @ts-expect-error TS doesn't like us accessing the value directly here.
+    return el[name] as string | undefined;
+  }
+
+  if (!xmlMode) {
+    if (rboolean.test(name)) return getAttr(el, name, false) !== undefined;
+
+    /*
+     * `hidden` is an enumerated attribute. The DOM returns the
+     * `until-found` state as a string, and `true` for the hidden state.
+     */
+    if (name.toLowerCase() === 'hidden') {
+      const value = getAttr(el, name, false);
+      return value === undefined
+        ? false
+        : value === 'until-found'
+          ? value
+          : true;
+    }
+  }
+
+  return getAttr(el, name, xmlMode);
 }
 
 /**
@@ -329,18 +356,28 @@ function setProp(
   if (name in el && name !== 'name' && name !== 'type') {
     // @ts-expect-error Overriding value
     el[name] = value;
-  } else {
-    setAttr(
-      el,
-      name,
-      !xmlMode && rboolean.test(name)
-        ? value
-          ? ''
-          : null
-        : `${value as string}`,
-      isValidName,
-    );
+    return;
   }
+
+  let written: string | null;
+  if (!xmlMode && name.toLowerCase() === 'hidden') {
+    // The DOM converts any other type to a string before it reads the state.
+    const state =
+      value == null || typeof value === 'boolean' || typeof value === 'number'
+        ? value
+        : `${value as string}`;
+    if (typeof state === 'string' && state.toLowerCase() === 'until-found') {
+      written = 'until-found';
+    } else {
+      written = state ? '' : null;
+    }
+  } else if (!xmlMode && rboolean.test(name)) {
+    written = value ? '' : null;
+  } else {
+    written = `${value as string}`;
+  }
+
+  setAttr(el, name, written, isValidName);
 }
 
 interface StyleProp {
