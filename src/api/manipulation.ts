@@ -786,7 +786,14 @@ export function wrapAll<T extends AnyNode>(
     if (isDocument(el)) return this;
     let wrap: Cheerio<AnyNode> = this._make(wrapped);
 
-    wrap = el.parent ? wrap.insertBefore(el) : wrap.remove();
+    if (!el.parent) {
+      wrap = wrap.remove();
+    } else if (containsCheck(wrap.toArray())(el)) {
+      wrap = this._make<AnyNode>([]);
+    } else {
+      // Insert a copy, so the wrapper stays empty and can be used again.
+      wrap = wrap.remove().clone().insertBefore(el);
+    }
 
     // If html is given as wrapper, wrap may contain text elements
     let elInsertLocation: Element | undefined;
@@ -901,22 +908,20 @@ export function insertAfter<T extends AnyNode>(
     target = this._make<AnyNode>(target);
   }
 
-  // Skip targets inside the selection: they would be removed with it.
+  // Skip detached targets, and targets inside the selection: they would be removed with it.
   const contains = containsCheck(this.toArray());
-  const targets = this._makeDomArray(target).filter((el) => !contains(el));
+  const targets = this._makeDomArray(target).filter(
+    (el) => el.parent && !contains(el),
+  );
   if (targets.length === 0) return this._make([]);
 
   this.remove();
 
-  const clones: T[] = [];
+  const inserted: T[] = [];
+  const lastIdx = targets.length - 1;
 
-  for (const el of targets) {
-    const clonedSelf = this.clone().toArray();
-    const { parent } = el;
-    if (!parent) {
-      continue;
-    }
-
+  for (const [i, el] of targets.entries()) {
+    const parent = el.parent!;
     const siblings: AnyNode[] = parent.children;
     const index = siblings.indexOf(el);
 
@@ -924,15 +929,16 @@ export function insertAfter<T extends AnyNode>(
     /* istanbul ignore next */
     if (index === -1) continue;
 
-    /*
-     * Add cloned `this` element(s) after target element. Fresh clones cannot
-     * contain `parent`.
-     */
-    uniqueSplice(siblings, index + 1, 0, clonedSelf, parent, true);
-    clones.push(...clonedSelf);
+    // Keep the original nodes for the last target, without duplicates.
+    const nodes =
+      i < lastIdx ? this.clone().toArray() : [...new Set(this.toArray())];
+
+    // Neither clones nor, as checked above, the originals contain `parent`.
+    uniqueSplice(siblings, index + 1, 0, nodes, parent, true);
+    inserted.push(...nodes);
   }
 
-  return this._make(clones);
+  return this._make(inserted);
 }
 
 /**
@@ -1014,24 +1020,20 @@ export function insertBefore<T extends AnyNode>(
   this: Cheerio<T>,
   target: BasicAcceptedElems<AnyNode>,
 ): Cheerio<T> {
-  // Skip targets inside the selection: they would be removed with it.
+  // Skip detached targets, and targets inside the selection: they would be removed with it.
   const contains = containsCheck(this.toArray());
   const targetArr = this._make<AnyNode>(target).filter(
-    (_, el) => !contains(el),
+    (_, el) => el.parent !== null && !contains(el),
   );
   if (targetArr.length === 0) return this._make([]);
 
   this.remove();
 
-  const clones: T[] = [];
+  const inserted: T[] = [];
+  const lastIdx = targetArr.length - 1;
 
-  domEach(targetArr, (el) => {
-    const clonedSelf = this.clone().toArray();
-    const { parent } = el;
-    if (!parent) {
-      return;
-    }
-
+  domEach(targetArr, (el, i) => {
+    const parent = el.parent!;
     const siblings: AnyNode[] = parent.children;
     const index = siblings.indexOf(el);
 
@@ -1039,15 +1041,16 @@ export function insertBefore<T extends AnyNode>(
     /* istanbul ignore next */
     if (index === -1) return;
 
-    /*
-     * Add cloned `this` element(s) after target element. Fresh clones cannot
-     * contain `parent`.
-     */
-    uniqueSplice(siblings, index, 0, clonedSelf, parent, true);
-    clones.push(...clonedSelf);
+    // Keep the original nodes for the last target, without duplicates.
+    const nodes =
+      i < lastIdx ? this.clone().toArray() : [...new Set(this.toArray())];
+
+    // Neither clones nor, as checked above, the originals contain `parent`.
+    uniqueSplice(siblings, index, 0, nodes, parent, true);
+    inserted.push(...nodes);
   });
 
-  return this._make(clones);
+  return this._make(inserted);
 }
 
 /**
