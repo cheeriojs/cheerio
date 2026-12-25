@@ -388,6 +388,11 @@ async function fetchOpenCollectiveSponsors(): Promise<FetchedSponsor[]> {
   >();
 
   for (const order of cancelledNodes) {
+    // A missing order could still be paid for, so don't drop it silently.
+    if (order === null) {
+      throw new Error('A cancelled Open Collective order is missing.');
+    }
+
     if (!hasAccount(order)) {
       continue;
     }
