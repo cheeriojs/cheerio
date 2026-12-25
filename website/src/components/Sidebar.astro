@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 
+import SidebarLinks from '@/components/SidebarLinks.astro';
 import { type SidebarItem, sidebar } from '@/lib/docs-nav';
 
 interface ApiGroup {
@@ -27,21 +28,35 @@ const kindLabels: Record<string, string> = {
 };
 const kindOrder = ['classes', 'variables', 'functions', 'interfaces', 'types'];
 
+const byLabel = (a: SidebarItem, b: SidebarItem) =>
+  a.label.localeCompare(b.label);
+
 const apiGroups: ApiGroup[] = [];
 const groupedByKind = new Map<string, SidebarItem[]>();
 
 for (const { id, data } of apiDocs) {
-  // Declarations are at `<kind>/<name>`; skip the index and category pages.
+  // Declarations are at `<kind>/<name>`, their categories' pages below them.
   const parts = id.split('/');
   if (parts.length !== 2) continue;
   const [kind] = parts;
   if (!groupedByKind.has(kind)) groupedByKind.set(kind, []);
-  groupedByKind.get(kind)!.push({ label: data.name, href: data.href });
+  const categories = apiDocs
+    .filter((doc) => doc.id.startsWith(`${id}/`))
+    .map((doc) => ({
+      label: doc.data.category ?? doc.data.title,
+      href: doc.data.href,
+    }))
+    .toSorted(byLabel);
+  groupedByKind.get(kind)!.push({
+    label: data.name,
+    href: data.href,
+    items: categories.length > 0 ? categories : undefined,
+  });
 }
 
 // Sort items within each group alphabetically
 for (const items of groupedByKind.values()) {
-  items.sort((a, b) => a.label.localeCompare(b.label));
+  items.sort(byLabel);
 }
 
 // Build ordered groups
@@ -58,12 +73,6 @@ const isApiPage = currentPath.startsWith('/docs/api');
 const normalizedPath = currentPath.endsWith('/')
   ? currentPath
   : `${currentPath}/`;
-
-// A category of a class's members has its own page, below the class's.
-function ariaCurrent(href: string): 'page' | 'true' | undefined {
-  if (normalizedPath === href) return 'page';
-  return normalizedPath.startsWith(href) ? 'true' : undefined;
-}
 ---
 
 {/* ── Desktop sidebar ── */}
@@ -134,24 +143,7 @@ function ariaCurrent(href: string): 'page' | 'true' | undefined {
             </svg>
             {group.title}
           </summary>
-          <ul class="mt-1 space-y-0.5 pl-2">
-            {group.items.map((item) => (
-              <li>
-                <a
-                  href={item.href}
-                  aria-current={ariaCurrent(item.href)}
-                  class:list={[
-                    'block rounded-lg px-3 py-1.5 text-sm transition-all duration-150',
-                    ariaCurrent(item.href)
-                      ? 'bg-primary/10 font-semibold text-primary border-l-2 border-primary'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100',
-                  ]}
-                >
-                  {item.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+          <SidebarLinks items={group.items} currentPath={normalizedPath} />
         </details>
       ))}
     </div>
@@ -258,24 +250,7 @@ function ariaCurrent(href: string): 'page' | 'true' | undefined {
             </svg>
             {group.title}
           </summary>
-          <ul class="mt-1 space-y-0.5 pl-2">
-            {group.items.map((item) => (
-              <li>
-                <a
-                  href={item.href}
-                  aria-current={ariaCurrent(item.href)}
-                  class:list={[
-                    'block rounded-lg px-3 py-1.5 text-sm transition-all duration-150',
-                    ariaCurrent(item.href)
-                      ? 'bg-primary/10 font-semibold text-primary border-l-2 border-primary'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100',
-                  ]}
-                >
-                  {item.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+          <SidebarLinks items={group.items} currentPath={normalizedPath} />
         </details>
       ))}
     </div>
@@ -283,6 +258,17 @@ function ariaCurrent(href: string): 'page' | 'true' | undefined {
 </aside>
 
 <script>
+  // Scroll a sidebar, but not the page, to the current page's link if it is
+  // out of view. Hidden sidebars have no size, so nothing is out of view.
+  function revealCurrentPage(nav: Element | null | undefined) {
+    const link = nav?.querySelector('[aria-current="page"]');
+    if (!nav || !link) return;
+    const view = nav.getBoundingClientRect();
+    const { top, bottom } = link.getBoundingClientRect();
+    if (top >= view.top && bottom <= view.bottom) return;
+    nav.scrollTop += (top + bottom - view.top - view.bottom) / 2;
+  }
+
   // Sidebar drawer — re-bind after each View Transition navigation.
   // Use a global guard to ensure the swap listener is registered only once.
   // Use .onclick assignment instead of addEventListener to de-dupe handlers.
@@ -296,6 +282,7 @@ function ariaCurrent(href: string): 'page' | 'true' | undefined {
       if (!overlay || !drawer) return;
       overlay.classList.remove('hidden');
       drawer.classList.remove('hidden');
+      revealCurrentPage(drawer.querySelector('nav'));
       // oxlint-disable-next-line no-unused-expressions -- Flush layout so the drawer has an offscreen starting position before the transition to translate-x-0.
       drawer.offsetHeight;
       drawer.classList.remove('-translate-x-full');
@@ -319,6 +306,8 @@ function ariaCurrent(href: string): 'page' | 'true' | undefined {
     if (openBtn) openBtn.onclick = openDrawer;
     if (closeBtn) closeBtn.onclick = closeDrawer;
     if (overlay) overlay.onclick = closeDrawer;
+
+    revealCurrentPage(document.querySelector('aside nav'));
   }
 
   initSidebarDrawer();
