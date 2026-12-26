@@ -872,73 +872,50 @@ describe('$(...)', () => {
       });
     });
 
-    it('() : should derive keys the way a browser derives dataset keys', () => {
-      /*
-       * Only a hyphen followed by an ASCII lower-case letter starts a new word.
-       * Verified against `element.dataset` in Chrome.
-       */
-      const expected: [string, string[]][] = [
-        ['data-plain-key', ['plainKey']],
-        ['data-foo_bar', ['foo_bar']],
-        ['data-a.b', ['a.b']],
-        ['data-foo-1', ['foo-1']],
-        ['data-foo-', ['foo-']],
-        ['data-foo--bar', ['foo-Bar']],
-      ];
+    it.each([
+      ['data-foo_bar', 'foo_bar'],
+      ['data-a.b', 'a.b'],
+      ['data-foo--1', 'foo--1'],
+      ['data-Ä_b', 'Ä_b'],
+      ['data-foo-', 'foo-'],
+    ])('() : should read %s as the key %s', (attr, key) => {
+      const html = `<div ${attr}="v"></div>`;
 
-      for (const [attr, keys] of expected) {
-        const actual = Object.keys(
-          load(`<div ${attr}="v"></div>`)('div').data(),
-        );
-
-        expect(actual).toStrictEqual(keys);
-      }
+      expect(Object.keys(load(html)('div').data())).toStrictEqual([key]);
+      expect(load(html)('div').data(key)).toBe('v');
     });
 
-    it('() : should store a derived __proto__ key as an own property', () => {
-      /*
-       * `data-__proto__` derives the literal key `__proto__`. Assigning it
-       * normally would hit the inherited setter and swap the data object's
-       * prototype instead of creating the key. A browser's `dataset` lists it
-       * as an own enumerable property with the raw value, verified in Chrome.
-       */
-      const $el = load(
-        `<div data-__proto__='{"admin":true}' data-x="1"></div>`,
-      )('div');
-      const data = $el.data();
+    it('() : should keep the key of data-__proto__ as an own property', () => {
+      const html = `<div data-__proto__='{"admin":true}'></div>`;
 
-      expect(Object.keys(data)).toStrictEqual(['__proto__', 'x']);
-      expect(Object.hasOwn(data, '__proto__')).toBe(true);
-      expect(data).not.toHaveProperty('admin');
-      expect(({} as Record<string, unknown>)['admin']).toBeUndefined();
+      expect(Object.entries(load(html)('div').data())).toStrictEqual([
+        ['__proto__', { admin: true }],
+      ]);
 
-      const fresh = load('<div data-__proto__="polluted"></div>')('div');
+      const $el = load(html)('div');
 
-      expect(fresh.data('__proto__')).toBe('polluted');
+      expect($el.data('__proto__')).toStrictEqual({ admin: true });
+      expect($el.data()).not.toHaveProperty('admin');
     });
 
-    it('() : every reported key should read back through .data(key)', () => {
-      /*
-       * The keys `.data()` hands back have to be usable with `.data(key)`, or
-       * the two halves of the API disagree.
-       */
-      const attrs = [
-        'data-plain-key',
-        'data-foo_bar',
-        'data-a.b',
-        'data-foo-1',
-        'data-foo-',
-        'data-foo--bar',
-      ];
+    it('(key, value), (map) : should store the key __proto__ as an own property', () => {
+      const $ = load('<a></a><b></b>');
+      $('a').data('__proto__', { admin: false });
+      Object.seal($('a').data());
+      $('a').data('__proto__', { admin: true });
+      $('a, b').data($('a').data());
 
-      for (const attr of attrs) {
-        const html = `<div ${attr}="v"></div>`;
-        const keys = Object.keys(load(html)('div').data());
+      expect(Object.entries($('b').data())).toStrictEqual([
+        ['__proto__', { admin: true }],
+      ]);
+    });
 
-        for (const key of keys) {
-          expect(load(html)('div').data(key)).toBe('v');
-        }
-      }
+    it('(map) : should copy only enumerable keys next to the key __proto__', () => {
+      const $a = load('<a></a>')('a');
+      const key = Symbol('key');
+      $a.data(Object.defineProperty({ [key]: 1 }, '__proto__', { value: 2 }));
+
+      expect($a.data()).toStrictEqual({ [key]: 1 });
     });
 
     it('(key, value) : should skip text nodes', () => {

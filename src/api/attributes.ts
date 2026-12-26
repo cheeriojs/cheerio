@@ -8,12 +8,15 @@ import { type AnyNode, type Element, isDocument, isTag } from 'domhandler';
 import { innerText, textContent } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
-import { htmlUri } from '../constants.js';
+import { asciiUppercase, htmlUri } from '../constants.js';
 import { text } from '../static.js';
-import { camelCase, cssCase, domEach } from '../utils.js';
+import { domEach } from '../utils.js';
+import { setOwnValue } from './own-property.js';
 
 const rspace = /\s+/;
 const dataAttrPrefix = 'data-';
+/** In `dataset` keys, a hyphen followed by an ASCII lowercase letter. */
+const rdashAlpha = /-([a-z])/g;
 
 // Attributes that are booleans
 const rboolean =
@@ -655,33 +658,20 @@ function setData(
 ) {
   elem.data ??= {};
 
-  if (typeof name === 'object') Object.assign(elem.data, name);
-  else if (typeof name === 'string' && value !== undefined) {
-    elem.data[name] = value;
+  if (typeof name === 'object') {
+    if (Object.hasOwn(name, '__proto__')) {
+      // `Object.assign()` would replace the prototype.
+      for (const key of Reflect.ownKeys(name) as string[]) {
+        if (Object.prototype.propertyIsEnumerable.call(name, key)) {
+          setOwnValue(elem.data, key, name[key]);
+        }
+      }
+    } else {
+      Object.assign(elem.data, name);
+    }
+  } else if (typeof name === 'string' && value !== undefined) {
+    setOwnValue(elem.data, name, value);
   }
-}
-
-/**
- * Store a parsed data value as an own property, so a derived key such as
- * `__proto__` from `data-__proto__` cannot reach the inherited setter and
- * change the object's prototype. A browser's `dataset` exposes that key as an
- * own enumerable property too.
- *
- * @param data - The data store to write to.
- * @param key - The derived dataset key.
- * @param value - The parsed value.
- */
-function setDataValue(
-  data: Record<string, unknown>,
-  key: string,
-  value: unknown,
-): void {
-  Object.defineProperty(data, key, {
-    value,
-    writable: true,
-    enumerable: true,
-    configurable: true,
-  });
 }
 
 /**
@@ -701,10 +691,14 @@ function readAllData(el: DataElement): unknown {
       continue;
     }
 
-    const jsName = camelCase(domName.slice(dataAttrPrefix.length));
+    const jsName = domName
+      .slice(dataAttrPrefix.length)
+      .replace(rdashAlpha, (_, letter: string) => letter.toUpperCase());
 
     if (!Object.hasOwn(data, jsName)) {
-      setDataValue(data, jsName, parseDataValue(domValue));
+      // `data-__proto__` gives the key `__proto__`, which a browser's `dataset`
+      // also has as an own enumerable property.
+      setOwnValue(data, jsName, parseDataValue(domValue));
     }
   }
 
@@ -721,7 +715,10 @@ function readAllData(el: DataElement): unknown {
  * @returns The data attribute's value.
  */
 function readData(el: DataElement, name: string): unknown {
-  const domName = dataAttrPrefix + cssCase(name);
+  // The reverse of `readAllData()`: only ASCII capitals stand for a hyphen.
+  const domName =
+    dataAttrPrefix +
+    name.replace(asciiUppercase, (letter) => `-${letter.toLowerCase()}`);
   const data = (el.data ??= {});
 
   if (Object.hasOwn(data, name)) {
@@ -729,8 +726,9 @@ function readData(el: DataElement, name: string): unknown {
   }
 
   if (Object.hasOwn(el.attribs, domName)) {
-    setDataValue(data, name, parseDataValue(el.attribs[domName]));
-    return data[name];
+    const value = parseDataValue(el.attribs[domName]);
+    setOwnValue(data, name, value);
+    return value;
   }
 
   return;
@@ -852,8 +850,7 @@ export function data<T extends AnyNode>(
   if (name != null && (typeof name === 'object' || value !== undefined)) {
     return domEach(this, (el) => {
       if (isTag(el)) {
-        if (typeof name === 'object') setData(el, name);
-        else setData(el, name, value);
+        setData(el, name, value);
       }
     });
   }
