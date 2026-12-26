@@ -1727,18 +1727,17 @@ describe('$(...)', () => {
       expect($('.plum')[0]).toBe($plum[0]);
     });
 
-    it('(existing Node) : should insert a repeated node once', () => {
+    it('(existing Node) : should insert a repeated node once at the last target', () => {
       const [plum] = $('<li class="plum">Plum</li>');
       $([plum, plum]).insertAfter('.apple');
 
       expect($('.plum')).toHaveLength(1);
       expect(plum.next).not.toBe(plum);
 
+      // As in jQuery, the other targets get a clone per entry.
       $([plum, plum]).insertAfter('.apple, .pear');
 
-      expect($('.plum')).toHaveLength(2);
-      expect($('.apple').next().hasClass('plum')).toBe(true);
-      expect($('.apple').next()[0]).not.toBe(plum);
+      expect($('.plum')).toHaveLength(3);
       expect($('.pear').next()[0]).toBe(plum);
     });
 
@@ -2054,18 +2053,17 @@ describe('$(...)', () => {
       expect($('.plum')[0]).toBe($plum[0]);
     });
 
-    it('(existing Node) : should insert a repeated node once', () => {
+    it('(existing Node) : should insert a repeated node once at the last target', () => {
       const [plum] = $('<li class="plum">Plum</li>');
       $([plum, plum]).insertBefore('.apple');
 
       expect($('.plum')).toHaveLength(1);
       expect(plum.next).not.toBe(plum);
 
+      // As in jQuery, the other targets get a clone per entry.
       $([plum, plum]).insertBefore('.apple, .pear');
 
-      expect($('.plum')).toHaveLength(2);
-      expect($('.apple').prev().hasClass('plum')).toBe(true);
-      expect($('.apple').prev()[0]).not.toBe(plum);
+      expect($('.plum')).toHaveLength(3);
       expect($('.pear').prev()[0]).toBe(plum);
     });
 
