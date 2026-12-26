@@ -135,6 +135,16 @@ describe('$(...)', () => {
           },
         },
         {
+          name: 'inside double-quoted strings',
+          style: 'content: "a; b: c"; width: 1px',
+          expected: { content: '"a; b: c"', width: '1px' },
+        },
+        {
+          name: 'inside single-quoted strings',
+          style: "content: 'a; b: c'; width: 1px",
+          expected: { content: "'a; b: c'", width: '1px' },
+        },
+        {
           name: 'at escaped quotes inside strings',
           style: String.raw`content: 'it\'s; a: b'; width: 1px`,
           expected: { content: String.raw`'it\'s; a: b'`, width: '1px' },

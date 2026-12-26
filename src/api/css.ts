@@ -220,6 +220,9 @@ const rCssRun = new RegExp(
   'iy',
 );
 
+/** What can hide a semicolon: quotes, escapes, comments, and parentheses. */
+const rHidesSemicolon = /["'\\]|\/\*|\([^();]*[;(]/;
+
 /**
  * Split a `style` attribute into declarations at the semicolons outside
  * strings, comments and parentheses.
@@ -228,6 +231,10 @@ const rCssRun = new RegExp(
  * @returns The individual declarations.
  */
 function splitDeclarations(styles: string): string[] {
+  if (!(styles.includes(';') && rHidesSemicolon.test(styles))) {
+    return styles.split(';');
+  }
+
   const declarations: string[] = [];
   let depth = 0;
   let start = 0;
