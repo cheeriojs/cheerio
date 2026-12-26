@@ -351,7 +351,9 @@ interface StyleProp {
 /**
  * Get a string representation of the element.
  *
- * @param name Name of the property.
+ * @param name - Name of the property.
+ * @returns The first node's text or HTML, `null` if it has no HTML, or
+ *   `undefined` for an empty selection.
  */
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
