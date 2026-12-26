@@ -185,128 +185,67 @@ function stringify(obj: Record<string, string>): string {
   );
 }
 
+const cssWhitespace = String.raw`(?:\r\n|[\t\n\f\r ])`;
+const hexEscape = String.raw`\\[\da-f]{1,6}${cssWhitespace}?`;
 /**
- * Whether a code point can be part of a CSS identifier.
+ * A letter of `url`, plain or escaped, as itself or by its code point.
  *
- * @param char - The character to check.
- * @returns Whether the character is an identifier code point.
+ * @param letter - The letter.
+ * @param hex - Its code point in hex, matching either case.
+ * @returns The pattern.
  */
-function isIdentChar(char: string): boolean {
-  const code = char.charCodeAt(0);
-  return (
-    code >= 0x80 || // Non-ASCII is always an identifier code point in CSS.
-    (code >= 0x30 && code <= 0x39) ||
-    (code >= 0x41 && code <= 0x5a) ||
-    (code >= 0x61 && code <= 0x7a) ||
-    char === '-' ||
-    char === '_' ||
-    char === '\\'
-  );
-}
+const urlLetter = (letter: string, hex: string) =>
+  String.raw`(?:${letter}|\\(?:0{0,4}${hex}${cssWhitespace}?|${letter}))`;
+/** The name `url`, any of whose letters may be escaped. */
+const urlName =
+  urlLetter('u', '[57]5') + urlLetter('r', '[57]2') + urlLetter('l', '[46]c');
 
 /**
- * Split a `style` attribute into individual declarations. Semicolons inside
- * quoted strings, comments, or parentheses (as in
- * `url("data:image/svg+xml;utf8,...")`) do not terminate a declaration.
+ * CSS from one `;`, `(` or `)` to the next, read token by token so that strings,
+ * comments and unquoted `url()` arguments hide them. An unescaped newline ends
+ * a string. Names are read whole, so `myurl(` is no URL; `#` and `@` start hash
+ * and at-keyword tokens, and `<!--` is a CDO token that ends the name before it.
+ * A run may end early: without a limit, V8 throws after some million tokens.
+ */
+const rCssRun = new RegExp(
+  `[;()]?(?:${[
+    String.raw`"(?:[^"\\\n\f\r]+|${hexEscape}|\\(?:\r\n|[^]))*"?`,
+    String.raw`'(?:[^'\\\n\f\r]+|${hexEscape}|\\(?:\r\n|[^]))*'?`,
+    String.raw`/\*[^]*?(?:\*/|$)`,
+    '<!--',
+    String.raw`${urlName}\((?![\t\n\f\r ]*["'])(?:[^\\)]+|\\[^])*\)?`,
+    String.raw`(?:[-\w\0#@\u0080-\uFFFF]|${hexEscape}|\\[^\n\f\r])+`,
+    '[^;()]',
+  ].join('|')}){0,1000}`,
+  'iy',
+);
+
+/**
+ * Split a `style` attribute into declarations at the semicolons outside
+ * strings, comments and parentheses.
  *
  * @param styles - Styles to be split.
  * @returns The individual declarations.
  */
 function splitDeclarations(styles: string): string[] {
   const declarations: string[] = [];
-
-  let quote: string | undefined;
-  let url = false;
   let depth = 0;
   let start = 0;
 
-  for (let i = 0; i < styles.length; i++) {
-    const char = styles[i];
-
-    if (url) {
-      /*
-       * Inside an unquoted url() token, content is consumed raw until the
-       * closing parenthesis; comments and quotes are not recognized there.
-       */
-      if (char === '\\') {
-        i++; // Skip the escaped character.
-      } else if (char === ')') {
-        url = false;
-      }
-
-      continue;
-    }
-
-    if (quote !== undefined) {
-      if (char === '\\') {
-        i++; // Skip the escaped character.
-      } else if (
-        char === quote ||
-        /*
-         * An unescaped newline ends a (bad) string per CSS Syntax; later
-         * declarations must not be swallowed into it.
-         */
-        ['\n', '\r', '\f'].includes(char)
-      ) {
-        quote = undefined;
-      }
-
-      continue;
-    }
-
-    if (char === '\\') {
-      i++; // Skip escaped characters outside of quotes, such as `\\;`.
-      continue;
-    }
-
-    if (char === '/' && styles[i + 1] === '*') {
-      // Skip CSS comments; they may contain semicolons.
-      const end = styles.indexOf('*/', i + 2);
-      i = end === -1 ? styles.length : end + 1;
-      continue;
-    }
-
-    if (char === '"' || char === "'") {
-      quote = char;
-      continue;
-    }
-
-    if (char === '(') {
-      /*
-       * `url(` directly after the identifier `url` starts an unquoted URL
-       * token unless its argument is quoted.
-       */
-      if (
-        i >= 3 &&
-        ['u', 'U'].includes(styles[i - 3]) &&
-        ['r', 'R'].includes(styles[i - 2]) &&
-        ['l', 'L'].includes(styles[i - 1]) &&
-        (i === 3 || !isIdentChar(styles[i - 4]))
-      ) {
-        let j = i + 1;
-
-        while (j < styles.length && [' ', '\t', '\n', '\r', '\f'].includes(styles[j])) {
-          j++;
-        }
-
-        if (styles[j] !== '"' && styles[j] !== "'") {
-          url = true;
-          continue;
-        }
-      }
-
-      depth++;
-      continue;
-    }
-
-    if (char === ')') {
-      if (depth > 0) depth--;
-      continue;
-    }
-
-    if (char === ';' && depth === 0) {
+  for (let i = 0; i < styles.length; i = rCssRun.lastIndex) {
+    if (styles[i] === '(') depth++;
+    if (styles[i] === ')' && depth > 0) depth--;
+    if (styles[i] === ';' && depth === 0) {
       declarations.push(styles.slice(start, i));
       start = i + 1;
+    }
+
+    rCssRun.lastIndex = i;
+    try {
+      rCssRun.test(styles);
+    } catch {
+      // V8 throws for one token of some million characters or escapes.
+      return styles.split(';');
     }
   }
 
