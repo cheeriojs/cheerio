@@ -529,7 +529,6 @@ export function prop<T extends AnyNode>(
         const prop = el.attribs?.[name];
 
         if (
-          typeof URL !== 'undefined' &&
           (name === 'href' ? hrefTags : srcTags).has(el.tagName) &&
           prop !== undefined &&
           this.options.baseURI
