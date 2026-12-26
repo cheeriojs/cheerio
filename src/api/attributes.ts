@@ -12,12 +12,7 @@ import { htmlUri } from '../constants.js';
 import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
-/*
- * The class attribute is split on ASCII whitespace, per the HTML spec.
- * `\s` is wider than that: it also matches a vertical tab, a non-breaking
- * space and the Unicode space separators, none of which a browser treats as
- * a boundary.
- */
+/** Class names are separated by ASCII whitespace only, as in HTML. */
 const rspace = /[\t\n\f\r ]+/;
 const dataAttrPrefix = 'data-';
 
@@ -970,6 +965,24 @@ function removeAttribute(elem: Element, name: string) {
 }
 
 /**
+ * Removes ASCII whitespace from both ends. Unlike `trim()`, this keeps a
+ * non-breaking space, which can be part of a class name.
+ *
+ * @param str - String to trim.
+ * @returns The trimmed string.
+ */
+function trimAscii(str: string): string {
+  // Most names need no trimming.
+  if (str.charCodeAt(0) > 32 && str.charCodeAt(str.length - 1) > 32) return str;
+
+  let start = 0;
+  let end = str.length;
+  while (start < end && rspace.test(str[start])) start++;
+  while (start < end && rspace.test(str[end - 1])) end--;
+  return str.slice(start, end);
+}
+
+/**
  * Splits a space-separated list of names to individual names.
  *
  * @category Attributes
@@ -977,11 +990,7 @@ function removeAttribute(elem: Element, name: string) {
  * @returns - Split names.
  */
 function splitNames(names?: string): string[] {
-  if (!names) return [];
-  // ASCII-only trim: String.prototype.trim also strips a non-breaking space
-  // and the Unicode space separators, which are part of a class name here.
-  const trimmed = names.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
-  return trimmed ? trimmed.split(rspace) : [];
+  return names ? trimAscii(names).split(rspace) : [];
 }
 
 /**
@@ -1126,9 +1135,17 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
         if (!setClass.includes(` ${appendClass}`)) setClass += appendClass;
       }
 
-      setAttr(el, 'class', setClass.trim());
+      // If `trim()` removes only the padding, there is nothing left to trim.
+      const trimmed = setClass.trim();
+      setAttr(
+        el,
+        'class',
+        trimmed.length === setClass.length - 2
+          ? trimmed
+          : trimAscii(setClass.slice(1, -1)),
+      );
     } else {
-      setAttr(el, 'class', classNames.join(' ').trim());
+      setAttr(el, 'class', trimAscii(classNames.join(' ')));
     }
   }
 
