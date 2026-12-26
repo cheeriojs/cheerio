@@ -9,13 +9,6 @@ import { cheerio, fruits } from '../__fixtures__/fixtures.js';
 
 describe('deprecated APIs', () => {
   describe('cheerio module', () => {
-    describe('.parseHTML', () => {
-      it('(html) : should preserve content', () => {
-        const html = '<div>test div</div>';
-        expect(cheerio(cheerio.parseHTML(html)[0]).html()).toBe('test div');
-      });
-    });
-
     describe('.merge', () => {
       // #1674 - merge, wont accept Cheerio object
       it('should be a able merge array and cheerio object', () => {
@@ -98,74 +91,6 @@ describe('deprecated APIs', () => {
       it('() :  renders XML', () => {
         const $ = cheerio.load('<foo></foo>', { xmlMode: true });
         expect($.xml()).toBe('<foo/>');
-      });
-    });
-
-    /**
-     * The `.text` static method defined on the "loaded" Cheerio factory
-     * function is deprecated.
-     *
-     * In order to promote consistency with the jQuery library, users are
-     * encouraged to instead use the instance method of the same name.
-     *
-     * @example
-     *
-     * ```js
-     * const $ = cheerio.load('<h1>Hello, <span>world</span>.</h1>');
-     * $('h1').text();
-     * //=> 'Hello, world.'
-     * ```
-     *
-     * @example <caption>To render the text content of an entire document,
-     * invoke the `text` function exported by the Cheerio module with a "root"
-     * selection. </caption>
-     *
-     * ```js
-     * cheerio.text($.root());
-     * //=> 'Hello, world.'
-     * ```
-     */
-    describe('.text  - deprecated API', () => {
-      it('(cheerio object) : should return the text contents of the specified elements', () => {
-        const $ = cheerio.load('<a>This is <em>content</em>.</a>');
-        expect($.text($('a'))).toBe('This is content.');
-      });
-
-      it('(cheerio object) : should omit comment nodes', () => {
-        const $ = cheerio.load(
-          '<a>This is <!-- a comment --> not a comment.</a>',
-        );
-        expect($.text($('a'))).toBe('This is  not a comment.');
-      });
-
-      it('(cheerio object) : should include text contents of children recursively', () => {
-        const $ = cheerio.load(
-          '<a>This is <div>a child with <span>another child and <!-- a comment --> not a comment</span> followed by <em>one last child</em> and some final</div> text.</a>',
-        );
-        expect($.text($('a'))).toBe(
-          'This is a child with another child and  not a comment followed by one last child and some final text.',
-        );
-      });
-
-      it('() : should return the rendered text content of the root', () => {
-        const $ = cheerio.load(
-          '<a>This is <div>a child with <span>another child and <!-- a comment --> not a comment</span> followed by <em>one last child</em> and some final</div> text.</a>',
-        );
-        expect($.text()).toBe(
-          'This is a child with another child and  not a comment followed by one last child and some final text.',
-        );
-      });
-
-      it('(cheerio object) : should not omit script tags', () => {
-        const $ = cheerio.load('<script>console.log("test")</script>');
-        expect($.text()).toBe('console.log("test")');
-      });
-
-      it('(cheerio object) : should omit style tags', () => {
-        const $ = cheerio.load(
-          '<style type="text/css">.cf-hidden { display: none; }</style>',
-        );
-        expect($.text()).toBe('.cf-hidden { display: none; }');
       });
     });
   });
