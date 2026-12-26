@@ -1737,6 +1737,9 @@ describe('$(...)', () => {
       $([plum, plum]).insertAfter('.apple, .pear');
 
       expect($('.plum')).toHaveLength(2);
+      expect($('.apple').next().hasClass('plum')).toBe(true);
+      expect($('.apple').next()[0]).not.toBe(plum);
+      expect($('.pear').next()[0]).toBe(plum);
     });
 
     it('(elem) : should handle if removed', () => {
@@ -2061,6 +2064,9 @@ describe('$(...)', () => {
       $([plum, plum]).insertBefore('.apple, .pear');
 
       expect($('.plum')).toHaveLength(2);
+      expect($('.apple').prev().hasClass('plum')).toBe(true);
+      expect($('.apple').prev()[0]).not.toBe(plum);
+      expect($('.pear').prev()[0]).toBe(plum);
     });
 
     it('(elem) : should handle if removed', () => {
