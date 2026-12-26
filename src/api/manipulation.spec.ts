@@ -1,4 +1,4 @@
-import type { AnyNode, Element, ParentNode } from 'domhandler';
+import { type AnyNode, Document, Element, type ParentNode } from 'domhandler';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -8,6 +8,7 @@ import {
   unwrapspans,
 } from '../__fixtures__/fixtures.js';
 import { type Cheerio, type CheerioAPI, load } from '../index.js';
+import { load as loadSlim } from '../slim.js';
 
 describe('$(...)', () => {
   let $: CheerioAPI;
@@ -2270,6 +2271,276 @@ describe('$(...)', () => {
       expect(doc('template').html()).toBe(contents);
       expect(doc.html()).toBe(markup);
     });
+
+    it('should replace the contents of a template without removing its fragment', () => {
+      const doc = load('<template><b>old</b></template>', {}, false);
+      const template = doc('template');
+      const fragment = template.contents()[0];
+      const contents = '<span>new</span><!--between--><i>last</i>';
+
+      template.html(contents);
+
+      expect(doc.html()).toBe(`<template>${contents}</template>`);
+      expect(template.contents()[0]).toBe(fragment);
+      expect(doc('span')[0].parent).toBe(fragment);
+      expect(template.html()).toBe(contents);
+    });
+
+    it('should serialize cloned template contents in each target', () => {
+      const contents = '<b>one</b><i>two</i>';
+      const markup = `<template>${contents}</template>`;
+      const doc = load(
+        `${markup}<template></template><template></template>`,
+        {},
+        false,
+      );
+      const templates = doc('template');
+
+      const cloned = templates.first().contents().clone();
+      templates.slice(1).html(cloned);
+      templates.last().html(cloned);
+
+      expect(doc.html()).toBe(markup.repeat(3));
+      doc('b').last().text('changed');
+      expect(templates.last().html()).toBe('<b>changed</b><i>two</i>');
+      expect(templates.first().html()).toBe(contents);
+      expect(templates.eq(1).html()).toBe(contents);
+    });
+
+    it.each([
+      ['<b>one</b>', ''],
+      ['', '<i>two</i>'],
+      ['<b>one</b>', '<i>two</i>'],
+    ])('should serialize cloned fragments in order: %s and %s', (a, b) => {
+      const doc = load(
+        `<template>${a}</template><template>${b}</template>`,
+        {},
+        false,
+      );
+      const templates = doc('template');
+
+      templates.last().html(templates.contents().clone());
+
+      expect(doc.html()).toBe(
+        `<template>${a}</template><template>${a}${b}</template>`,
+      );
+    });
+
+    it('should keep ordinary nodes between template fragments when moving contents', () => {
+      const doc = load(
+        '<template><b>A</b></template><div>text<i>B</i></div><template>C</template>',
+        {},
+        false,
+      );
+      const targets = doc.root().children();
+      const contents = '<b>A</b>text<i>B</i>C';
+      const original = doc('i')[0];
+
+      targets.html(targets.contents());
+
+      expect(doc.html()).toBe(
+        `<template>${contents}</template><div>${contents}</div><template>${contents}</template>`,
+      );
+      expect(doc('i').last()[0]).toBe(original);
+      expect(original.parent).toBe(targets.last().contents()[0]);
+    });
+
+    it('should insert a fragment child only once when also selected explicitly', () => {
+      const doc = load(
+        '<template><b>x</b><b>x</b></template><div></div><div></div>',
+        {},
+        false,
+      );
+      const children = doc('b');
+      const source = doc('template').contents().add(children.first());
+      const targets = doc('div');
+
+      targets.html(source);
+
+      for (const target of targets) {
+        const result = doc(target).children();
+        expect(result).toHaveLength(2);
+        expect(result[0]).not.toBe(result[1]);
+        expect(result[0].prev).toBeNull();
+        expect(result[0].next).toBe(result[1]);
+        expect(result[1].prev).toBe(result[0]);
+        expect(result[1].next).toBeNull();
+      }
+      expect(targets.last().children()[0]).toBe(children[0]);
+      expect(targets.last().children()[1]).toBe(children[1]);
+    });
+
+    it('should keep an external root reusable across template writes', () => {
+      const markup = '<b>one</b><i>two</i>';
+      const source = load(markup, {}, false);
+      const doc = load('<template></template><div></div>', {}, false);
+      const root = source.root();
+      const original = source('b')[0];
+      const targets = doc.root().children();
+
+      for (const input of [root, root, root.add(source('b'))]) {
+        targets.html(input);
+        expect(doc.html()).toBe(
+          `<template>${markup}</template><div>${markup}</div>`,
+        );
+        expect(source.html()).toBe(markup);
+        expect(original.parent).toBe(root[0]);
+        expect(doc('b').last()[0]).not.toBe(original);
+      }
+    });
+
+    it('should skip moving a root into its own template', () => {
+      const markup = '<template><b>old</b></template>';
+      const doc = load(markup, {}, false);
+
+      doc.root().contents().html(doc.root());
+
+      expect(doc.html()).toBe(markup);
+    });
+
+    it('should keep the source document when writing to a detached template', () => {
+      const doc = load('<b>one</b>', {}, false);
+      const detached: Cheerio<AnyNode> = doc('<template></template>');
+
+      detached.html(doc.root());
+
+      expect(doc.html()).toBe('<b>one</b>');
+      expect(detached.toString()).toBe('<template><b>one</b></template>');
+    });
+
+    it('should copy document children without parent links', () => {
+      const child = new Element('b', {}, []);
+      const source = load(new Document([child]));
+      const doc = load('<template></template>', {}, false);
+
+      doc.root().contents().html(source.root());
+
+      expect(doc.html()).toBe('<template><b></b></template>');
+      expect(doc('b')[0]).not.toBe(child);
+      expect(child.parent).toBeNull();
+    });
+
+    it('should recognize a target wrapped by another loader', () => {
+      const markup = '<template><b>old</b></template>';
+      const doc = load(markup, {}, false);
+      const other = load('', {}, false);
+      const target: Cheerio<AnyNode> = other(doc('template')[0]);
+
+      target.html(doc.root());
+
+      expect(doc.html()).toBe(markup);
+    });
+
+    it('should check containment before earlier targets detach later ones', () => {
+      const markup = '<template><template><b>x</b></template></template>';
+      const doc = load(markup, {}, false);
+      const targets: Cheerio<AnyNode> = doc('template');
+
+      targets.html(doc.root());
+
+      expect(doc.html()).toBe(`<template>${markup}</template>`);
+    });
+
+    it('should not move an ancestor into a target detached by an earlier write', () => {
+      const markup = '<div><div><b>x</b></div></div>';
+      const doc = load(markup, {}, false);
+      const targets = doc('div');
+
+      targets.html(targets.first());
+
+      expect(doc.html()).toBe(`<div>${markup}</div>`);
+      expect(targets.last().html()).toBe('<b>x</b>');
+    });
+
+    it('should keep XML and slim template elements on the ordinary setter path', () => {
+      for (const doc of [
+        load('<template></template>', { xml: true }, false),
+        loadSlim('<template></template>', {}, false),
+      ]) {
+        const source = load('<b>one</b>', {}, false);
+        const target: Cheerio<AnyNode> = doc('template');
+
+        target.html(source.root());
+        expect(target.contents()[0]).toBe(source.root()[0]);
+        target.html('new');
+
+        expect(doc.html()).toBe('<template>new</template>');
+        expect(source.html()).toBe('<b>one</b>');
+      }
+    });
+
+    it('should skip self-assignment on a constructed template', () => {
+      const doc = load('', {}, false);
+      const fragment = new Document([]);
+      const target = doc(new Element('template', {}, [fragment]));
+
+      target.html(target);
+
+      expect(target[0].children[0]).toBe(fragment);
+      expect(fragment.children).toHaveLength(0);
+    });
+
+    it('should skip a template inside the supplied root without copying it', () => {
+      const doc = load('<template><b>old</b></template>', {}, false);
+      const original = doc('b')[0];
+      Object.defineProperty(original, 'attribs', {
+        get() {
+          throw new Error('copy');
+        },
+      });
+
+      const target: Cheerio<AnyNode> = doc('template');
+      target.html(doc.root());
+
+      expect(doc('b')[0]).toBe(original);
+    });
+
+    it('should keep a document root reusable when it has a parent', () => {
+      const source = load('<b>one</b>', {}, false);
+      const other = load('<i>two</i>', {}, false);
+      const joined = load([source.root()[0], other.root()[0]]);
+      const doc = load('<template></template>', {}, false);
+      const target: Cheerio<AnyNode> = doc('template');
+
+      target.html(source.root()).html(source.root());
+
+      expect(doc.html()).toBe('<template><b>one</b></template>');
+      expect(joined.html()).toBe('<b>one</b><i>two</i>');
+    });
+
+    it('should leave a template intact when given its own contents', () => {
+      const markup = '<template><b>old</b></template>';
+      const doc = load(markup, {}, false);
+      const template = doc('template');
+
+      template.html(template.contents());
+
+      expect(doc.html()).toBe(markup);
+    });
+
+    it.each([
+      ['div', 'template'],
+      ['template', 'div'],
+    ])(
+      'should copy template contents to a %s and move them to a %s',
+      (a, b) => {
+        const contents = '<b>first</b><i>last</i>';
+        const doc = load(
+          `<template>${contents}</template><${a}></${a}><${b}></${b}>`,
+          {},
+          false,
+        );
+        const source = doc('template').first();
+        const original = doc('b')[0];
+
+        doc.root().children().slice(1).html(source.contents());
+
+        expect(doc.html()).toBe(
+          `<template></template><${a}>${contents}</${a}><${b}>${contents}</${b}>`,
+        );
+        expect(doc('b').last()[0]).toBe(original);
+      },
+    );
 
     it('() : should get the innerHTML for an element', () => {
       expect($fruits.html()).toBe(

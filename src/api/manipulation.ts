@@ -1182,6 +1182,21 @@ export function empty<T extends AnyNode>(this: Cheerio<T>): Cheerio<T> {
   });
 }
 
+// Parse5 stores HTML template content in a document fragment.
+function templateContent(node: AnyNode): Document | undefined {
+  if (
+    isTag(node) &&
+    node.name === 'template' &&
+    node.namespace === 'http://www.w3.org/1999/xhtml' &&
+    node.children.length === 1 &&
+    isDocument(node.children[0]) &&
+    node.children[0].parent === node
+  ) {
+    return node.children[0];
+  }
+  return undefined;
+}
+
 /**
  * Gets an HTML content string from the first selected element.
  *
@@ -1255,40 +1270,72 @@ export function html<T extends AnyNode>(
     });
   }
 
-  const isCheerioContent = isCheerio(str);
+  let nodes = isCheerio(str) ? str.toArray() : null;
   let lastIdx = this.length - 1;
-  if (isCheerioContent) {
+  let skipLast = false;
+  if (nodes && this.length > 0) {
     while (lastIdx > 0 && !hasChildren(this[lastIdx])) lastIdx--;
+    const last = this[lastIdx];
+    const target = templateContent(last) ?? last;
+    const rootChildren = new Set<AnyNode>();
+
+    if (nodes.some(isDocument)) {
+      const hasTemplateTarget = this.toArray().some(templateContent);
+      const expanded = new Set<AnyNode>();
+      for (const node of nodes) {
+        // Only a fragment owned by an HTML template supplies movable children.
+        const isFragment = node.parent && templateContent(node.parent) === node;
+        if (isDocument(node) && (hasTemplateTarget || isFragment)) {
+          if (node === last) skipLast = true;
+          for (const child of node.children) {
+            expanded.add(child);
+            if (!isFragment) rootChildren.add(child);
+          }
+        } else {
+          expanded.add(node);
+        }
+      }
+      nodes = [...expanded];
+    }
+
+    // Earlier writes can detach the last target, and clones lose its identity.
+    skipLast ||= containsCheck(nodes)(target);
+
+    // A document root supplies copies even if its children lack parent links.
+    if (!skipLast && rootChildren.size > 0) {
+      const belongsToRoot = containsCheck([...rootChildren]);
+      nodes = nodes.map((node) =>
+        rootChildren.has(node) || belongsToRoot(node)
+          ? cloneNode(node, true)
+          : node,
+      );
+    }
   }
-  // Only Cheerio content can contain a target; strings are parsed per target.
-  const contains = isCheerioContent ? containsCheck(str.toArray()) : null;
+
   /*
    * Each copy is made from the previous one, which no write in this call
    * changes, so every copy matches the content as supplied.
    */
-  let copySource: BasicAcceptedElems<AnyNode> = str;
+  let copySource: BasicAcceptedElems<AnyNode> = nodes ?? str;
 
   return domEach(this, (el, i) => {
     if (!hasChildren(el)) return;
-    /*
-     * Earlier targets receive copies, which cannot contain `el`. Skip the last
-     * target if the original content contains it: it cannot be moved into `el`.
-     */
-    if (i === lastIdx && contains?.(el)) return;
+    if (i === lastIdx && skipLast) return;
+    const target = templateContent(el) ?? el;
 
     // Keep the original nodes for the last target that can hold children.
-    const content = isCheerioContent
+    const content = nodes
       ? i < lastIdx
         ? (copySource = this._makeDomArray(copySource, true))
-        : str.toArray()
-      : this._parse(`${str}`, this.options, false, el).children;
+        : nodes
+      : this._parse(String(str), this.options, false, el).children;
 
-    // Unlink the old children only now: a copy that throws leaves `el` intact.
-    for (const child of el.children) {
+    // Unlink only after copying succeeds.
+    for (const child of target.children) {
       child.next = child.prev = child.parent = null;
     }
 
-    updateDOM(content, el);
+    updateDOM(content, target);
   });
 }
 
