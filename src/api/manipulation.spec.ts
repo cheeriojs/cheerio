@@ -1733,6 +1733,10 @@ describe('$(...)', () => {
 
       expect($('.plum')).toHaveLength(1);
       expect(plum.next).not.toBe(plum);
+
+      $([plum, plum]).insertAfter('.apple, .pear');
+
+      expect($('.plum')).toHaveLength(2);
     });
 
     it('(elem) : should handle if removed', () => {
@@ -2053,6 +2057,10 @@ describe('$(...)', () => {
 
       expect($('.plum')).toHaveLength(1);
       expect(plum.next).not.toBe(plum);
+
+      $([plum, plum]).insertBefore('.apple, .pear');
+
+      expect($('.plum')).toHaveLength(2);
     });
 
     it('(elem) : should handle if removed', () => {

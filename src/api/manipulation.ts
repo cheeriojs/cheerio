@@ -917,6 +917,8 @@ export function insertAfter<T extends AnyNode>(
 
   this.remove();
 
+  // Insert a repeated node only once per target.
+  const source = this._make([...new Set(this.toArray())]);
   const inserted: T[] = [];
   const lastIdx = targets.length - 1;
 
@@ -929,9 +931,8 @@ export function insertAfter<T extends AnyNode>(
     /* istanbul ignore next */
     if (index === -1) continue;
 
-    // Keep the original nodes for the last target, without duplicates.
-    const nodes =
-      i < lastIdx ? this.clone().toArray() : [...new Set(this.toArray())];
+    // Keep the original nodes for the last target.
+    const nodes = (i < lastIdx ? source.clone() : source).toArray();
 
     // Neither clones nor, as checked above, the originals contain `parent`.
     uniqueSplice(siblings, index + 1, 0, nodes, parent, true);
@@ -1029,6 +1030,8 @@ export function insertBefore<T extends AnyNode>(
 
   this.remove();
 
+  // Insert a repeated node only once per target.
+  const source = this._make([...new Set(this.toArray())]);
   const inserted: T[] = [];
   const lastIdx = targetArr.length - 1;
 
@@ -1041,9 +1044,8 @@ export function insertBefore<T extends AnyNode>(
     /* istanbul ignore next */
     if (index === -1) return;
 
-    // Keep the original nodes for the last target, without duplicates.
-    const nodes =
-      i < lastIdx ? this.clone().toArray() : [...new Set(this.toArray())];
+    // Keep the original nodes for the last target.
+    const nodes = (i < lastIdx ? source.clone() : source).toArray();
 
     // Neither clones nor, as checked above, the originals contain `parent`.
     uniqueSplice(siblings, index, 0, nodes, parent, true);
