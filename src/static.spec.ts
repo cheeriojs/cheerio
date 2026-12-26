@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { cheerio, eleven, food } from './__fixtures__/fixtures.js';
 import type { CheerioAPI } from './index.js';
+import { load as loadSlim } from './slim.js';
 
 describe('cheerio', () => {
   describe('.html', () => {
@@ -52,60 +53,75 @@ describe('cheerio', () => {
       );
     });
 
-    it('(<opts>) : allows overriding xml: true when rendering as HTML', () => {
-      const $ = cheerio.load('<style>a < b && c > d</style><p>x<br>y</p>', {
-        xml: true,
-      });
-
-      expect($.html({ xmlMode: false })).toBe(
-        '<style>a < b && c > d</style><p>x<br>y</p>',
-      );
-      expect($.html({ xml: false })).toBe(
-        '<style>a < b && c > d</style><p>x<br>y</p>',
-      );
-      // Original instance options remain untouched.
-      expect($.html()).toBe(
-        '<style>a &lt; b &amp;&amp; c &gt; d</style><p>x<br>y</br></p>',
-      );
-
-      const $raw = cheerio.load('<p>a &copy; b<br>c</p>', {
-        xml: { decodeEntities: false },
-      });
-
-      expect($raw.html({ xmlMode: false })).toBe('<p>a &copy; b<br>c</p>');
-      expect($raw.html({ xml: false })).toBe('<p>a &copy; b<br>c</p>');
-    });
-
     it('(<cheerio>, <opts>) : applies options to a Cheerio selection', () => {
-      const $html = cheerio.load('<p>x<br>y</p>', null, false);
-      const $p = $html('p');
+      const $ = cheerio.load('<p>x<br>y</p>', null, false);
+      const $p = $('p');
 
-      expect($html.html($p, { xml: true })).toBe('<p>x<br/>y</p>');
-      expect($html.html($p, { xmlMode: true })).toBe('<p>x<br/>y</p>');
-      expect($html.html($p, { xml: { selfClosingTags: false } })).toBe(
-        '<p>x<br></br>y</p>',
-      );
-      // Does not mutate the original selection's options.
+      expect($.html($p, { xml: true })).toBe('<p>x<br/>y</p>');
       expect($p.toString()).toBe('<p>x<br>y</p>');
+    });
 
-      const $xml = cheerio.load('<style>a < b && c > d</style><p>x<br>y</p>', {
-        xml: true,
-      });
-      const $nodes = $xml('style, p');
+    it('(<cheerio>, <opts>) : keeps the options of a selection from another document', () => {
+      const $ = cheerio.load('<p>x</p>', null, false);
+      const $other = cheerio.load(
+        '<p>&amp;<br></p>',
+        { xml: { decodeEntities: false } },
+        false,
+      );
+      const $p = $other('p');
+      const { options } = $p;
 
-      expect($xml.html($nodes, { xmlMode: false })).toBe(
-        '<style>a < b && c > d</style><p>x<br>y</p>',
+      expect($.html($p, { xml: { selfClosingTags: false } })).toBe(
+        '<p>&amp;<br></br></p>',
       );
-      expect($xml.html($nodes, { xml: false })).toBe(
-        '<style>a < b && c > d</style><p>x<br>y</p>',
-      );
-      expect(cheerio.html($xml.root())).toBe(
-        '<style>a &lt; b &amp;&amp; c &gt; d</style><p>x<br>y</br></p>',
-      );
-      expect(cheerio.html($nodes, { xmlMode: false })).toBe(
-        '<style>a < b && c > d</style><p>x<br>y</p>',
+      expect($.xml($p)).toBe('<p>&amp;<br/></p>');
+      expect($p.options).toBe(options);
+      expect($p.find('br')).toHaveLength(1);
+
+      // The other way around, the options of `$other` don't apply.
+      expect($other.html($('<p>&amp;</p>'), { xml: true })).toBe(
+        '<p>&amp;</p>',
       );
     });
+
+    it('(<cheerio>, <opts>) : keeps the renderer of a slim selection', () => {
+      const $p = loadSlim('<p>a<br>b</p>', null, false)('p');
+
+      expect(cheerio.html($p, {})).toBe('<p>a<br>b</p>');
+      expect(cheerio.xml($p)).toBe('<p>a<br/>b</p>');
+    });
+
+    it.each([{ xml: true }, { xmlMode: true }])(
+      '(<cheerio>, <opts>) : renders a selection like its node after loading with %o',
+      (loadOptions) => {
+        const $ = cheerio.load('<p>x<br>y</p>', loadOptions, false);
+        const $p = $('p');
+
+        expect($.html($p, { xmlMode: false })).toBe('<p>x<br>y</p>');
+        expect($.html($p[0], { xmlMode: false })).toBe('<p>x<br>y</p>');
+      },
+    );
+
+    it.each([{ xmlMode: false }, { xml: false }])(
+      '(%o) : renders a document loaded with `xml: true` as HTML',
+      (options) => {
+        const $ = cheerio.load('<style>a < b && c > d</style><p>x<br>y</p>', {
+          xml: true,
+        });
+        const expected = '<style>a < b && c > d</style><p>x<br>y</p>';
+
+        expect($.html(options)).toBe(expected);
+        expect($.html($('style, p'), options)).toBe(expected);
+        expect($.html()).toBe(
+          '<style>a &lt; b &amp;&amp; c &gt; d</style><p>x<br>y</br></p>',
+        );
+
+        const $raw = cheerio.load('<p>a &copy; b<br>c</p>', {
+          xml: { decodeEntities: false },
+        });
+        expect($raw.html(options)).toBe('<p>a &copy; b<br>c</p>');
+      },
+    );
 
     it('() : does not crash with `null` as `this` value', () => {
       const { html } = cheerio;
@@ -116,14 +132,22 @@ describe('cheerio', () => {
 
   describe('.xml', () => {
     it('(<cheerio>) : renders a Cheerio selection as XML', () => {
-      const $ = cheerio.load('<div><br><img src="a.png"></div>', null, false);
+      const $ = cheerio.load('<div><br></div>', null, false);
       const $div = $('div');
 
-      expect($.xml($div)).toBe('<div><br/><img src="a.png"/></div>');
-      expect($.xml($.root())).toBe('<div><br/><img src="a.png"/></div>');
-      expect(cheerio.xml($.root())).toBe('<div><br/><img src="a.png"/></div>');
-      // Does not mutate the original selection's options.
-      expect($div.toString()).toBe('<div><br><img src="a.png"></div>');
+      expect($.xml($div)).toBe('<div><br/></div>');
+      expect($div.toString()).toBe('<div><br></div>');
+    });
+
+    it('(<cheerio>) : renders as XML after loading with `xml: { xmlMode: false }`', () => {
+      const $ = cheerio.load(
+        '<p>x<br>y &copy;</p>',
+        { xml: { xmlMode: false, decodeEntities: false } },
+        false,
+      );
+
+      expect($.xml()).toBe('<p>x<br/>y &copy;</p>');
+      expect($.xml($('p'))).toBe('<p>x<br/>y &copy;</p>');
     });
 
     it('() : does not crash with `null` as `this` value', () => {

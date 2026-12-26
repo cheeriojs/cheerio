@@ -23,7 +23,7 @@ import { isCheerio } from './utils.js';
 function render(
   that: CheerioAPI,
   dom: BasicAcceptedElems<AnyNode> | undefined,
-  options?: InternalOptions,
+  options: InternalOptions,
 ): string {
   if (!that) return '';
 
@@ -84,11 +84,11 @@ export function html(
    */
   const toRender = isOptions(dom) ? ((options = dom), undefined) : dom;
 
-  if (isCheerio(toRender)) {
-    return render(
-      this,
+  // A selection keeps its own renderer; the options apply on top of its own.
+  if (this && options && isCheerio<AnyNode>(toRender)) {
+    return toRender._render(
       toRender,
-      options ? flattenOptions(options, toRender.options) : undefined,
+      flattenOptions(options, toRender.options),
     );
   }
 
@@ -112,12 +112,11 @@ export function xml(
   this: CheerioAPI,
   dom?: BasicAcceptedElems<AnyNode>,
 ): string {
-  const options = flattenOptions(
-    { xmlMode: true },
-    isCheerio(dom) ? dom.options : this?._options,
-  );
+  if (this && isCheerio<AnyNode>(dom)) {
+    return dom._render(dom, flattenOptions({ xml: true }, dom.options));
+  }
 
-  return render(this, dom, options);
+  return render(this, dom, { ...this?._options, xmlMode: true });
 }
 
 /**

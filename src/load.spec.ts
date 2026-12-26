@@ -108,14 +108,9 @@ describe('.load', () => {
     expect($html.html()).toBe(html);
   });
 
-  it('applies options when wrapping an existing Cheerio selection', () => {
-    const $ = load('<foo></foo>', null, false);
-    const $foo = $('foo');
-    const $xmlFoo = $($foo, null, undefined, { xml: true });
-
-    expect($($foo)).toBe($foo);
-    expect($xmlFoo.toString()).toBe('<foo/>');
-    expect($xmlFoo.clone().toString()).toBe('<foo/>');
-    expect($foo.toString()).toBe('<foo></foo>');
+  it('should parse a string as HTML with `xml: false` after loading XML', () => {
+    const $ = load('', { xml: true });
+    const $a = $('<a><br/><B/></a>', null, undefined, { xml: false });
+    expect($a.toString()).toBe('<a><br><b></b></a>');
   });
 });

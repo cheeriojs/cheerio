@@ -192,8 +192,11 @@ export function getLoad(
         return parse(content, options, isDocument, context);
       }
 
-      _render(dom: AnyNode | ArrayLike<AnyNode>): string {
-        return render(dom, this.options);
+      _render(
+        dom: AnyNode | ArrayLike<AnyNode>,
+        options = this.options,
+      ): string {
+        return render(dom, options);
       }
     }
 
@@ -207,11 +210,7 @@ export function getLoad(
       type Result = S extends SelectorType ? Element : T;
 
       // $($)
-      if (selector && isCheerio<Result>(selector)) {
-        if (!opts && !flattenedOpts) return selector;
-        const options = flattenedOpts ?? flattenOptions(opts, selector.options);
-        return new LoadedCheerio<Result>(selector, selector._root, options);
-      }
+      if (selector && isCheerio<Result>(selector)) return selector;
 
       const options = flattenedOpts ?? flattenOptions(opts, internalOpts);
       const r =
