@@ -207,7 +207,11 @@ export function getLoad(
       type Result = S extends SelectorType ? Element : T;
 
       // $($)
-      if (selector && isCheerio<Result>(selector)) return selector;
+      if (selector && isCheerio<Result>(selector)) {
+        if (!opts && !flattenedOpts) return selector;
+        const options = flattenedOpts ?? flattenOptions(opts, selector.options);
+        return new LoadedCheerio<Result>(selector, selector._root, options);
+      }
 
       const options = flattenedOpts ?? flattenOptions(opts, internalOpts);
       const r =

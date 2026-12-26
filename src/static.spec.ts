@@ -52,10 +52,83 @@ describe('cheerio', () => {
       );
     });
 
+    it('(<opts>) : allows overriding xml: true when rendering as HTML', () => {
+      const $ = cheerio.load('<style>a < b && c > d</style><p>x<br>y</p>', {
+        xml: true,
+      });
+
+      expect($.html({ xmlMode: false })).toBe(
+        '<style>a < b && c > d</style><p>x<br>y</p>',
+      );
+      expect($.html({ xml: false })).toBe(
+        '<style>a < b && c > d</style><p>x<br>y</p>',
+      );
+      // Original instance options remain untouched.
+      expect($.html()).toBe(
+        '<style>a &lt; b &amp;&amp; c &gt; d</style><p>x<br>y</br></p>',
+      );
+
+      const $raw = cheerio.load('<p>a &copy; b<br>c</p>', {
+        xml: { decodeEntities: false },
+      });
+
+      expect($raw.html({ xmlMode: false })).toBe('<p>a &copy; b<br>c</p>');
+      expect($raw.html({ xml: false })).toBe('<p>a &copy; b<br>c</p>');
+    });
+
+    it('(<cheerio>, <opts>) : applies options to a Cheerio selection', () => {
+      const $html = cheerio.load('<p>x<br>y</p>', null, false);
+      const $p = $html('p');
+
+      expect($html.html($p, { xml: true })).toBe('<p>x<br/>y</p>');
+      expect($html.html($p, { xmlMode: true })).toBe('<p>x<br/>y</p>');
+      expect($html.html($p, { xml: { selfClosingTags: false } })).toBe(
+        '<p>x<br></br>y</p>',
+      );
+      // Does not mutate the original selection's options.
+      expect($p.toString()).toBe('<p>x<br>y</p>');
+
+      const $xml = cheerio.load('<style>a < b && c > d</style><p>x<br>y</p>', {
+        xml: true,
+      });
+      const $nodes = $xml('style, p');
+
+      expect($xml.html($nodes, { xmlMode: false })).toBe(
+        '<style>a < b && c > d</style><p>x<br>y</p>',
+      );
+      expect($xml.html($nodes, { xml: false })).toBe(
+        '<style>a < b && c > d</style><p>x<br>y</p>',
+      );
+      expect(cheerio.html($xml.root())).toBe(
+        '<style>a &lt; b &amp;&amp; c &gt; d</style><p>x<br>y</br></p>',
+      );
+      expect(cheerio.html($nodes, { xmlMode: false })).toBe(
+        '<style>a < b && c > d</style><p>x<br>y</p>',
+      );
+    });
+
     it('() : does not crash with `null` as `this` value', () => {
       const { html } = cheerio;
       expect(html.call(null as never)).toBe('');
       expect(html.call(null as never, '#nothing')).toBe('');
+    });
+  });
+
+  describe('.xml', () => {
+    it('(<cheerio>) : renders a Cheerio selection as XML', () => {
+      const $ = cheerio.load('<div><br><img src="a.png"></div>', null, false);
+      const $div = $('div');
+
+      expect($.xml($div)).toBe('<div><br/><img src="a.png"/></div>');
+      expect($.xml($.root())).toBe('<div><br/><img src="a.png"/></div>');
+      expect(cheerio.xml($.root())).toBe('<div><br/><img src="a.png"/></div>');
+      // Does not mutate the original selection's options.
+      expect($div.toString()).toBe('<div><br><img src="a.png"></div>');
+    });
+
+    it('() : does not crash with `null` as `this` value', () => {
+      const { xml } = cheerio;
+      expect(xml.call(null as never)).toBe('');
     });
   });
 

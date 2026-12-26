@@ -107,4 +107,15 @@ describe('.load', () => {
     const $html = load(Buffer.from(html));
     expect($html.html()).toBe(html);
   });
+
+  it('applies options when wrapping an existing Cheerio selection', () => {
+    const $ = load('<foo></foo>', null, false);
+    const $foo = $('foo');
+    const $xmlFoo = $($foo, null, undefined, { xml: true });
+
+    expect($($foo)).toBe($foo);
+    expect($xmlFoo.toString()).toBe('<foo/>');
+    expect($xmlFoo.clone().toString()).toBe('<foo/>');
+    expect($foo.toString()).toBe('<foo></foo>');
+  });
 });
