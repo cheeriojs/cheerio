@@ -641,6 +641,18 @@ interface DataElement extends Element {
 }
 
 /**
+ * Get the key a value is stored under. As in jQuery, `foo-bar` and `fooBar`
+ * are the same key.
+ *
+ * @private
+ * @param name - The name passed to `.data()`.
+ * @returns The key in the node's internal data store.
+ */
+function getDataKey(name: string): string {
+  return name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+}
+
+/**
  * Sets the value of a data attribute.
  *
  * @private
@@ -655,9 +667,12 @@ function setData(
 ) {
   elem.data ??= {};
 
-  if (typeof name === 'object') Object.assign(elem.data, name);
-  else if (typeof name === 'string' && value !== undefined) {
-    elem.data[name] = value;
+  if (typeof name === 'object') {
+    for (const [key, val] of Object.entries(name)) {
+      elem.data[getDataKey(key)] = val;
+    }
+  } else if (typeof name === 'string' && value !== undefined) {
+    elem.data[getDataKey(name)] = value;
   }
 }
 
@@ -699,15 +714,16 @@ function readAllData(el: DataElement): unknown {
  */
 function readData(el: DataElement, name: string): unknown {
   const domName = dataAttrPrefix + cssCase(name);
+  const key = getDataKey(name);
   const data = (el.data ??= {});
 
-  if (Object.hasOwn(data, name)) {
-    return data[name];
+  if (Object.hasOwn(data, key)) {
+    return data[key];
   }
 
   if (Object.hasOwn(el.attribs, domName)) {
-    data[name] = parseDataValue(el.attribs[domName]);
-    return data[name];
+    data[key] = parseDataValue(el.attribs[domName]);
+    return data[key];
   }
 
   return;
