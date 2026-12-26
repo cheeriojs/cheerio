@@ -249,7 +249,7 @@ export const parent: <T extends AnyNode>(
   selector?: AcceptedFilters<Element>,
 ) => Cheerio<Element> = _singleMatcher(
   ({ parent }) => (parent && !isDocument(parent) ? (parent as Element) : null),
-  _removeDuplicates,
+  uniqueSort,
 );
 
 /**
@@ -444,7 +444,7 @@ export const nextAll: <T extends AnyNode>(
     if (isTag(elem)) matched.push(elem);
   }
   return matched;
-}, _removeDuplicates);
+}, uniqueSort);
 
 /**
  * Gets all the following siblings up to but not including the element matched
@@ -467,10 +467,7 @@ export const nextUntil: <T extends AnyNode>(
   this: Cheerio<T>,
   selector?: AcceptedFilters<Element> | null,
   filterSelector?: AcceptedFilters<Element>,
-) => Cheerio<Element> = _matchUntil(
-  (el) => nextElementSibling(el),
-  _removeDuplicates,
-);
+) => Cheerio<Element> = _matchUntil((el) => nextElementSibling(el), uniqueSort);
 
 /**
  * Gets the previous sibling of each selected element optionally filtered by a
