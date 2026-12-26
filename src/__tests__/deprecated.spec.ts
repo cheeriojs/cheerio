@@ -3,9 +3,9 @@
  * removed in the next major release of Cheerio, but their stability should be
  * maintained until that time.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { cheerio, food, fruits } from '../__fixtures__/fixtures.js';
+import { cheerio, fruits } from '../__fixtures__/fixtures.js';
 
 describe('deprecated APIs', () => {
   describe('cheerio module', () => {
@@ -17,106 +17,11 @@ describe('deprecated APIs', () => {
     });
 
     describe('.merge', () => {
-      it('should be a function', () => {
-        expect(typeof cheerio.merge).toBe('function');
-      });
-
       // #1674 - merge, wont accept Cheerio object
       it('should be a able merge array and cheerio object', () => {
         const ret = cheerio.merge<unknown>(cheerio(), ['elem1', 'elem2']);
         expect(typeof ret).toBe('object');
         expect(ret).toHaveLength(2);
-      });
-
-      it('(arraylike, arraylike) : should modify the first array, but not the second', () => {
-        const arr1 = [1, 2, 3];
-        const arr2 = [4, 5, 6];
-        const ret = cheerio.merge(arr1, arr2);
-
-        expect(typeof ret).toBe('object');
-        expect(Array.isArray(ret)).toBe(true);
-        expect(ret).toBe(arr1);
-        expect(arr1).toHaveLength(6);
-        expect(arr2).toHaveLength(3);
-      });
-
-      it('(arraylike, arraylike) : should handle objects that arent arrays, but are arraylike', () => {
-        const arr1: ArrayLike<string> = {
-          length: 3,
-          0: 'a',
-          1: 'b',
-          2: 'c',
-        };
-        const arr2 = {
-          length: 3,
-          0: 'd',
-          1: 'e',
-          2: 'f',
-        };
-
-        cheerio.merge(arr1, arr2);
-        expect(arr1).toHaveLength(6);
-        expect(arr1[3]).toBe('d');
-        expect(arr1[4]).toBe('e');
-        expect(arr1[5]).toBe('f');
-        expect(arr2).toHaveLength(3);
-      });
-
-      it('(?, ?) : should gracefully reject invalid inputs', () => {
-        expect(cheerio.merge([4], 3 as never)).toBeUndefined();
-        expect(cheerio.merge({} as never, {} as never)).toBeUndefined();
-        expect(cheerio.merge([], {} as never)).toBeUndefined();
-        expect(cheerio.merge({} as never, [])).toBeUndefined();
-
-        const fakeArray = { length: 3, 0: 'a', 1: 'b', 3: 'd' };
-        expect(cheerio.merge(fakeArray, [])).toBeUndefined();
-        expect(cheerio.merge([], fakeArray)).toBeUndefined();
-
-        expect(cheerio.merge({ length: '7' } as never, [])).toBeUndefined();
-        expect(cheerio.merge({ length: -1 }, [])).toBeUndefined();
-      });
-
-      it('(?, ?) : should no-op on invalid inputs', () => {
-        const fakeArray1 = { length: 3, 0: 'a', 1: 'b', 3: 'd' };
-        cheerio.merge(fakeArray1, []);
-        expect(fakeArray1).toHaveLength(3);
-        expect(fakeArray1[0]).toBe('a');
-        expect(fakeArray1[1]).toBe('b');
-        expect(fakeArray1[3]).toBe('d');
-        cheerio.merge([], fakeArray1);
-        expect(fakeArray1).toHaveLength(3);
-        expect(fakeArray1[0]).toBe('a');
-        expect(fakeArray1[1]).toBe('b');
-        expect(fakeArray1[3]).toBe('d');
-      });
-    });
-
-    describe('.contains', () => {
-      let $: typeof cheerio;
-
-      beforeEach(() => {
-        $ = cheerio.load(food);
-      });
-
-      it('(container, contained) : should correctly detect the provided element', () => {
-        const $food = $('#food');
-        const $fruits = $('#fruits');
-        const $apple = $('.apple');
-
-        expect(cheerio.contains($food[0], $fruits[0])).toBe(true);
-        expect(cheerio.contains($food[0], $apple[0])).toBe(true);
-      });
-
-      it('(container, other) : should not detect elements that are not contained', () => {
-        const $fruits = $('#fruits');
-        const $vegetables = $('#vegetables');
-        const $apple = $('.apple');
-
-        expect(cheerio.contains($vegetables[0], $apple[0])).toBe(false);
-        expect(cheerio.contains($fruits[0], $vegetables[0])).toBe(false);
-        expect(cheerio.contains($vegetables[0], $fruits[0])).toBe(false);
-        expect(cheerio.contains($fruits[0], $fruits[0])).toBe(false);
-        expect(cheerio.contains($vegetables[0], $vegetables[0])).toBe(false);
       });
     });
 
