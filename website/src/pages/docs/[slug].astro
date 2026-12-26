@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from 'astro:content';
+
 import DocsLayout from '@/layouts/DocsLayout.astro';
 
 export async function getStaticPaths() {
@@ -21,6 +22,11 @@ const title =
   doc.id;
 ---
 
-<DocsLayout title={title} description={doc.data.description} headings={headings} sourceFile={doc.filePath}>
+<DocsLayout
+  title={title}
+  description={doc.data.description}
+  headings={headings}
+  sourceFile={doc.filePath}
+>
   <Content />
 </DocsLayout>

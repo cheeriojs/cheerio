@@ -1,5 +1,6 @@
 import type { AnyNode, Document, Element, ParentNode } from 'domhandler';
 import { ElementType } from 'htmlparser2';
+
 import { Cheerio } from './cheerio.js';
 import {
   type CheerioOptions,
@@ -111,6 +112,7 @@ export interface CheerioAPI extends StaticType {
  *
  * @param parse - Parser used to convert input into a document.
  * @param render - Renderer used to serialize nodes back to markup.
+ * @returns A load function that uses the supplied parser and renderer.
  */
 export function getLoad(
   parse: Cheerio<AnyNode>['_parse'],
@@ -144,6 +146,11 @@ export function getLoad(
 
     const internalOpts = flattenOptions(options);
     const initialRoot = parse(content, internalOpts, isDocument, null);
+    /*
+     * Root of the selections `_make` builds from arrays, rebuilt when their
+     * options differ. No stack frame is this root, so rendering one keeps it.
+     */
+    let cachedRoot: Cheerio<Document> | undefined;
 
     /**
      * Create an extended class here, so that extensions only live on one
@@ -154,7 +161,23 @@ export function getLoad(
         selector?: ArrayLike<T> | T | string,
         context?: BasicAcceptedElems<AnyNode> | null,
       ): Cheerio<T> {
-        const cheerio = initialize(selector, context);
+        // Keep options that were passed to `$()` for this selection.
+        let cheerio: Cheerio<T>;
+        if (Array.isArray(selector)) {
+          if (cachedRoot?.options !== this.options) {
+            cachedRoot = new LoadedCheerio([initialRoot], null, this.options);
+            cachedRoot._root = cachedRoot;
+          }
+          cheerio = new LoadedCheerio<T>(selector, cachedRoot, this.options);
+        } else {
+          cheerio = initialize(
+            selector,
+            context,
+            undefined,
+            undefined,
+            this.options,
+          );
+        }
         cheerio.prevObject = this;
 
         return cheerio;
@@ -179,13 +202,14 @@ export function getLoad(
       context?: BasicAcceptedElems<AnyNode> | null,
       root: BasicAcceptedElems<Document> = initialRoot,
       opts?: CheerioOptions,
+      flattenedOpts?: InternalOptions,
     ): Cheerio<S extends SelectorType ? Element : T> {
       type Result = S extends SelectorType ? Element : T;
 
       // $($)
       if (selector && isCheerio<Result>(selector)) return selector;
 
-      const options = flattenOptions(opts, internalOpts);
+      const options = flattenedOpts ?? flattenOptions(opts, internalOpts);
       const r =
         typeof root === 'string'
           ? [parse(root, options, false, null)]
@@ -282,6 +306,8 @@ function isNode(obj: unknown): obj is AnyNode {
     !!obj.name ||
     // @ts-expect-error: TS doesn't know about the `type` property.
     obj.type === ElementType.Root ||
+    // @ts-expect-error: TS doesn't know about the `type` property.
+    obj.type === ElementType.CDATA ||
     // @ts-expect-error: TS doesn't know about the `type` property.
     obj.type === ElementType.Text ||
     // @ts-expect-error: TS doesn't know about the `type` property.
