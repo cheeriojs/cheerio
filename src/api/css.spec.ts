@@ -1,5 +1,6 @@
 import type { Element } from 'domhandler';
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { cheerio, mixedText } from '../__fixtures__/fixtures.js';
 import { type Cheerio, load } from '../index.js';
 
@@ -8,6 +9,35 @@ describe('$(...)', () => {
     it('(prop): should return a css property value', () => {
       const el = cheerio('<li style="hai: there">');
       expect(el.css('hai')).toBe('there');
+    });
+
+    it('(prop): should not return inherited Object.prototype members', () => {
+      const el = cheerio('<li style="color: red">');
+      expect(el.css('constructor')).toBeUndefined();
+      expect(el.css('toString')).toBeUndefined();
+      expect(el.css(['constructor', 'color'])).toStrictEqual({ color: 'red' });
+    });
+
+    it('(prop, fn): should pass undefined for an unset prototype-named property', () => {
+      const el = cheerio('<li style="color: red">');
+      let seen: unknown = 'unset';
+      el.css('valueOf', (_i, old) => {
+        seen = old;
+        return 'x';
+      });
+      expect(seen).toBeUndefined();
+    });
+
+    it('(prop, value): should keep a style property named __proto__', () => {
+      const el = cheerio('<li style="color: red">');
+      el.css('__proto__', 'q');
+      expect(el.attr('style')).toBe('color: red; __proto__: q;');
+      expect(el.css('__proto__')).toBe('q');
+      expect(el.css()).toStrictEqual({ color: 'red', ['__proto__']: 'q' });
+      expect(el.css(['__proto__', 'color'])).toStrictEqual({
+        color: 'red',
+        ['__proto__']: 'q',
+      });
     });
 
     it('([prop1, prop2]): should return the specified property values as an object', () => {
@@ -129,7 +159,7 @@ describe('$(...)', () => {
         const el = cheerio(
           '<button style="background-image: url(data:image/png;base64,iVBORw0KGgo)"></button>',
         );
-        expect(el.css('background-image')).toStrictEqual(
+        expect(el.css('background-image')).toBe(
           'url(data:image/png;base64,iVBORw0KGgo)',
         );
       });

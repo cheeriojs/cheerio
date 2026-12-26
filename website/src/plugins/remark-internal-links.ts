@@ -2,7 +2,6 @@ import type { Link, Root } from 'mdast';
 import { visit } from 'unist-util-visit';
 
 const apiPrefix = '/docs/api/';
-const markdownExtensionRe = /\.md$/;
 const fileExtensionRe = /\.[a-z0-9]+$/i;
 const trailingSlashRe = /\/?$/;
 const suffixRe = /[?#]/;
@@ -15,16 +14,14 @@ function visitInternalLink(node: Link): void {
   // Split the query and hash off first, so only the pathname is rewritten.
   const suffixIndex = node.url.search(suffixRe);
   const suffix = suffixIndex === -1 ? '' : node.url.slice(suffixIndex);
-  let path = (suffixIndex === -1 ? node.url : node.url.slice(0, suffixIndex))
-    // Typedoc links to the source files it generated.
-    .replace(markdownExtensionRe, '');
+  let path = suffixIndex === -1 ? node.url : node.url.slice(0, suffixIndex);
 
   // Leave assets (/img/logo.png) alone — only page routes are directories.
   if (fileExtensionRe.test(path)) return;
 
   /*
-   * Typedoc keeps the declaration's casing, but routes are built from
-   * lowercased slugs and GitHub Pages is case-sensitive.
+   * Links are written with the declaration's casing, but routes are lowercase
+   * and GitHub Pages is case-sensitive.
    */
   if (path.startsWith(apiPrefix)) path = path.toLowerCase();
 

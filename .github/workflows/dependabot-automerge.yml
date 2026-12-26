@@ -1,6 +1,6 @@
 # Based on https://docs.github.com/en/code-security/supply-chain-security/keeping-your-dependencies-updated-automatically/automating-dependabot-with-github-actions#enable-auto-merge-on-a-pull-request
 name: Dependabot auto-merge
-on: pull_request_target # zizmor: ignore[dangerous-triggers] required for Dependabot auto-merge; workflow does not checkout untrusted code
+on: pull_request
 
 permissions:
   contents: read
@@ -17,11 +17,10 @@ jobs:
         id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
         with:
-          github-token: '${{ secrets.GITHUB_TOKEN }}'
+          github-token: "${{ secrets.GITHUB_TOKEN }}"
       - name: Enable auto-merge for Dependabot PRs
         # Automatically merge semver-patch and semver-minor PRs
-        if:
-          "${{ steps.metadata.outputs.update-type ==
+        if: "${{ steps.metadata.outputs.update-type ==
           'version-update:semver-minor' || steps.metadata.outputs.update-type ==
           'version-update:semver-patch' }}"
         run: gh pr merge --auto --squash "$PR_URL"
