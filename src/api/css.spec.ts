@@ -11,6 +11,14 @@ describe('$(...)', () => {
       expect(el.css('hai')).toBe('there');
     });
 
+    it('folds only ASCII names and respects priority across cases', () => {
+      const el = cheerio(
+        '<li style="Color: red !important; color: blue; bac\u{212A}ground: green">',
+      );
+      expect(el.css(['COLOR'])).toStrictEqual({ COLOR: 'red !important' });
+      expect(el.css('background')).toBeUndefined();
+    });
+
     it('(prop): should not return inherited Object.prototype members', () => {
       const el = cheerio('<li style="color: red">');
       expect(el.css('constructor')).toBeUndefined();
@@ -48,6 +56,17 @@ describe('$(...)', () => {
         margin: '1px',
         color: 'blue',
       });
+    });
+
+    it('(prop): should match property names case-insensitively', () => {
+      const el = cheerio('<li style="Color: blue; --Main-Color: red">');
+      expect(el.css('color')).toBe('blue');
+      expect(el.css('COLOR')).toBe('blue');
+      expect(el.css(['color'])).toStrictEqual({ color: 'blue' });
+      expect(el.css('--Main-Color')).toBe('red');
+      expect(el.css('--main-color')).toBeUndefined();
+      el.css('COLOR', 'green');
+      expect(el.attr('style')).toBe('--Main-Color: red; color: green;');
     });
 
     it('(prop, val): should set a css property', () => {
@@ -162,6 +181,155 @@ describe('$(...)', () => {
         expect(el.css('background-image')).toBe(
           'url(data:image/png;base64,iVBORw0KGgo)',
         );
+      });
+
+      it('should compare priority after assembling a semicolon value', () => {
+        const el = cheerio(
+          '<li style="background-image: url(old.png) !important; background-image: url(data:image/png;base64,AAAA) !important">',
+        );
+        expect(el.css('background-image')).toBe(
+          'url(data:image/png;base64,AAAA) !important',
+        );
+      });
+
+      it('should allow a comment after !important', () => {
+        const el = cheerio(
+          '<li style="color: red !important /* keep */; color: blue">',
+        );
+        expect(el.css('color')).toBe('red !important /* keep */');
+      });
+
+      it('moves an updated property to its last declaration position', () => {
+        const el = cheerio(
+          '<li style="Margin: 1px; margin-left: 2px; margin: 3px">',
+        );
+        el.css('color', 'red');
+        expect(el.attr('style')).toBe(
+          'margin-left: 2px; margin: 3px; color: red;',
+        );
+      });
+
+      it('moves a set property to the end of the style', () => {
+        const el = cheerio('<li style="margin-left: 1px; margin: 2px">');
+        el.css('MARGIN-LEFT', '3px');
+        expect(el.attr('style')).toBe('margin: 2px; margin-left: 3px;');
+      });
+
+      it('keeps comment markers inside quoted values', () => {
+        const el = cheerio(
+          '<li style=\'Content: "/*" !important /* keep */; content: "fallback"\'>',
+        );
+        expect(el.css('content')).toBe('"/*" !important /* keep */');
+      });
+
+      it('matches an escaped custom property name', () => {
+        const el = cheerio(
+          String.raw`<li style="\--Theme: red; color: var(--Theme)">`,
+        );
+        expect(el.css('--Theme')).toBe('red');
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe(
+          '--Theme: red; color: var(--Theme); padding: 0;',
+        );
+        const hex = cheerio(String.raw`<li style="\2d-Foo: red">`);
+        expect(hex.css('--Foo')).toBe('red');
+      });
+
+      it('folds escaped non-custom property names', () => {
+        const el = cheerio(String.raw`<li style="c\olor: red">`);
+        expect(el.css('COLOR')).toBe('red');
+        const hex = cheerio(String.raw`<li style="\63 olor: blue">`);
+        expect(hex.css('color')).toBe('blue');
+      });
+
+      it('ignores a leading comment before a custom property name', () => {
+        const el = cheerio(
+          '<li style="/* theme */ --Theme: red; color: var(--Theme)">',
+        );
+        expect(el.css('--Theme')).toBe('red');
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe(
+          '--Theme: red; color: var(--Theme); padding: 0;',
+        );
+      });
+
+      it('ignores comment markers inside an unquoted url', () => {
+        const el = cheerio(
+          '<li style="Background: url(/*) !important; background: none">',
+        );
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe(
+          'background: url(/*) !important; padding: 0;',
+        );
+      });
+
+      it('does not treat an escaped quote as opening a string', () => {
+        const el = cheerio(
+          String.raw`<li style='background-image: url(a\"b.png) !important /* keep */; background-image: url(fallback.png)'>`,
+        );
+        expect(el.css('background-image')).toBe(
+          String.raw`url(a\"b.png) !important /* keep */`,
+        );
+      });
+
+      it('does not treat an escaped exclamation mark as a priority', () => {
+        const el = cheerio(
+          String.raw`<li style="--x: literal\!important; --x: blue">`,
+        );
+        expect(el.css('--x')).toBe('blue');
+      });
+
+      it('keeps escaped punctuation escaped when serializing', () => {
+        const el = cheerio(String.raw`<li style="x\3b color: red">`);
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe(String.raw`x\3b color: red; padding: 0;`);
+      });
+
+      it('recognizes an escaped important identifier', () => {
+        const el = cheerio(
+          String.raw`<li style="Color: red !impor\74 ant; color: blue">`,
+        );
+        expect(el.css('color')).toBe(String.raw`red !impor\74 ant`);
+      });
+
+      it('uses CSS whitespace when trimming names', () => {
+        const el = cheerio('<li style="\\63\u00a0olor: red">');
+        expect(el.css('color')).toBeUndefined();
+        const plain = cheerio('<li style="color: blue">');
+        expect(plain.css('\u00a0color')).toBeUndefined();
+      });
+
+      it('keeps an unterminated url in one piece', () => {
+        const value = 'url('.repeat(50);
+        const el = cheerio(`<li style="--x: ${value}">`);
+        expect(el.css('--x')).toBe(value);
+      });
+
+      it('does not treat an escaped space as the important keyword', () => {
+        const el = cheerio(
+          String.raw`<li style="color: red !important\20; color: blue">`,
+        );
+        expect(el.css('color')).toBe('blue');
+      });
+
+      it('keeps a leading digit escaped when serializing', () => {
+        const el = cheerio(String.raw`<li style="\31 foo: red">`);
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe(String.raw`\31 foo: red; padding: 0;`);
+      });
+
+      it('escapes non-ASCII whitespace in serialized names', () => {
+        const el = cheerio(String.raw`<li style="--Theme\a0: red">`);
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe(
+          String.raw`--Theme\a0 : red; padding: 0;`,
+        );
+      });
+
+      it('finds the declaration colon outside comments', () => {
+        const el = cheerio('<li style="/* theme: dark */ color: red">');
+        el.css('padding', '0');
+        expect(el.attr('style')).toBe('color: red; padding: 0;');
       });
     });
   });

@@ -109,6 +109,7 @@ function setCss(
 ) {
   if (typeof prop === 'string') {
     const styles = parse(el.attribs['style']);
+    prop = normalizeName(prop);
 
     const val =
       typeof value === 'function' ? value.call(el, idx, styles[prop]) : value;
@@ -116,6 +117,7 @@ function setCss(
     if (val === '') {
       delete styles[prop];
     } else if (val != null) {
+      delete styles[prop];
       styles[prop] = val;
     }
 
@@ -157,22 +159,23 @@ function getCss(
 
   const styles = parse(el.attribs['style']);
   if (typeof prop === 'string') {
-    return styles[prop];
+    return styles[normalizeName(prop)];
   }
   if (Array.isArray(prop)) {
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
-      if (styles[item] != null) {
+      const value = styles[normalizeName(item)];
+      if (value != null) {
         if (item === '__proto__') {
           // A plain write to `__proto__` would set the prototype.
           Object.defineProperty(newStyles, item, {
-            value: styles[item],
+            value,
             enumerable: true,
             writable: true,
             configurable: true,
           });
         } else {
-          newStyles[item] = styles[item];
+          newStyles[item] = value;
         }
       }
     }
@@ -191,9 +194,254 @@ function getCss(
  */
 function stringify(obj: Record<string, string>): string {
   return Object.keys(obj).reduce(
-    (str, prop) => `${str}${str ? ' ' : ''}${prop}: ${obj[prop]};`,
+    (str, prop) => `${str}${str ? ' ' : ''}${escapeName(prop)}: ${obj[prop]};`,
     '',
   );
+}
+
+const UPPERCASE_RE = /[A-Z]/g;
+const ESCAPE_RE = /\\(?:([\dA-Fa-f]{1,6})[ \t\n\f\r]?|(.))/g;
+const IDENT_CHAR_RE = /[-\w]/;
+const CSS_SPACE_RE = /[ \t\n\f\r]/;
+
+/**
+ * Trim CSS whitespace only. `String.prototype.trim` also drops U+00A0, which
+ * is an identifier character in CSS.
+ *
+ * @private
+ * @param value - The text to trim.
+ * @returns The trimmed text.
+ */
+function trimCssSpace(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && CSS_SPACE_RE.test(value[start])) start++;
+  while (end > start && CSS_SPACE_RE.test(value[end - 1])) end--;
+  return value.slice(start, end);
+}
+
+/**
+ * Trim trailing CSS whitespace.
+ *
+ * @private
+ * @param value - The text to trim.
+ * @returns The text without trailing CSS whitespace.
+ */
+function trimEndCssSpace(value: string): string {
+  let end = value.length;
+  while (end > 0 && CSS_SPACE_RE.test(value[end - 1])) end--;
+  return value.slice(0, end);
+}
+
+/**
+ * Escape a normalized name for serialization, so a `;` decoded from `\3b`
+ * stays part of the property name instead of becoming declaration syntax.
+ *
+ * @private
+ * @param name - The normalized property name.
+ * @returns The name as a CSS identifier.
+ */
+function escapeName(name: string): string {
+  let result = '';
+  for (const char of name) {
+    const code = char.codePointAt(0) ?? 0;
+    const invalidStart =
+      code >= 0x30 && code <= 0x39 && (result === '' || result === '-');
+    result +=
+      !invalidStart &&
+      (IDENT_CHAR_RE.test(char) || (code > 0x7f && char.trim() !== ''))
+        ? char
+        : `\\${code.toString(16)} `;
+  }
+  return result;
+}
+
+/**
+ * Decode CSS identifier escapes so `\63 olor` and `c\olor` read as `color`.
+ *
+ * @private
+ * @param name - The property name.
+ * @returns The decoded name.
+ */
+function decodeEscapes(name: string): string {
+  if (!name.includes('\\')) return name;
+  return name.replace(
+    ESCAPE_RE,
+    (_match, hex: string | undefined, char: string | undefined) => {
+      if (hex === undefined) return char ?? '';
+      const code = Number.parseInt(hex, 16);
+      return String.fromCodePoint(code <= 0x10_ff_ff ? code : 0xff_fd);
+    },
+  );
+}
+
+/**
+ * Lowercase the ASCII letters of a property name. CSS property names are ASCII
+ * case-insensitive; custom properties (`--foo`) are case-sensitive.
+ *
+ * @private
+ * @param name - The property name.
+ * @returns The normalized name.
+ */
+function normalizeName(name: string): string {
+  /*
+   * Names are compared without comments or escapes: `\63 olor` is `color` and
+   * `\--Theme` is the custom property `--Theme`. Custom properties keep their
+   * case; every other name is lowercased.
+   */
+  const decoded = decodeEscapes(trimCssSpace(stripComments(name)));
+  if (decoded.startsWith('--')) return decoded;
+  return decoded.replace(UPPERCASE_RE, (letter) => letter.toLowerCase());
+}
+
+/**
+ * Check whether `index` starts an unquoted `url(` token.
+ *
+ * @private
+ * @param value - The declaration value.
+ * @param index - Position to check.
+ * @returns Whether a `url(` token starts there.
+ */
+function isUrlToken(value: string, index: number): boolean {
+  if (value.slice(index, index + 4).toLowerCase() !== 'url(') return false;
+  if (index === 0) return true;
+  const prev = value[index - 1];
+  return prev !== '\\' && !IDENT_CHAR_RE.test(prev);
+}
+
+/**
+ * Find the end of an unquoted `url(` token. Comment markers inside it belong
+ * to the URL, so the token is copied as is.
+ *
+ * @private
+ * @param value - The declaration value.
+ * @param index - Position of the `u` in `url(`.
+ * @returns Index of the closing `)`, `-1` when the url runs to the end of the
+ * value, or `null` when a quote follows `url(`.
+ */
+function urlTokenEnd(value: string, index: number): number | null {
+  let i = index + 4;
+  while (i < value.length && CSS_SPACE_RE.test(value[i])) i++;
+  if (value[i] === '"' || value[i] === "'") return null;
+  for (; i < value.length; i++) {
+    if (value[i] === '\\') {
+      i++;
+      continue;
+    }
+    if (value[i] === ')') return i;
+  }
+  return -1;
+}
+
+/**
+ * Remove CSS comments from a declaration value, leaving quoted text alone.
+ *
+ * @private
+ * @param value - The declaration value.
+ * @returns The value without comments.
+ */
+function stripComments(value: string): string {
+  let result = '';
+  let quote = '';
+  for (let i = 0; i < value.length; i++) {
+    const char = value[i];
+    if (quote) {
+      if (char === '\\') {
+        result += char;
+        if (i + 1 < value.length) {
+          result += value[i + 1];
+          i++;
+        }
+        continue;
+      }
+      if (char === quote) quote = '';
+    } else if (char === '\\') {
+      // An escape outside a string does not open one: `url(a\"b.png)`.
+      result += char;
+      if (i + 1 < value.length) {
+        result += value[i + 1];
+        i++;
+      }
+      continue;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (isUrlToken(value, i)) {
+      const end = urlTokenEnd(value, i);
+      if (end === -1) {
+        // An unterminated url runs to the end of the value.
+        return result + value.slice(i);
+      }
+      if (end !== null) {
+        result += value.slice(i, end + 1);
+        i = end;
+        continue;
+      }
+    } else if (char === '/' && value[i + 1] === '*') {
+      const end = value.indexOf('*/', i + 2);
+      if (end === -1) break;
+      i = end + 1;
+      result += ' ';
+      continue;
+    }
+    result += char;
+  }
+  return result;
+}
+
+/**
+ * Check whether a declaration value ends in `!important`, allowing comments.
+ *
+ * @private
+ * @param value - The declaration value.
+ * @returns Whether the value is important.
+ */
+function isImportant(value: string): boolean {
+  const cleaned = trimCssSpace(stripComments(value));
+  const bang = cleaned.lastIndexOf('!');
+  if (bang === -1) return false;
+  // An odd number of backslashes escapes the `!` (`literal\!important`).
+  let backslashes = 0;
+  for (let i = bang - 1; i >= 0 && cleaned[i] === '\\'; i--) {
+    backslashes++;
+  }
+  if (backslashes % 2 === 1) return false;
+  // `important` may itself be written with escapes (`!impor\74 ant`).
+  return (
+    decodeEscapes(trimCssSpace(cleaned.slice(bang + 1))).toLowerCase() ===
+    'important'
+  );
+}
+
+/**
+ * Find the `:` of a declaration outside comments and quoted text.
+ *
+ * @private
+ * @param value - One `;`-separated fragment of the style.
+ * @returns The index of the colon, or -1.
+ */
+function declarationColon(value: string): number {
+  let quote = '';
+  for (let i = 0; i < value.length; i++) {
+    const char = value[i];
+    if (quote) {
+      if (char === '\\') {
+        i++;
+      } else if (char === quote) {
+        quote = '';
+      }
+    } else if (char === '\\') {
+      i++;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === '/' && value[i + 1] === '*') {
+      const end = value.indexOf('*/', i + 2);
+      if (end === -1) return -1;
+      i = end + 1;
+    } else if (char === ':') {
+      return i;
+    }
+  }
+  return -1;
 }
 
 /**
@@ -205,27 +453,50 @@ function stringify(obj: Record<string, string>): string {
  * @returns The parsed styles.
  */
 function parse(styles: string): Record<string, string> {
-  styles = (styles || '').trim();
+  styles = trimCssSpace(styles || '');
 
   if (!styles) return Object.create(null) as Record<string, string>;
 
   // No prototype, so names like `constructor` or `__proto__` are plain keys.
   const obj = Object.create(null) as Record<string, string>;
+  const priorities = Object.create(null) as Record<string, boolean>;
 
-  let key: string | undefined;
+  /*
+   * Values may contain `;` (data URLs), so a declaration is assembled from its
+   * fragments before priorities are compared.
+   */
+  const declarations: { name: string; value: string; important: boolean }[] =
+    [];
+  let current: { name: string; value: string; important: boolean } | undefined;
 
   for (const str of styles.split(';')) {
-    const n = str.indexOf(':');
+    const n = declarationColon(str);
     // If there is no :, or if it is the first/last character, add to the previous item's value
     if (n < 1 || n === str.length - 1) {
-      const trimmed = str.trimEnd();
-      if (trimmed.length > 0 && key !== undefined) {
-        obj[key] += `;${trimmed}`;
+      const trimmed = trimEndCssSpace(str);
+      if (trimmed.length > 0 && current !== undefined) {
+        current.value += `;${trimmed}`;
       }
     } else {
-      key = str.slice(0, n).trim();
-      obj[key] = str.slice(n + 1).trim();
+      current = {
+        name: normalizeName(str.slice(0, n)),
+        value: str.slice(n + 1).trim(),
+        important: false,
+      };
+      declarations.push(current);
     }
+  }
+
+  for (const declaration of declarations) {
+    declaration.important = isImportant(declaration.value);
+    /*
+     * An `!important` declaration wins over a later declaration of the same
+     * property, whatever the casing; otherwise the later one wins.
+     */
+    if (priorities[declaration.name] && !declaration.important) continue;
+    delete obj[declaration.name];
+    obj[declaration.name] = declaration.value;
+    priorities[declaration.name] = declaration.important;
   }
 
   return obj;
