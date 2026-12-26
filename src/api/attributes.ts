@@ -852,8 +852,7 @@ export function data<T extends AnyNode>(
 
 /**
  * Method for getting the value of the first element in the matched set (input,
- * select, or textarea). Note: Support for `map`, and `function` has not been
- * added yet.
+ * select, or textarea).
  *
  * @category Attributes
  * @example
@@ -870,8 +869,7 @@ export function val<T extends AnyNode>(
   this: Cheerio<T>,
 ): string | undefined | string[];
 /**
- * Method for setting the value of input, select, and textarea. Note: Support
- * for `map`, and `function` has not been added yet.
+ * Method for setting the value of input, select, and textarea.
  *
  * @category Attributes
  * @example
@@ -881,18 +879,44 @@ export function val<T extends AnyNode>(
  * //=> <input type="text" value="test"/>
  * ```
  *
- * @param value - The new value.
+ * @param value - The new value, or a function returning the new value for
+ *   each element. The function is called with the element's index and its
+ *   current value, with the element as `this`. Returning `null` or
+ *   `undefined` sets an empty value, as in jQuery.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/val/}
  */
 export function val<T extends AnyNode>(
   this: Cheerio<T>,
-  value: string | string[],
+  value:
+    | string
+    | string[]
+    | ((
+        this: Element,
+        i: number,
+        value: string | string[] | undefined,
+      ) => string | string[] | null | undefined),
 ): Cheerio<T>;
 export function val<T extends AnyNode>(
   this: Cheerio<T>,
-  value?: string | string[],
+  value?:
+    | string
+    | string[]
+    | ((
+        this: Element,
+        i: number,
+        value: string | string[] | undefined,
+      ) => string | string[] | null | undefined),
 ): string | string[] | Cheerio<T> | undefined {
+  if (typeof value === 'function') {
+    return domEach(this, (el, i) => {
+      if (!isTag(el)) return;
+      const $el = this._make(el);
+      const newValue = value.call(el, i, $el.val());
+      $el.val(newValue ?? '');
+    });
+  }
+
   const querying = arguments.length === 0;
   const element = this[0];
 
