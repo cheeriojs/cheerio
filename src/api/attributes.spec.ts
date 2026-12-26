@@ -883,6 +883,12 @@ describe('$(...)', () => {
   });
 
   describe('.val', () => {
+    let $: CheerioAPI;
+
+    beforeEach(() => {
+      $ = load(inputs);
+    });
+
     it('sets values according to each form control type in a mixed selection', () => {
       const $ = cheerio.load(
         '<input value="old"><textarea>old</textarea><select><option value="old">old</option><option value="new">new</option></select>',
@@ -900,16 +906,12 @@ describe('$(...)', () => {
       const $ = cheerio.load(
         '<div>text<input value="old"><textarea>old</textarea></div>',
       );
-      const controls = $('div').contents();
+      const nodes = $('div').contents().toArray();
+      nodes.length += 1;
+      const controls = $(nodes);
       expect(controls.val('new')).toBe(controls);
       expect($('input').val()).toBe('new');
       expect($('textarea').val()).toBe('new');
-    });
-
-    let $: CheerioAPI;
-
-    beforeEach(() => {
-      $ = load(inputs);
     });
 
     it('(): on div should get undefined', () => {
