@@ -49,6 +49,18 @@ describe('$(...)', () => {
         order: 'cabed',
       },
       {
+        name: 'insert children given twice, keeping their last position',
+        move: (doc: CheerioAPI) =>
+          doc('#d').before(doc([doc('#a')[0], doc('#e')[0], doc('#a')[0]])),
+        order: 'bcead',
+      },
+      {
+        name: 'replace a child with a sibling given twice',
+        move: (doc: CheerioAPI) =>
+          doc('#c').replaceWith([doc('#e')[0], doc('#e')[0]]),
+        order: 'abed',
+      },
+      {
         name: 'append empty content',
         move: (doc: CheerioAPI) => doc('main').append(''),
         order: 'abcde',
@@ -209,6 +221,14 @@ describe('$(...)', () => {
         move: (doc: CheerioAPI) => {
           doc('div').last().append('<p><i></i></p>'.repeat(1000));
           doc('i').replaceWith(doc('section'));
+        },
+      },
+      {
+        name: 'replacing nested elements with one subtree given twice',
+        move: (doc: CheerioAPI) => {
+          doc('div').last().append('<p><i></i></p>'.repeat(1000));
+          const [section] = doc('section');
+          doc('i').replaceWith([section, section]);
         },
       },
       {

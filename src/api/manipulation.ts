@@ -362,20 +362,40 @@ function uniqueSplice(
       ? null
       : array[spliceIdx + spliceCount];
 
-  for (let idx = 0; idx < newElems.length; ++idx) {
+  /*
+   * Link from the end, so a node given twice keeps its last position, as in
+   * the DOM. All new elements are detached, so one with a parent is a repeat.
+   */
+  let hasRepeats = false;
+  let following = next;
+  for (let idx = newElems.length - 1; idx >= 0; idx--) {
     const node = newElems[idx];
+    if (node.parent === parent) {
+      hasRepeats = true;
+      continue;
+    }
     node.parent = parent;
-    node.prev = idx === 0 ? prev : newElems[idx - 1];
-    node.next = idx === newElems.length - 1 ? next : newElems[idx + 1];
+    node.next = following;
+    if (following) following.prev = node;
+    following = node;
   }
 
+  // `replaceWith` compares `newElems` between targets, so leave it as it is.
+  let inserted = newElems;
+  if (hasRepeats) {
+    inserted = [];
+    for (let node = following; node && node !== next; node = node.next) {
+      inserted.push(node);
+    }
+  }
+
+  if (following) {
+    following.prev = prev;
+  }
   if (prev) {
-    prev.next = newElems[0] ?? next;
+    prev.next = following;
   }
-  if (next) {
-    next.prev = newElems[newElems.length - 1] ?? prev;
-  }
-  return array.splice(spliceIdx, spliceCount, ...newElems);
+  return array.splice(spliceIdx, spliceCount, ...inserted);
 }
 
 /**
