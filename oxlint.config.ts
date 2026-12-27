@@ -175,10 +175,11 @@ const config: OxlintConfig = defineConfig({
       'no-ternary',
       'no-nested-ternary',
       'unicorn/no-nested-ternary',
-      'no-await-in-loop',
       'promise/avoid-new',
-      'import/no-nodejs-modules',
+      'no-await-in-loop',
     ),
+    // On for published files below. Tests, scripts and the website's build run in Node.
+    ...off('import/no-nodejs-modules'),
     // The type-aware rule also allows directly returning a promise in TypeScript.
     ...off('require-await'),
     'typescript/require-await': 'error',
@@ -282,6 +283,8 @@ const config: OxlintConfig = defineConfig({
       ],
       // Published files can only use dependencies installed for consumers.
       rules: {
+        // Browsers load these files too; only the Node entry point below may use Node's modules.
+        'import/no-nodejs-modules': 'error',
         'no-restricted-imports': [
           'error',
           {
@@ -324,6 +327,11 @@ const config: OxlintConfig = defineConfig({
         // With a regular expression, replaceAll is slower than replace: `.data(name)` by 9–25%, `serialize()` by about 4%.
         'unicorn/prefer-string-replace-all': 'off',
       },
+    },
+    {
+      files: ['src/index.ts'],
+      // The entry point for Node, with streams and fetching.
+      rules: off('import/no-nodejs-modules'),
     },
     {
       files: ['src/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts}'],
