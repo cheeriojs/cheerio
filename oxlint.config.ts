@@ -179,8 +179,6 @@ const config: OxlintConfig = defineConfig({
     ),
     // On for published files below. Tests, scripts and the website's build run in Node.
     ...off('import/no-nodejs-modules'),
-    // The type-aware rule also allows directly returning a promise in TypeScript.
-    ...off('require-await'),
     'typescript/require-await': 'error',
     // Today's deepest nesting and longest parameter list.
     'max-depth': ['error', 5],

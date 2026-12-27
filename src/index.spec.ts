@@ -143,7 +143,7 @@ describe('fromURL', () => {
   }
 
   afterEach(
-    async () =>
+    () =>
       new Promise<void>((resolve, reject) => {
         if (server) {
           server.close((err) => (err ? reject(err) : resolve()));
