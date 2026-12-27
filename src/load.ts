@@ -183,7 +183,7 @@ export function getLoad(
         return cheerio;
       }
 
-      _parse(
+      override _parse(
         content: string | Document | AnyNode | AnyNode[] | Buffer,
         options: InternalOptions,
         isDocument: boolean,

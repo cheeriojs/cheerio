@@ -101,6 +101,8 @@ const config: OxlintConfig = defineConfig({
     ],
 
     // Opt in to individual restriction rules.
+    // Methods that implement an abstract one can't be static.
+    'class-methods-use-this': ['error', { ignoreOverrideMethods: true }],
     'no-alert': 'error',
     'no-bitwise': 'error',
     'no-console': 'error',
