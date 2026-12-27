@@ -110,7 +110,7 @@
     "whatwg-mimetype": "^5.0.0"
   },
   "devDependencies": {
-    "@astrojs/compiler-rs": "^0.5.3",
+    "@astrojs/compiler-rs": "^0.6.0",
     "@imgix/js-core": "^3.8.0",
     "@octokit/graphql": "^9.0.6",
     "@types/jsdom": "^30.0.0",
