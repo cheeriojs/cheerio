@@ -925,17 +925,16 @@ export function val<T extends AnyNode>(
 ): string | string[] | Cheerio<T> | undefined {
   const querying = arguments.length === 0;
   /*
-   * Each type of control has its own setter. Functions still go to the first
-   * node's setter as a whole, so that they get each element's index.
+   * Strings and arrays get each control's own setter; other values, such as
+   * functions, go to the first node's setter as a whole.
    */
   if (
-    !querying &&
-    typeof value !== 'function' &&
+    (typeof value === 'string' || Array.isArray(value)) &&
     this.length > 1 &&
     !shareValueSetter(this)
   ) {
     return domEach(this, (element) => {
-      if (element && isTag(element)) this._make(element).val(value!);
+      if (element && isTag(element)) this._make(element).val(value);
     });
   }
   const element = this[0];
