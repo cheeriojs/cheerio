@@ -118,6 +118,7 @@ export abstract class Cheerio<T> implements ArrayLike<T> {
 }
 
 /** Public Cheerio collection interface exposed by the module. */
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- Object.assign below installs the methods that the merged interface declares.
 export interface Cheerio<T> extends MethodsType, Iterable<T> {
   cheerio: '[cheerio object]';
 
