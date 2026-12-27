@@ -1356,9 +1356,9 @@ export function text<T extends AnyNode>(
   }
   if (typeof str === 'function') {
     // Function support
-    return domEach(this, (el, i) =>
-      this._make(el).text(str.call(el, i, staticText([el]))),
-    );
+    return domEach(this, (el, i) => {
+      this._make(el).text(str.call(el, i, staticText([el])));
+    });
   }
 
   // Append text node to each selected elements

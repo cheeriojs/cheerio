@@ -254,10 +254,7 @@ const config: OxlintConfig = defineConfig({
     // The tsconfig's noImplicitReturns needs the final `return;` in functions that return early with a value.
     ...off('no-useless-return'),
     // Cheerio exposes callbacks. Some APIs accept a callback whose result they ignore.
-    ...off(
-      'promise/prefer-await-to-callbacks',
-      'typescript/strict-void-return',
-    ),
+    ...off('promise/prefer-await-to-callbacks'),
   },
   overrides: [
     {

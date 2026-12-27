@@ -22,11 +22,11 @@ const cheerioOnly = process.argv.includes('--cheerio-only');
 
 type SuiteOptions<T> = T extends void
   ? {
-      test: (this: void, $: CheerioAPI) => void;
+      test: (this: void, $: CheerioAPI) => unknown;
       setup?: (this: void, $: CheerioAPI) => T;
     }
   : {
-      test: (this: void, $: CheerioAPI, data: T) => void;
+      test: (this: void, $: CheerioAPI, data: T) => unknown;
       setup: (this: void, $: CheerioAPI) => T;
     };
 
