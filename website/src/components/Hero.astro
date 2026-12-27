@@ -102,7 +102,7 @@ try {
         <div class="animate-fade-up animation-delay-300 flex flex-col items-center gap-4 sm:flex-row lg:justify-start justify-center">
           <a
             href="/docs/intro/"
-            class="group relative inline-flex items-center gap-2 rounded-xl bg-primary px-8 py-3.5 font-semibold text-white transition-all duration-300 hover:bg-primary-dark hover:shadow-lg hover:shadow-primary/25"
+            class="group relative inline-flex items-center gap-2 rounded-xl bg-primary px-8 py-3.5 font-semibold text-slate-950 transition-all duration-300 hover:bg-primary-dark hover:shadow-lg hover:shadow-primary/25"
           >
             Get Started
             <svg
@@ -139,7 +139,7 @@ try {
             <span>npm install cheerio</span>
             <button
               id="copy-install"
-              class="ml-2 text-slate-600 transition-colors hover:text-slate-300"
+              class="ml-2 text-slate-500 transition-colors hover:text-slate-300"
               aria-label="Copy to clipboard"
             >
               <svg
@@ -172,22 +172,22 @@ try {
               <div class="h-3 w-3 rounded-full bg-slate-700"></div>
               <div class="h-3 w-3 rounded-full bg-slate-700"></div>
               <div class="h-3 w-3 rounded-full bg-slate-700"></div>
-              <span class="ml-3 text-xs text-slate-600 font-mono">
+              <span class="ml-3 font-mono text-xs text-slate-400">
                 example.js
               </span>
             </div>
             <!-- Code content -->
-            <pre class="overflow-x-auto p-6 text-sm leading-relaxed"><code class="font-mono"><span class="text-purple-400">import</span> <span class="text-slate-300">*</span> <span class="text-purple-400">as</span> <span class="text-amber-300">cheerio</span> <span class="text-purple-400">from</span> <span class="text-green-400">'cheerio'</span><span class="text-slate-500">;</span>
+            <pre class="overflow-x-auto p-6 text-sm leading-relaxed"><code class="font-mono"><span class="text-purple-400">import</span> <span class="text-slate-300">*</span> <span class="text-purple-400">as</span> <span class="text-amber-300">cheerio</span> <span class="text-purple-400">from</span> <span class="text-green-400">'cheerio'</span><span class="text-slate-400">;</span>
 
-<span class="text-purple-400">const</span> <span class="text-amber-300">$</span> <span class="text-slate-500">=</span> <span class="text-slate-300">cheerio.</span><span class="text-blue-400">load</span><span class="text-slate-500">(</span><span class="text-green-400">'&lt;h2 class="title"&gt;Hello world&lt;/h2&gt;'</span><span class="text-slate-500">);</span>
+<span class="text-purple-400">const</span> <span class="text-amber-300">$</span> <span class="text-slate-400">=</span> <span class="text-slate-300">cheerio.</span><span class="text-blue-400">load</span><span class="text-slate-400">(</span><span class="text-green-400">'&lt;h2 class="title"&gt;Hello world&lt;/h2&gt;'</span><span class="text-slate-400">);</span>
 
-<span class="text-amber-300">$</span><span class="text-slate-500">(</span><span class="text-green-400">'h2.title'</span><span class="text-slate-500">).</span><span class="text-blue-400">text</span><span class="text-slate-500">(</span><span class="text-green-400">'Hello there!'</span><span class="text-slate-500">);</span>
-<span class="text-amber-300">$</span><span class="text-slate-500">(</span><span class="text-green-400">'h2'</span><span class="text-slate-500">).</span><span class="text-blue-400">addClass</span><span class="text-slate-500">(</span><span class="text-green-400">'welcome'</span><span class="text-slate-500">);</span>
+<span class="text-amber-300">$</span><span class="text-slate-400">(</span><span class="text-green-400">'h2.title'</span><span class="text-slate-400">).</span><span class="text-blue-400">text</span><span class="text-slate-400">(</span><span class="text-green-400">'Hello there!'</span><span class="text-slate-400">);</span>
+<span class="text-amber-300">$</span><span class="text-slate-400">(</span><span class="text-green-400">'h2'</span><span class="text-slate-400">).</span><span class="text-blue-400">addClass</span><span class="text-slate-400">(</span><span class="text-green-400">'welcome'</span><span class="text-slate-400">);</span>
 
-<span class="text-amber-300">$</span><span class="text-slate-500">.</span><span class="text-blue-400">html</span><span class="text-slate-500">();</span>
-<span class="text-slate-600">{"//=> <html><head></head><body>"}</span>
-<span class="text-slate-600">{"//=>   <h2 class=\"title welcome\">Hello there!</h2>"}</span>
-<span class="text-slate-600">{"//=> </body></html>"}</span></code></pre>
+<span class="text-amber-300">$</span><span class="text-slate-400">.</span><span class="text-blue-400">html</span><span class="text-slate-400">();</span>
+<span class="text-slate-400">{"//=> <html><head></head><body>"}</span>
+<span class="text-slate-400">{"//=>   <h2 class=\"title welcome\">Hello there!</h2>"}</span>
+<span class="text-slate-400">{"//=> </body></html>"}</span></code></pre>
           </div>
         </div>
       </div>
