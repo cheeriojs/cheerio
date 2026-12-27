@@ -848,29 +848,30 @@ export function after<T extends AnyNode>(
     | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
   const lastIdx = this.length - 1;
+  const callback = typeof elems[0] === 'function' ? elems[0] : undefined;
 
   return domEach(this, (el, i) => {
-    if (!el.parent) {
-      return;
-    }
+    const found = el.parent?.children.indexOf(el) ?? -1;
+    if (found === -1) return;
+    const domSrc = callback
+      ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
+        callback.call(el, i, hasChildren(el) ? this._render(el.children) : '')
+      : (elems as BasicAcceptedElems<AnyNode>[]);
 
-    const siblings: AnyNode[] = el.parent.children;
-    const index = siblings.indexOf(el);
+    const { parent } = el;
+    if (!parent) return;
+    const siblings = parent.children;
+    // The callback may have moved `el`.
+    const index = siblings[found] === el ? found : siblings.indexOf(el);
 
     // If not found, move on
     /* istanbul ignore next */
     if (index === -1) return;
 
-    const domSrc =
-      typeof elems[0] === 'function'
-        ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
-          elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
-        : (elems as BasicAcceptedElems<AnyNode>[]);
-
     const dom = this._makeDomArray(domSrc, i < lastIdx);
 
     // Add element after `this` element
-    uniqueSplice(siblings, index + 1, 0, dom, el.parent);
+    uniqueSplice(siblings, index + 1, 0, dom, parent);
   });
 }
 
@@ -966,29 +967,30 @@ export function before<T extends AnyNode>(
     | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
   const lastIdx = this.length - 1;
+  const callback = typeof elems[0] === 'function' ? elems[0] : undefined;
 
   return domEach(this, (el, i) => {
-    if (!el.parent) {
-      return;
-    }
+    const found = el.parent?.children.indexOf(el) ?? -1;
+    if (found === -1) return;
+    const domSrc = callback
+      ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
+        callback.call(el, i, hasChildren(el) ? this._render(el.children) : '')
+      : (elems as BasicAcceptedElems<AnyNode>[]);
 
-    const siblings: AnyNode[] = el.parent.children;
-    const index = siblings.indexOf(el);
+    const { parent } = el;
+    if (!parent) return;
+    const siblings = parent.children;
+    // The callback may have moved `el`.
+    const index = siblings[found] === el ? found : siblings.indexOf(el);
 
     // If not found, move on
     /* istanbul ignore next */
     if (index === -1) return;
 
-    const domSrc =
-      typeof elems[0] === 'function'
-        ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
-          elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
-        : (elems as BasicAcceptedElems<AnyNode>[]);
-
     const dom = this._makeDomArray(domSrc, i < lastIdx);
 
     // Add element before `el` element
-    uniqueSplice(siblings, index, 0, dom, el.parent);
+    uniqueSplice(siblings, index, 0, dom, parent);
   });
 }
 
