@@ -166,16 +166,24 @@ const config: OxlintConfig = defineConfig({
     'promise/no-return-in-finally': 'error',
     'typescript/prefer-optional-chain': 'error',
 
-    // DOM code uses familiar short names, indexed properties and numeric node data.
-    ...off('no-magic-numbers', 'id-length'),
+    ...off(
+      // Tests compare with literal counts and positions.
+      'no-magic-numbers',
+      // DOM code names nodes and indices `$`, `i` and `el`.
+      'id-length',
+    ),
     // Domhandler's nodes use null for absent parents and siblings.
     ...off('unicorn/no-null'),
-    // Modern syntax and the runtime's features are fine.
     ...off(
+      // An early `continue` keeps loop bodies flat.
       'no-continue',
+      // Contradicts unicorn/prefer-ternary.
       'no-ternary',
+      // Conditional chains, as in load.ts, read as a table of cases.
       'no-nested-ternary',
+      // Oxfmt removes the parentheses this rule asks for.
       'unicorn/no-nested-ternary',
+      // Undici's stream and Node's HTTP server only take callbacks.
       'promise/avoid-new',
     ),
     // On for published files below. Tests, scripts and the website's build run in Node.
@@ -210,60 +218,73 @@ const config: OxlintConfig = defineConfig({
       // An autofix would reorder about 160 objects, many of them in tests and the website.
       'sort-keys',
     ),
-    // Preserve the existing module conventions.
     ...off(
+      // The public API is named exports, declared where they are defined. Astro pages need named exports.
       'import/no-named-export',
       'import/prefer-default-export',
       'import/group-exports',
+      // Would move about 100 exported declarations below their helpers.
       'import/exports-last',
+      // Cheerio's class gets each API module's functions through a namespace import.
       'import/no-namespace',
     ),
-    // The formatter writes hex digits in lowercase.
+    // Oxfmt writes hex digits in lowercase.
     ...off('unicorn/number-literal-case'),
-    // TypeScript has the types (and infers them for readonly values and assertions).
     ...off(
+      // On for JavaScript files below. TypeScript has the types, and JSDoc copies of them would go stale.
       'jsdoc/require-param-type',
       'jsdoc/require-returns-type',
       'jsdoc/require-yields-type',
+      // Would change the published types.
       'typescript/prefer-readonly-parameter-types',
+      // Nodes are narrowed by assertion after their type is checked.
       'typescript/no-unsafe-type-assertion',
     ),
-    // Tests use tables, assertion helpers and existing setup conventions.
     ...off(
       // Vitest's `expect.requireAssertions` fails every test that asserts nothing.
       'vitest/prefer-expect-assertions',
+      // Table tests branch on their case.
       'vitest/no-conditional-in-test',
+      // Contradicts vitest/prefer-importing-vitest-globals.
       'vitest/no-importing-vitest-globals',
       // On for test files below. Outside them it reads top-level code as test setup.
       'vitest/require-hook',
+      // A test checks the cases of one call; 201 tests have more than five.
       'vitest/max-expects',
       // Reports `cheerio`, which names a fixture or the module here, not a function.
       'vitest/prefer-describe-function-title',
+      // Contradict vitest/prefer-strict-boolean-matchers.
       'vitest/prefer-to-be-truthy',
       'vitest/prefer-to-be-falsy',
       // Attribute maps have no prototype, so toStrictEqual fails against object literals.
       'vitest/prefer-strict-equal',
+      // Blank lines around every group of expects: about 700 lines in tests.
       'vitest/padding-around-all',
       'vitest/padding-around-expect-groups',
+      // Contradicts vitest/require-hook.
       'vitest/no-hooks',
     ),
-    // Some API members and DOM internals have leading underscores.
+    // `_root`, `_make` and other underscored members are API that plugins use.
     ...off('no-underscore-dangle'),
     // On for published files below. Tests exercise the deprecated API on purpose.
     ...off('typescript/no-deprecated'),
-    // Preserve runtime guards and overloads for untyped callers.
+    // Truthiness checks also guard against JavaScript callers' values.
     ...off('typescript/strict-boolean-expressions'),
-    // Existing traversal and mutation idioms keep lookup and iteration costs predictable.
-    ...off('typescript/prefer-for-of', 'unicorn/no-array-callback-reference'),
+    ...off(
+      // Five of its six loops run over Cheerio objects or plain array-likes. Plain ones have no iterator, and `for…of` over a Cheerio object is many times slower.
+      'typescript/prefer-for-of',
+      // Mostly Cheerio's `.find(selector)`, taken for Array#find; the rest pass type guards like isTag.
+      'unicorn/no-array-callback-reference',
+    ),
     // Chained assignments link sibling nodes; declarations stay single.
     'no-multi-assign': ['error', { ignoreNonDeclaration: true }],
-    // Existing regular expressions use positional captures.
+    // Replacements use group numbers: `$1` in the blog excerpt, the callback's arguments in camelCase.
     ...off('prefer-named-capture-group'),
     // Nested scopes reuse names like `$` and `$fruits`.
     ...off('no-shadow'),
     // Callbacks that use `this` stay anonymous.
     'func-names': ['error', 'never'],
-    // Cheerio exposes callbacks. Some APIs accept a callback whose result they ignore.
+    // The streaming API takes Node-style callbacks.
     ...off('promise/prefer-await-to-callbacks'),
   },
   overrides: [
