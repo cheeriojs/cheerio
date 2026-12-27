@@ -2505,9 +2505,8 @@ describe('$(...)', () => {
       );
 
       doc('div').html((i) => {
-        if (i === 0) return null;
-        if (i === 1) return;
-        return '<span>2</span>';
+        if (i === 2) return '<span>2</span>';
+        return i === 0 ? null : undefined;
       });
 
       expect(doc.html()).toBe(

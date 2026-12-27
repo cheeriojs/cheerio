@@ -126,7 +126,6 @@ describe('$(...)', () => {
           expect(value).toBe(`${count}px`);
           expect(this).toBe($el[count]);
           count++;
-          return;
         });
         expect(count).toBe(3);
       });

@@ -65,6 +65,7 @@ const config: OxlintConfig = defineConfig({
     ],
     'unicorn/catch-error-name': ['error', { name: 'error' }],
     // Tests pass `undefined` on purpose, and stubs return it.
+    // Functions that return a value and undefined declare their return type, so `return undefined;` passes this rule and typescript/consistent-return.
     'unicorn/no-useless-undefined': [
       'error',
       { checkArguments: false, checkArrowFunctionBody: false },
@@ -247,10 +248,7 @@ const config: OxlintConfig = defineConfig({
     // On for published files below. Tests exercise the deprecated API on purpose.
     ...off('typescript/no-deprecated'),
     // Preserve runtime guards and overloads for untyped callers.
-    ...off(
-      'typescript/strict-boolean-expressions',
-      'typescript/consistent-return',
-    ),
+    ...off('typescript/strict-boolean-expressions'),
     // Existing traversal and mutation idioms keep lookup and iteration costs predictable.
     ...off('typescript/prefer-for-of', 'unicorn/no-array-callback-reference'),
     // Chained assignments link sibling nodes; declarations stay single.
@@ -259,8 +257,6 @@ const config: OxlintConfig = defineConfig({
     ...off('prefer-named-capture-group'),
     // Nested scopes reuse names like `$` and `$fruits`; callbacks that use `this` stay anonymous.
     ...off('no-shadow', 'func-names'),
-    // The tsconfig's noImplicitReturns needs the final `return;` in functions that return early with a value.
-    ...off('no-useless-return'),
     // Cheerio exposes callbacks. Some APIs accept a callback whose result they ignore.
     ...off('promise/prefer-await-to-callbacks'),
   },

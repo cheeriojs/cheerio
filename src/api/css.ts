@@ -83,7 +83,7 @@ export function css<T extends AnyNode>(
   }
 
   if (this.length === 0) {
-    return;
+    return undefined;
   }
 
   return getCss(this[0], prop as string);
@@ -153,7 +153,7 @@ function getCss(
   el: AnyNode,
   prop?: string | string[],
 ): Record<string, string> | string | undefined {
-  if (!(el && isTag(el))) return;
+  if (!(el && isTag(el))) return undefined;
 
   const styles = parse(el.attribs['style']);
   if (typeof prop === 'string') {

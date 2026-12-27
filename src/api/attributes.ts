@@ -72,7 +72,7 @@ function getAttr(
   name: string | undefined,
   xmlMode?: boolean,
 ): Record<string, string> | string | undefined {
-  if (!(elem && isTag(elem))) return;
+  if (!(elem && isTag(elem))) return undefined;
 
   elem.attribs ??= {};
 
@@ -100,7 +100,7 @@ function getAttr(
     return 'on';
   }
 
-  return;
+  return undefined;
 }
 
 /**
@@ -512,11 +512,11 @@ export function prop<T extends AnyNode>(
   if (typeof name === 'string' && value === undefined) {
     const el = this[0];
 
-    if (!el) return;
+    if (!el) return undefined;
 
     switch (name) {
       case 'style': {
-        if (!isTag(el)) return;
+        if (!isTag(el)) return undefined;
         const property = this.css() as StyleProp;
         const keys = Object.keys(property);
         for (let i = 0; i < keys.length; i++) {
@@ -529,7 +529,7 @@ export function prop<T extends AnyNode>(
       }
       case 'tagName':
       case 'nodeName': {
-        if (!isTag(el)) return;
+        if (!isTag(el)) return undefined;
         /*
          * Only HTML elements in an HTML document have upper-cased names.
          * Elements from the default parser record whether they are HTML;
@@ -544,7 +544,7 @@ export function prop<T extends AnyNode>(
 
       case 'href':
       case 'src': {
-        if (!isTag(el)) return;
+        if (!isTag(el)) return undefined;
         const prop = el.attribs?.[name];
 
         if (
@@ -576,7 +576,7 @@ export function prop<T extends AnyNode>(
       }
 
       default: {
-        if (!isTag(el)) return;
+        if (!isTag(el)) return undefined;
         return getProp(el, name, this.options.xmlMode);
       }
     }
@@ -645,7 +645,7 @@ export function prop<T extends AnyNode>(
     return this;
   }
 
-  return;
+  return undefined;
 }
 
 /**
@@ -730,7 +730,7 @@ function readData(el: DataElement, name: string): unknown {
     return data[name];
   }
 
-  return;
+  return undefined;
 }
 
 /**
@@ -857,7 +857,7 @@ export function data<T extends AnyNode>(
 
   const elem = this[0];
 
-  if (!(elem && isTag(elem))) return;
+  if (!(elem && isTag(elem))) return undefined;
 
   const dataEl: DataElement = elem;
   dataEl.data ??= {};
@@ -968,7 +968,7 @@ export function val<T extends AnyNode>(
     }
   }
 
-  return;
+  return undefined;
 }
 
 /**

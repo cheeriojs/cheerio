@@ -21,13 +21,13 @@ export const SPONSOR_REL = 'sponsored noopener noreferrer';
  * @returns The URL to link to, or `undefined` to render no link at all.
  */
 export function sponsorHref(url: string | null): string | undefined {
-  if (!url) return;
+  if (!url) return undefined;
 
   try {
     const { protocol } = new URL(url);
     return protocol === 'https:' || protocol === 'http:' ? url : undefined;
   } catch {
     // Not a parsable URL, so there is nothing safe to link to.
-    return;
+    return undefined;
   }
 }

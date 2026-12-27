@@ -15,8 +15,8 @@ import {
 import { Cheerio } from '../cheerio.js';
 import { type CheerioAPI, load } from '../index.js';
 
-function getText(el: Cheerio<Element>) {
-  if (el.length === 0) return;
+function getText(el: Cheerio<Element>): string | undefined {
+  if (el.length === 0) return undefined;
   const [firstChild] = el[0].childNodes;
   return isText(firstChild) ? firstChild.data : undefined;
 }
