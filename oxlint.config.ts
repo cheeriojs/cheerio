@@ -241,7 +241,6 @@ const config: OxlintConfig = defineConfig({
       'vitest/padding-around-all',
       'vitest/padding-around-expect-groups',
       'vitest/no-hooks',
-      'vitest/no-conditional-tests',
     ),
     // Some API members and DOM internals have leading underscores.
     ...off('no-underscore-dangle'),

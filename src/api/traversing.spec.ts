@@ -1009,19 +1009,17 @@ describe('$(...)', () => {
     });
   });
 
-  if (typeof Symbol !== 'undefined') {
-    describe('[Symbol.iterator]', () => {
-      it('should yield each element', () => {
-        // The equivalent of: for (const element of $('li')) ...
-        const $li = $('li');
-        const iterator = $li[Symbol.iterator]() as Iterator<Element, Element>;
-        expect(iterator.next().value.attribs).toHaveProperty('class', 'apple');
-        expect(iterator.next().value.attribs).toHaveProperty('class', 'orange');
-        expect(iterator.next().value.attribs).toHaveProperty('class', 'pear');
-        expect(iterator.next().done).toBe(true);
-      });
+  describe('[Symbol.iterator]', () => {
+    it('should yield each element', () => {
+      // The equivalent of: for (const element of $('li')) ...
+      const $li = $('li');
+      const iterator = $li[Symbol.iterator]() as Iterator<Element, Element>;
+      expect(iterator.next().value.attribs).toHaveProperty('class', 'apple');
+      expect(iterator.next().value.attribs).toHaveProperty('class', 'orange');
+      expect(iterator.next().value.attribs).toHaveProperty('class', 'pear');
+      expect(iterator.next().done).toBe(true);
     });
-  }
+  });
 
   describe('.map', () => {
     it('(fn) : should be invoked with the correct arguments and context', () => {
