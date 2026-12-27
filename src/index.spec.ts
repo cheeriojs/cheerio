@@ -1,5 +1,6 @@
 import { createServer, type RequestListener, type Server } from 'node:http';
 import { Writable } from 'node:stream';
+
 import {
   Agent,
   type Dispatcher,
@@ -8,6 +9,7 @@ import {
   setGlobalDispatcher,
 } from 'undici';
 import { afterEach, describe, expect, it } from 'vitest';
+
 import * as cheerio from './index.js';
 
 function noop() {
