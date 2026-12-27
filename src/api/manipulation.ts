@@ -18,7 +18,7 @@ import {
 import { removeElement } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
-import { update as updateDOM } from '../parse.js';
+import { linkNodes, update as updateDOM } from '../parse.js';
 import { text as staticText } from '../static.js';
 import type { AcceptedElems, BasicAcceptedElems } from '../types.js';
 import { domEach, isCheerio, isHtml } from '../utils.js';
@@ -362,40 +362,11 @@ function uniqueSplice(
       ? null
       : array[spliceIdx + spliceCount];
 
-  /*
-   * Link from the end, so a node given twice keeps its last position, as in
-   * the DOM. All new elements are detached, so one with a parent is a repeat.
-   */
-  let hasRepeats = false;
-  let following = next;
-  for (let idx = newElems.length - 1; idx >= 0; idx--) {
-    const node = newElems[idx];
-    if (node.parent === parent) {
-      hasRepeats = true;
-      continue;
-    }
-    node.parent = parent;
-    node.next = following;
-    if (following) following.prev = node;
-    following = node;
-  }
-
-  // `replaceWith` compares `newElems` between targets, so leave it as it is.
-  let inserted = newElems;
-  if (hasRepeats) {
-    inserted = [];
-    for (let node = following; node && node !== next; node = node.next) {
-      inserted.push(node);
-    }
-  }
-
-  if (following) {
-    following.prev = prev;
-  }
-  if (prev) {
-    prev.next = following;
-  }
-  return array.splice(spliceIdx, spliceCount, ...inserted);
+  return array.splice(
+    spliceIdx,
+    spliceCount,
+    ...linkNodes(newElems, parent, prev, next),
+  );
 }
 
 /**

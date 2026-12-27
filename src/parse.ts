@@ -85,31 +85,71 @@ export function update(
   // Normalize
   const arr = Array.isArray(newChilds) ? newChilds : [newChilds];
 
+  for (const node of arr) {
+    // Cleanly remove existing nodes from their previous structures.
+    // The old children of `parent` are replaced as a whole; the array can be the caller's.
+    if (node.parent && node.parent !== parent && node.parent.children !== arr) {
+      removeElement(node);
+    }
+    // `arr` can be `parent`'s own children, which are not repeats.
+    node.prev = node.next = node.parent = null;
+  }
+
   // Update parent
   if (parent) {
-    parent.children = arr;
+    parent.children = linkNodes(arr, parent, null, null);
   } else {
     parent = null;
   }
 
-  // Update neighbors
-  for (let i = 0; i < arr.length; i++) {
-    const node = arr[i];
+  return parent;
+}
 
-    // Cleanly remove existing nodes from their previous structures.
-    if (node.parent && node.parent.children !== arr) {
-      removeElement(node);
+/**
+ * Link nodes into `parent` between `prev` and `next`, from the end, so a
+ * node given twice keeps its last position, as in the DOM.
+ *
+ * @param nodes - The nodes to link. None is a child of `parent` yet, so one
+ *   that is has been linked already.
+ * @param parent - The new parent.
+ * @param prev - The node before the new ones.
+ * @param next - The node after the new ones.
+ * @returns `nodes`, or the linked nodes in a new array if `nodes` had repeats.
+ */
+export function linkNodes(
+  nodes: AnyNode[],
+  parent: ParentNode,
+  prev: AnyNode | null,
+  next: AnyNode | null,
+): AnyNode[] {
+  let hasRepeats = false;
+  let following = next;
+  for (let idx = nodes.length - 1; idx >= 0; idx--) {
+    const node = nodes[idx];
+    if (node.parent === parent) {
+      hasRepeats = true;
+      continue;
     }
-
-    if (parent) {
-      node.prev = arr[i - 1] || null;
-      node.next = arr[i + 1] || null;
-    } else {
-      node.prev = node.next = null;
-    }
-
     node.parent = parent;
+    node.next = following;
+    if (following) following.prev = node;
+    following = node;
   }
 
-  return parent;
+  // `nodes` can be the caller's array; `replaceWith` compares it between targets.
+  let linked = nodes;
+  if (hasRepeats) {
+    linked = [];
+    for (let node = following; node && node !== next; node = node.next) {
+      linked.push(node);
+    }
+  }
+
+  if (following) {
+    following.prev = prev;
+  }
+  if (prev) {
+    prev.next = following;
+  }
+  return linked;
 }

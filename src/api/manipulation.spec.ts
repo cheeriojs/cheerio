@@ -61,6 +61,12 @@ describe('$(...)', () => {
         order: 'abed',
       },
       {
+        name: 'replace the children with nodes given twice',
+        move: (doc: CheerioAPI) =>
+          doc('main').html(doc([doc('#a')[0], doc('#e')[0], doc('#a')[0]])),
+        order: 'ea',
+      },
+      {
         name: 'append empty content',
         move: (doc: CheerioAPI) => doc('main').append(''),
         order: 'abcde',
@@ -875,6 +881,32 @@ describe('$(...)', () => {
       $('.apple').wrapInner(delicious);
       expect($('.apple>span>b')).toHaveLength(1);
       expect($('.apple>span>b').text()).toBe('Apple');
+    });
+
+    it('(fn) : should keep the text when the wrapper already holds the same children array', () => {
+      const doc = load('<p>text</p>', null, false);
+      const p = doc('p');
+      const other = load(p[0].children);
+      other.root().wrapInner('<b></b>');
+
+      p.wrapInner(() => other('b'));
+
+      expect(p.html()).toBe('<b>text</b>');
+    });
+
+    it('should leave an array given to load() alone', () => {
+      const doc = load('<p>text</p>', null, false);
+      const p = doc('p');
+      const other = load(p[0].children);
+      other.root().html(other.root().contents());
+      const nodes = p.contents().toArray();
+      const wrapper = load(nodes);
+      wrapper.root().wrapInner('<b></b>');
+
+      p.wrapInner(wrapper('b'));
+
+      expect(p.html()).toBe('<b>text</b>');
+      expect(nodes).toHaveLength(1);
     });
   });
 
