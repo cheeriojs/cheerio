@@ -247,7 +247,7 @@ const config: OxlintConfig = defineConfig({
     ),
     // Some API members and DOM internals have leading underscores.
     ...off('no-underscore-dangle'),
-    // Public APIs and their tests still exercise deprecated compatibility paths.
+    // On for published files below. Tests exercise the deprecated API on purpose.
     ...off('typescript/no-deprecated'),
     // Preserve runtime guards and overloads for untyped callers.
     ...off(
@@ -284,6 +284,7 @@ const config: OxlintConfig = defineConfig({
       rules: {
         // Browsers load these files too; only the Node entry point below may use Node's modules.
         'import/no-nodejs-modules': 'error',
+        'typescript/no-deprecated': 'error',
         'no-restricted-imports': [
           'error',
           {
