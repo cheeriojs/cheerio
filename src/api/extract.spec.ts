@@ -18,6 +18,7 @@ describe('$.extract', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
+    // oxlint-disable-next-line typescript/no-generated-empty-object-type -- The type for no selectors is under test.
     expectTypeOf($root.extract({})).toEqualTypeOf<Record<never, never>>();
     const emptyExtract = $root.extract({});
     expect(emptyExtract).toStrictEqual({});

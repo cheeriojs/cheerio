@@ -959,6 +959,7 @@ describe('$(...)', () => {
 
       const origIncludes = Array.prototype.includes;
       let includesWork = 0;
+      // oxlint-disable-next-line no-extend-native -- Counts the calls the code under test makes.
       Array.prototype.includes = function (this: unknown[], ...args) {
         includesWork += this.length;
         return origIncludes.apply(this, args as [unknown]);
@@ -971,6 +972,7 @@ describe('$(...)', () => {
          */
         result = spans.closest((_i, el) => el.name === 'div');
       } finally {
+        // oxlint-disable-next-line no-extend-native -- Restores the original.
         Array.prototype.includes = origIncludes;
       }
 
@@ -1096,6 +1098,7 @@ describe('$(...)', () => {
 
       const origConcat = Array.prototype.concat;
       let concatWork = 0;
+      // oxlint-disable-next-line no-extend-native -- Counts the calls the code under test makes.
       Array.prototype.concat = function (this: unknown[], ...args) {
         concatWork += this.length;
         return origConcat.apply(this, args) as unknown[];
@@ -1104,6 +1107,7 @@ describe('$(...)', () => {
       try {
         mapped = sel.map((_i, el) => el);
       } finally {
+        // oxlint-disable-next-line no-extend-native -- Restores the original.
         Array.prototype.concat = origConcat;
       }
 

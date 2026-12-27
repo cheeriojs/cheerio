@@ -354,14 +354,12 @@ const config: OxlintConfig = defineConfig({
     {
       files: ['**/*.spec.ts'],
       env: { vitest: true },
-      // Tests exercise thrown errors, JavaScript callers and missing array slots.
       rules: {
         'vitest/require-hook': 'error',
         'vitest/expect-expect': [
           'error',
           { assertFunctionNames: ['expect', 'testAppleSelect'] },
         ],
-        ...off('typescript/no-generated-empty-object-type', 'no-extend-native'),
       },
     },
     {
