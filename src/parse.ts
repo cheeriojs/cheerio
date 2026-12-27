@@ -21,7 +21,12 @@ export function getParse(
     isDocument: boolean,
     context: ParentNode | null,
   ) => Document,
-) {
+): (
+  content: string | Document | AnyNode | AnyNode[] | Buffer,
+  options: InternalOptions,
+  isDocument: boolean,
+  context: ParentNode | null,
+) => Document {
   /**
    * Parse a HTML string or a node.
    *
@@ -31,7 +36,7 @@ export function getParse(
    * @param context - The context node in the DOM tree.
    * @returns The parsed document node.
    */
-  return function parse(
+  function parse(
     content: string | Document | AnyNode | AnyNode[] | Buffer,
     options: InternalOptions,
     isDocument: boolean,
@@ -68,7 +73,9 @@ export function getParse(
     update(doc, root);
 
     return root;
-  };
+  }
+
+  return parse;
 }
 
 /**

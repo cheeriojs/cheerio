@@ -255,8 +255,10 @@ const config: OxlintConfig = defineConfig({
     'no-multi-assign': ['error', { ignoreNonDeclaration: true }],
     // Existing regular expressions use positional captures.
     ...off('prefer-named-capture-group'),
-    // Nested scopes reuse names like `$` and `$fruits`; callbacks that use `this` stay anonymous.
-    ...off('no-shadow', 'func-names'),
+    // Nested scopes reuse names like `$` and `$fruits`.
+    ...off('no-shadow'),
+    // Callbacks that use `this` stay anonymous.
+    'func-names': ['error', 'never'],
     // Cheerio exposes callbacks. Some APIs accept a callback whose result they ignore.
     ...off('promise/prefer-await-to-callbacks'),
   },
