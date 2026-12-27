@@ -1579,5 +1579,13 @@ describe('$(...)', () => {
         ).toStrictEqual(testAgainst);
       }
     });
+
+    it('(class) : should remove every occurrence of a duplicated class', () => {
+      const $p = load('<p class="a b a c"></p>')('p');
+
+      $p.toggleClass('a');
+
+      expect($p.attr('class')).toBe('b c');
+    });
   });
 });

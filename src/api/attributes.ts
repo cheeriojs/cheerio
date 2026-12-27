@@ -1312,8 +1312,14 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
       if (state >= 0 && index === -1) {
         elementClasses.push(classNames[j]);
       } else if (state <= 0 && index !== -1) {
-        // Otherwise remove but only if the item exists
-        elementClasses.splice(index, 1);
+        // Otherwise remove every copy, keeping the other classes in order
+        let kept = index;
+        for (let k = index + 1; k < elementClasses.length; k++) {
+          if (elementClasses[k] !== classNames[j]) {
+            elementClasses[kept++] = elementClasses[k];
+          }
+        }
+        elementClasses.length = kept;
       }
     }
 
