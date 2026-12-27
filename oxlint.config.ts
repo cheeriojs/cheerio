@@ -214,8 +214,6 @@ const config: OxlintConfig = defineConfig({
       'typescript/prefer-readonly-parameter-types',
       'typescript/no-unsafe-type-assertion',
     ),
-    // Preserve the existing method signature style.
-    ...off('typescript/method-signature-style'),
     // Tests use tables, assertion helpers and existing setup conventions.
     ...off(
       // Vitest's `expect.requireAssertions` fails every test that asserts nothing.

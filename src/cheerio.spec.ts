@@ -7,11 +7,11 @@ import type { Cheerio } from './index.js';
 
 declare module './index.js' {
   interface Cheerio<T> {
-    myPlugin(...args: unknown[]): {
+    myPlugin: (...args: unknown[]) => {
       context: Cheerio<T>;
       args: unknown[];
     };
-    foo(this: void): void;
+    foo: (this: void) => void;
   }
 }
 
