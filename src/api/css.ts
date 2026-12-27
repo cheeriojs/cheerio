@@ -205,8 +205,9 @@ const hexEscape = String.raw`\\[\da-f]{1,6}${cssWhitespace}?`;
  * @param hex - Its code point in hex, matching either case.
  * @returns The pattern.
  */
-const urlLetter = (letter: string, hex: string) =>
-  String.raw`(?:${letter}|\\(?:0{0,4}${hex}${cssWhitespace}?|${letter}))`;
+function urlLetter(letter: string, hex: string): string {
+  return String.raw`(?:${letter}|\\(?:0{0,4}${hex}${cssWhitespace}?|${letter}))`;
+}
 /** The name `url`, any of whose letters may be escaped. */
 const urlName =
   urlLetter('u', '[57]5') + urlLetter('r', '[57]2') + urlLetter('l', '[46]c');
