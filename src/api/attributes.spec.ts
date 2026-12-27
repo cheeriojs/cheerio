@@ -768,6 +768,25 @@ describe('$(...)', () => {
       expect(cheerio('<div>').data(values).data()).toStrictEqual(values);
     });
 
+    it('() : should use the same keys for the markup as for stored values', () => {
+      const $el = cheerio('<div data-foo_bar="markup" data-a-1="1">');
+
+      $el.data('foo-bar', 'set');
+
+      expect($el.data()).toStrictEqual({
+        fooBar: 'set',
+        foo_bar: 'markup',
+        'a-1': 1,
+      });
+    });
+
+    it('(key) : should treat a leading `-ms-` like jQuery', () => {
+      const $el = cheerio('<div>').data('-ms-foo', 1);
+
+      expect($el.data('msFoo')).toBe(1);
+      expect($el.data()).toStrictEqual({ msFoo: 1 });
+    });
+
     it('(key) : should retrieve object values', () => {
       const data = {};
       const $el = cheerio('<div>');

@@ -10,7 +10,7 @@ import { innerText, textContent } from 'domutils';
 import type { Cheerio } from '../cheerio.js';
 import { htmlUri } from '../constants.js';
 import { text } from '../static.js';
-import { camelCase, cssCase, domEach } from '../utils.js';
+import { cssCase, domEach } from '../utils.js';
 
 const rspace = /\s+/;
 const dataAttrPrefix = 'data-';
@@ -649,7 +649,9 @@ interface DataElement extends Element {
  * @returns The key in the node's internal data store.
  */
 function getDataKey(name: string): string {
-  return name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  return name
+    .replace(/^-ms-/, 'ms-')
+    .replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
 
 /**
@@ -693,7 +695,7 @@ function readAllData(el: DataElement): unknown {
       continue;
     }
 
-    const jsName = camelCase(domName.slice(dataAttrPrefix.length));
+    const jsName = getDataKey(domName.slice(dataAttrPrefix.length));
 
     if (!Object.hasOwn(data, jsName)) {
       data[jsName] = parseDataValue(domValue);
