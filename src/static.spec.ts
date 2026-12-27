@@ -85,14 +85,14 @@ describe('cheerio', () => {
       const $ = cheerio.load(
         '<a>This is <div>a child with <span>another child and <!-- a comment --> not a comment</span> followed by <em>one last child</em> and some final</div> text.</a>',
       );
-      expect(cheerio.text($.root())).toBe(
+      expect($.text()).toBe(
         'This is a child with another child and  not a comment followed by one last child and some final text.',
       );
     });
 
-    it('(cheerio object) : should not omit script tags', () => {
+    it('() : should not omit script tags', () => {
       const $ = cheerio.load('<script>console.log("test")</script>');
-      expect(cheerio.text($.root())).toBe('console.log("test")');
+      expect($.text()).toBe('console.log("test")');
     });
 
     it('(cheerio object) : should omit style tags', () => {
