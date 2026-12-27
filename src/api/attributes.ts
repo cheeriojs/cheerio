@@ -684,6 +684,7 @@ function setData(
  * @returns A map with all of the data attributes.
  */
 function readAllData(el: DataElement): unknown {
+  // oxlint-disable-next-line no-multi-assign -- Reads `el.data` once.
   const data = (el.data ??= {});
 
   for (const [domName, domValue] of Object.entries(el.attribs)) {
@@ -712,6 +713,7 @@ function readAllData(el: DataElement): unknown {
  */
 function readData(el: DataElement, name: string): unknown {
   const domName = dataAttrPrefix + cssCase(name);
+  // oxlint-disable-next-line no-multi-assign -- Reads `el.data` once.
   const data = (el.data ??= {});
 
   if (Object.hasOwn(data, name)) {

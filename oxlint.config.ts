@@ -250,15 +250,15 @@ const config: OxlintConfig = defineConfig({
       'typescript/consistent-return',
     ),
     // Existing traversal and mutation idioms keep lookup and iteration costs predictable.
-    ...off(
-      'typescript/prefer-for-of',
-      'unicorn/no-array-callback-reference',
-      'no-multi-assign',
-    ),
+    ...off('typescript/prefer-for-of', 'unicorn/no-array-callback-reference'),
+    // Chained assignments link sibling nodes; declarations stay single.
+    'no-multi-assign': ['error', { ignoreNonDeclaration: true }],
     // Existing regular expressions deliberately use code units and positional captures.
     ...off('require-unicode-regexp', 'prefer-named-capture-group'),
-    // Local names and explicit early exits are sufficient here.
-    ...off('no-shadow', 'func-names', 'no-useless-return'),
+    // Nested scopes reuse names like `$` and `$fruits`; callbacks that use `this` stay anonymous.
+    ...off('no-shadow', 'func-names'),
+    // The tsconfig's noImplicitReturns needs the final `return;` in functions that return early with a value.
+    ...off('no-useless-return'),
     // Cheerio exposes callbacks. Some APIs accept a callback whose result they ignore.
     ...off(
       'promise/prefer-await-to-callbacks',
