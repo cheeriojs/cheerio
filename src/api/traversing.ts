@@ -1106,10 +1106,11 @@ export function index<T extends AnyNode>(
     }
 
     let idx = 0;
-    for (let node = first.prev; node; node = node.prev) {
+    for (const node of parentNode.children) {
+      if (node === first) return idx;
       if (isTag(node)) idx++;
     }
-    return idx;
+    return -1;
   }
 
   let $haystack: Cheerio<AnyNode>;
