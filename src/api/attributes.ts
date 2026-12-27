@@ -434,7 +434,19 @@ export function prop<T extends AnyNode, K extends keyof Element>(
   name: K,
   value:
     | Element[K]
-    | ((this: Element, i: number, prop: K) => Element[keyof Element]),
+    | ((
+        this: Element,
+        i: number,
+        /*
+         * `name` and `type` are read from the attributes, not the element.
+         * A missing optional property also falls back to the attribute.
+         */
+        prop: K extends 'name' | 'type'
+          ? string | undefined
+          : Element extends Record<K, unknown>
+            ? Element[K]
+            : Element[K] | string,
+      ) => Element[keyof Element]),
 ): Cheerio<T>;
 /**
  * Set multiple properties of an element.
