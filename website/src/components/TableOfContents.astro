@@ -1,10 +1,10 @@
 ---
 interface Props {
-  headings: Array<{
+  headings: {
     depth: number;
     slug: string;
     text: string;
-  }>;
+  }[];
 }
 
 const { headings } = Astro.props;

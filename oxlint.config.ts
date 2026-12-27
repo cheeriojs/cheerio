@@ -369,33 +369,37 @@ const config: OxlintConfig = defineConfig({
     {
       files: ['website/src/**'],
       env: { browser: true },
-      // Keep existing browser API calls, Astro blocks and template conventions.
       rules: off(
+        // The scripts' flags on window would need `declare var`, which no-var rejects.
         'unicorn/prefer-global-this',
+        // The scripts use members of HTMLElement, and querySelector returns Element.
         'unicorn/prefer-query-selector',
+        // Scripts run again after each page swap, and `.onclick` replaces the previous handler.
         'unicorn/prefer-add-event-listener',
-        'unicorn/consistent-existence-index-check',
+        // The fix would mutate the content entries that are being mapped.
         'oxc/no-map-spread',
       ),
     },
     {
       files: ['**/*.astro'],
-      // Astro frontmatter and inline scripts follow the component's scope.
       rules: {
         // Components are named in PascalCase, pages after their URLs.
         'unicorn/filename-case': [
           'error',
           { cases: { kebabCase: true, pascalCase: true } },
         ],
+        // Stylesheets are imported for their side effects.
+        'import/no-unassigned-import': [
+          'error',
+          { allow: ['**/*.css', '@docsearch/css'] },
+        ],
         ...off(
+          // Astro bundles these scripts as modules; Oxlint reads them as classic scripts.
           'import/unambiguous',
-          'import/no-unassigned-import',
           'no-implicit-globals',
+          // Google's gtag snippet stays as Google ships it: gtag.js reads `arguments`.
           'logical-assignment-operators',
-          'unicorn/no-array-for-each',
           'prefer-rest-params',
-          'capitalized-comments',
-          'typescript/array-type',
         ),
       },
     },
