@@ -208,15 +208,7 @@ const defaultRequestOptions: UndiciStreamOptions = {
  * `fromURL` loads a document from a URL.
  *
  * By default, up to five redirects are followed, including redirects to other
- * origins, and non-2xx responses are rejected. Requests go through undici's
- * global dispatcher, so a dispatcher set with undici 8's `setGlobalDispatcher`
- * (for example, a proxy agent) is used. A redirect interceptor on that
- * dispatcher follows redirects with its own settings and limit. undici turns a
- * redirect interceptor off when its `maxRedirections` is 0 or not set, and
- * `fromURL` then follows up to five redirects itself. If that dispatcher also
- * has a cache, a response it replays for a redirect within one origin carries
- * no final URL, and `baseURI` is the requested URL; pass `baseURI`, or use
- * `fetch()` and pass `response.url` as `baseURI` to `load()`.
+ * origins, and non-2xx responses are rejected.
  *
  * @category Loading
  * @example
@@ -242,8 +234,7 @@ export async function fromURL(
   } = options;
   let undiciStream: Promise<undici.Dispatcher.StreamData<unknown>> | undefined;
 
-  const { Dispatcher, errors, getGlobalDispatcher, interceptors } =
-    await import('undici');
+  const { Agent, errors, interceptors } = await import('undici');
 
   // Add headers if none were supplied.
   const urlObject = typeof url === 'string' ? new URL(url) : url;
@@ -254,71 +245,14 @@ export async function fromURL(
     origin: urlObject.origin,
   };
 
-  /*
-   * `setGlobalDispatcher` only requires a `dispatch` method, so the global
-   * dispatcher may lack `compose` and `stream`. Wrap it in a dispatcher that
-   * has them.
-   */
-  const globalDispatcher = getGlobalDispatcher();
-  const dispatcher = new (class extends Dispatcher {
-    override dispatch(
-      opts: undici.Dispatcher.DispatchOptions,
-      handler: undici.Dispatcher.DispatchHandler,
-    ): boolean {
-      return globalDispatcher.dispatch(opts, handler);
-    }
-  })();
-
-  /*
-   * A redirect interceptor on the global dispatcher follows redirects with its
-   * own settings, such as headers to strip and its limit, and passes on only
-   * the final response, so the history of `fromURL`'s interceptor ends with
-   * the URL it requested. Keep the inner interceptor's history, which ends
-   * with the final URL, and drop the `location` of a redirect it stopped at,
-   * so that `fromURL`'s interceptor doesn't follow it either. The error for
-   * that redirect keeps the headers as received.
-   */
-  let innerHistory: URL[] | undefined;
-  let stoppedHeaders:
-    | undici.Dispatcher.StreamFactoryData['headers']
-    | undefined;
-  const keepInnerHistory: undici.Dispatcher.DispatcherComposeInterceptor =
-    (dispatch) => (opts, handler) =>
-      dispatch(opts, {
-        onRequestStart(controller, context?: { history?: URL[] }) {
-          innerHistory = context?.history;
-          handler.onRequestStart?.(controller, context);
-        },
-        onRequestUpgrade: (...args) => handler.onRequestUpgrade?.(...args),
-        onResponseStart(controller, statusCode, headers, statusMessage) {
-          if (innerHistory && statusCode >= 300 && statusCode < 400) {
-            // With `responseHeaders: 'raw'`, undici reads the received headers.
-            if (requestOptions.responseHeaders !== 'raw') {
-              stoppedHeaders = headers;
-            }
-            headers = { ...headers, location: undefined };
-          }
-          handler.onResponseStart?.(
-            controller,
-            statusCode,
-            headers,
-            statusMessage,
-          );
-        },
-        onResponseData: (...args) => handler.onResponseData?.(...args),
-        onResponseEnd: (...args) => handler.onResponseEnd?.(...args),
-        onResponseError: (...args) => handler.onResponseError?.(...args),
-        onBodySent: (...args) => handler.onBodySent?.(...args),
-        onRequestSent: (...args) => handler.onRequestSent?.(...args),
-      });
-
   const promise = new Promise<CheerioAPI>((resolve, reject) => {
-    undiciStream = dispatcher
-      .compose(keepInnerHistory, interceptors.redirect({ maxRedirections: 5 }))
+    // One connection per origin, so a redirect within an origin reuses it.
+    undiciStream = new Agent({ connections: 1 })
+      .compose(interceptors.redirect({ maxRedirections: 5 }))
       .stream(streamOptions, (res) => {
         if (res.statusCode < 200 || res.statusCode >= 300) {
           throw new errors.ResponseError('Response Error', res.statusCode, {
-            headers: stoppedHeaders ?? res.headers,
+            headers: res.headers,
           });
         }
 
@@ -351,7 +285,7 @@ export async function fromURL(
             | undefined
         )?.history;
         // Set the `baseURI` to the final URL.
-        const baseURI = innerHistory?.at(-1) ?? history?.at(-1) ?? urlObject;
+        const baseURI = history?.at(-1) ?? urlObject;
 
         const opts: DecodeStreamOptions = {
           encoding,
