@@ -24,20 +24,22 @@ function getExcerpt(rawContent: string): string | null {
   excerpt = excerpt.replace(/^#\s+.+\n+/, '').trim();
 
   // Remove admonition blocks (:::note, :::tip, etc.)
-  excerpt = excerpt.replace(/^:::\w+(\[.*?\])?\n[\s\S]*?^:::\n*/gm, '').trim();
+  excerpt = excerpt
+    .replaceAll(/^:::\w+(\[.*?\])?\n[\s\S]*?^:::\n*/gm, '')
+    .trim();
 
   // Strip markdown formatting to plain text
   excerpt = excerpt
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '') // ![alt](url) → remove
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // [text](url) → text
-    .replace(/(\*\*|__)(.*?)\1/g, '$2') // **bold** → bold
-    .replace(/(\*|_)(.*?)\1/g, '$2') // *italic* → italic
-    .replace(/`([^`]+)`/g, '$1') // `code` → code
-    .replace(/^#{1,6}\s+/gm, '') // headings → text
-    .replace(/^[-*+]\s+/gm, '') // list items
-    .replace(/^\d+\.\s+/gm, '') // ordered list items
-    .replace(/\n{2,}/g, ' ') // collapse newlines
-    .replace(/\n/g, ' ') // remaining newlines
+    .replaceAll(/!\[([^\]]*)\]\([^)]+\)/g, '') // ![alt](url) → remove
+    .replaceAll(/\[([^\]]+)\]\([^)]+\)/g, '$1') // [text](url) → text
+    .replaceAll(/(\*\*|__)(.*?)\1/g, '$2') // **bold** → bold
+    .replaceAll(/(\*|_)(.*?)\1/g, '$2') // *italic* → italic
+    .replaceAll(/`([^`]+)`/g, '$1') // `code` → code
+    .replaceAll(/^#{1,6}\s+/gm, '') // headings → text
+    .replaceAll(/^[-*+]\s+/gm, '') // list items
+    .replaceAll(/^\d+\.\s+/gm, '') // ordered list items
+    .replaceAll(/\n{2,}/g, ' ') // collapse newlines
+    .replaceAll('\n', ' ') // remaining newlines
     .trim();
 
   return excerpt || null;

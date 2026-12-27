@@ -167,8 +167,8 @@ const config: OxlintConfig = defineConfig({
 
     // DOM code uses familiar short names, indexed properties and numeric node data.
     ...off('no-magic-numbers', 'id-length'),
-    // The public API processes UTF-16 code units and uses nullish values for absence.
-    ...off('unicorn/prefer-code-point', 'unicorn/no-null'),
+    // Domhandler's nodes use null for absent parents and siblings.
+    ...off('unicorn/no-null'),
     // Modern syntax and the runtime's features are fine.
     ...off(
       'no-continue',
@@ -253,8 +253,6 @@ const config: OxlintConfig = defineConfig({
     ...off(
       'typescript/prefer-for-of',
       'unicorn/no-array-callback-reference',
-      'unicorn/prefer-at',
-      'unicorn/prefer-string-replace-all',
       'no-multi-assign',
     ),
     // Existing regular expressions deliberately use code units and positional captures.
@@ -321,6 +319,8 @@ const config: OxlintConfig = defineConfig({
         'import/no-default-export': 'error',
         // The CommonJS build can't wait at the top level.
         'node/no-top-level-await': 'error',
+        // With a regular expression, replaceAll is slower than replace: `.data(name)` by 9–25%, `serialize()` by about 4%.
+        'unicorn/prefer-string-replace-all': 'off',
       },
     },
     {

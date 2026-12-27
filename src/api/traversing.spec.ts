@@ -51,7 +51,7 @@ describe('$(...)', () => {
 
     // #1679 - text tags not filtered
     it('(single) : should filter out text nodes', () => {
-      const $root = $(`<html>\n${fruits.replace(/></g, '>\n<')}\n</html>`);
+      const $root = $(`<html>\n${fruits.replaceAll('><', '>\n<')}\n</html>`);
       expect($root.find('.apple')[0].attribs).toHaveProperty('class', 'apple');
     });
 
@@ -323,7 +323,7 @@ describe('$(...)', () => {
     });
 
     it('() : should not contain text elements', () => {
-      const elems = $('.apple', fruits.replace(/></g, '>\n<'));
+      const elems = $('.apple', fruits.replaceAll('><', '>\n<'));
       expect(elems.nextAll()).toHaveLength(2);
     });
 
@@ -536,7 +536,7 @@ describe('$(...)', () => {
     });
 
     it('() : should not contain text elements', () => {
-      const elems = $('.pear', fruits.replace(/></g, '>\n<'));
+      const elems = $('.pear', fruits.replaceAll('><', '>\n<'));
       expect(elems.prevAll()).toHaveLength(2);
     });
 

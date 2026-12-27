@@ -1492,7 +1492,7 @@ describe('$(...)', () => {
       );
       const children = $('p').contents().toArray();
       expect(children[0].prev).toBeNull();
-      expect(children[children.length - 1].next).toBeNull();
+      expect(children.at(-1)?.next).toBeNull();
       for (const child of children) {
         expect(child.parent).toBe(p);
       }
