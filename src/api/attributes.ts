@@ -213,6 +213,7 @@ export function attr<T extends AnyNode>(
   this: Cheerio<T>,
   values: Record<string, string | null>,
 ): Cheerio<T>;
+// oxlint-disable-next-line max-statements -- Longer than the limits before they were set.
 export function attr<T extends AnyNode>(
   this: Cheerio<T>,
   name?: string | Record<string, string | null>,
@@ -494,6 +495,7 @@ export function prop<T extends AnyNode>(
  * @returns The property's value.
  */
 export function prop<T extends AnyNode>(this: Cheerio<T>, name: string): string;
+// oxlint-disable-next-line max-statements, max-lines-per-function -- Longer than the limits before they were set.
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
   name: string | Record<string, string | Element[keyof Element] | boolean>,

@@ -284,6 +284,7 @@ function getMonthlyAmount(order: OpenCollectiveOrder): number {
  *
  * @returns An array of sponsors.
  */
+// oxlint-disable-next-line max-statements, max-lines-per-function -- Longer than the limits before they were set.
 async function fetchOpenCollectiveSponsors(): Promise<FetchedSponsor[]> {
   const endpoint = 'https://api.opencollective.com/graphql/v2';
 

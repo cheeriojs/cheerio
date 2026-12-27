@@ -182,18 +182,29 @@ const config: OxlintConfig = defineConfig({
     // The type-aware rule also allows directly returning a promise in TypeScript.
     ...off('require-await'),
     'typescript/require-await': 'error',
-    // Sizes, and orders that do not follow the code's structure.
+    // Today's deepest nesting and longest parameter list.
+    'max-depth': ['error', 5],
+    'max-params': ['error', 6],
+    // The functions that were longer before the limits say so.
+    'max-statements': ['error', 26],
+    'max-lines-per-function': [
+      'error',
+      { max: 75, skipBlankLines: true, skipComments: true },
+    ],
+    // Files over 500 lines need a strong reason, so the larger files are listed below.
+    'max-lines': [
+      'error',
+      { max: 500, skipBlankLines: true, skipComments: true },
+    ],
     ...off(
-      'max-params',
-      'max-statements',
-      'max-lines',
-      'max-lines-per-function',
-      'max-depth',
-      'import/max-dependencies',
+      // The TODO(next major) notes record planned breaking changes.
       'no-warning-comments',
-      'sort-keys',
+      // Comments label the branches of conditional chains, as in load.ts.
       'no-inline-comments',
+      // `let x = undefined` would contradict unicorn/no-useless-undefined.
       'init-declarations',
+      // An autofix would reorder about 160 objects, many of them in tests and the website.
+      'sort-keys',
     ),
     // Let Oxfmt handle import order and preserve the existing module conventions.
     ...off(
@@ -335,6 +346,20 @@ const config: OxlintConfig = defineConfig({
       ),
     },
     {
+      files: [
+        'src/api/attributes.ts',
+        'src/api/manipulation.ts',
+        'scripts/fetch-sponsors.mts',
+      ],
+      // These were over 500 lines before the limit.
+      rules: off('max-lines'),
+    },
+    {
+      files: ['website/astro.config.mjs'],
+      // Astro's configuration imports each integration and plugin.
+      rules: off('import/max-dependencies'),
+    },
+    {
       files: ['website/**/*.mjs'],
       // These scripts consume dynamic crawler API payloads.
       rules: off(
@@ -355,6 +380,8 @@ const config: OxlintConfig = defineConfig({
       files: ['**/*.spec.ts'],
       env: { vitest: true },
       rules: {
+        // A describe callback holds a whole suite.
+        ...off('max-statements', 'max-lines-per-function', 'max-lines'),
         'vitest/require-hook': 'error',
         'vitest/expect-expect': [
           'error',

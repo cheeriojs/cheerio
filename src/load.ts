@@ -114,6 +114,7 @@ export interface CheerioAPI extends StaticType {
  * @param render - Renderer used to serialize nodes back to markup.
  * @returns A load function that uses the supplied parser and renderer.
  */
+// oxlint-disable-next-line max-lines-per-function -- Longer than the limits before they were set.
 export function getLoad(
   parse: Cheerio<AnyNode>['_parse'],
   render: (
@@ -135,6 +136,7 @@ export function getLoad(
    * @returns The loaded document.
    * @see {@link https://cheerio.js.org/docs/basics/loading#load} for additional usage information.
    */
+  // oxlint-disable-next-line max-lines-per-function -- Longer than the limits before they were set.
   return function load(
     content: string | AnyNode | AnyNode[] | Buffer,
     options?: CheerioOptions | null,
