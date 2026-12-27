@@ -6,8 +6,8 @@
 import { finished, Writable } from 'node:stream';
 
 import {
-  DecodeStream,
   decodeBuffer,
+  DecodeStream,
   type SnifferOptions,
 } from 'encoding-sniffer';
 import * as htmlparser2 from 'htmlparser2';

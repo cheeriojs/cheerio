@@ -181,6 +181,11 @@ const config: OxlintConfig = defineConfig({
     // On for published files below. Tests, scripts and the website's build run in Node.
     ...off('import/no-nodejs-modules'),
     'typescript/require-await': 'error',
+    // Oxfmt sorts the import declarations; this sorts the names inside each.
+    'sort-imports': [
+      'error',
+      { ignoreDeclarationSort: true, ignoreCase: true },
+    ],
     // Today's deepest nesting and longest parameter list.
     'max-depth': ['error', 5],
     'max-params': ['error', 6],
@@ -205,9 +210,8 @@ const config: OxlintConfig = defineConfig({
       // An autofix would reorder about 160 objects, many of them in tests and the website.
       'sort-keys',
     ),
-    // Let Oxfmt handle import order and preserve the existing module conventions.
+    // Preserve the existing module conventions.
     ...off(
-      'sort-imports',
       'import/no-named-export',
       'import/prefer-default-export',
       'import/group-exports',
