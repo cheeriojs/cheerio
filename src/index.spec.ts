@@ -1,7 +1,7 @@
-import { createServer, type RequestListener, type Server } from 'node:http';
+import { createServer, type RequestListener } from 'node:http';
 import { Writable } from 'node:stream';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 
 import * as cheerio from './index.js';
 
@@ -116,46 +116,31 @@ describe('decodeStream', () => {
   });
 });
 
-describe('fromURL', () => {
-  const servers: Server[] = [];
+function createTestServer(
+  contentType: string,
+  body: string | Buffer,
+  handler: RequestListener = (_req, res) => {
+    res.writeHead(200, { 'Content-Type': contentType });
+    res.end(body);
+  },
+): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer(handler);
+    onTestFinished(() => server[Symbol.asyncDispose]());
 
-  function createTestServer(
-    contentType: string,
-    body: string | Buffer,
-    handler: RequestListener = (_req, res) => {
-      res.writeHead(200, { 'Content-Type': contentType });
-      res.end(body);
-    },
-  ): Promise<number> {
-    return new Promise((resolve, reject) => {
-      const server = createServer(handler);
-      servers.push(server);
+    server.listen(0, () => {
+      const address = server.address();
 
-      server.listen(0, () => {
-        const address = server.address();
-
-        if (typeof address === 'string' || address == null) {
-          reject(new Error('Failed to get port'));
-        } else {
-          resolve(address.port);
-        }
-      });
+      if (typeof address === 'string' || address == null) {
+        reject(new Error('Failed to get port'));
+      } else {
+        resolve(address.port);
+      }
     });
-  }
-
-  afterEach(async () => {
-    const openServers = [...servers];
-    servers.length = 0;
-    await Promise.all(
-      openServers.map(
-        (server) =>
-          new Promise<void>((resolve, reject) => {
-            server.close((err) => (err ? reject(err) : resolve()));
-          }),
-      ),
-    );
   });
+}
 
+describe('fromURL', () => {
   it('should fetch UTF-8 HTML', async () => {
     const port = await createTestServer('text/html', TEST_HTML);
     const $ = await cheerio.fromURL(`http://localhost:${port}`);
@@ -274,15 +259,11 @@ describe('fromURL', () => {
       'text/html',
       '<p>expected origin</p><a href="link">expected</a>',
     );
-    const otherPort = await createTestServer(
-      'text/html',
-      '<p>other origin</p><a href="link">other</a>',
-      (_req, res) => {
-        otherOriginHit = true;
-        res.writeHead(200, { 'Content-Type': 'text/html' });
-        res.end('<p>other origin</p><a href="link">other</a>');
-      },
-    );
+    const otherPort = await createTestServer('text/html', '', (_req, res) => {
+      otherOriginHit = true;
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<p>other origin</p>');
+    });
 
     const $ = await cheerio.fromURL(
       `http://localhost:${expectedPort}/dir/page`,

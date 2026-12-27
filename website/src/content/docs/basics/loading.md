@@ -164,8 +164,8 @@ It does rather more than a bare `fetch` would, and the details are worth
 knowing:
 
 - **Redirects** are followed, up to five of them, including redirects to other
-  origins. The headers in `requestOptions` go there too, except `Authorization`,
-  `Cookie` and `Proxy-Authorization`.
+  origins. Custom headers can reach another origin; `undici` strips
+  `Authorization`, `Cookie` and `Proxy-Authorization` when the origin changes.
 - **Non-2xx responses reject** with an `undici` `ResponseError` carrying the
   status code, rather than handing you an error page to parse.
 - **Non-markup responses reject** with a `RangeError`. If the `Content-Type` is
