@@ -202,7 +202,6 @@ const config: OxlintConfig = defineConfig({
       'import/prefer-default-export',
       'import/group-exports',
       'import/exports-last',
-      'import/first',
       'import/no-namespace',
     ),
     // The formatter writes hex digits in lowercase.

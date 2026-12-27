@@ -3,20 +3,6 @@
  *   convenience methods for loading documents from various sources.
  */
 
-export * from './load-parse.js';
-export type {
-  AnyNode,
-  Cheerio,
-  CheerioAPI,
-  CheerioOptions,
-  Document,
-  Element,
-  HTMLParser2Options,
-  ParentNode,
-} from './slim.js';
-export { contains, merge } from './static.js';
-export type * from './types.js';
-
 import { finished, Writable } from 'node:stream';
 
 import {
@@ -41,6 +27,20 @@ import {
   flattenOptions,
   type InternalOptions,
 } from './options.js';
+
+export * from './load-parse.js';
+export type {
+  AnyNode,
+  Cheerio,
+  CheerioAPI,
+  CheerioOptions,
+  Document,
+  Element,
+  HTMLParser2Options,
+  ParentNode,
+} from './slim.js';
+export { contains, merge } from './static.js';
+export type * from './types.js';
 
 /**
  * Sniffs the encoding of a buffer, then creates a querying function bound to a

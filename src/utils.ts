@@ -1,3 +1,7 @@
+import type { AnyNode } from 'domhandler';
+
+import type { Cheerio } from './cheerio.js';
+
 export {
   hasChildren,
   isCDATA,
@@ -7,10 +11,6 @@ export {
   isTag,
   isText,
 } from 'domhandler';
-
-import type { AnyNode } from 'domhandler';
-
-import type { Cheerio } from './cheerio.js';
 
 /**
  * Checks if an object is a Cheerio instance.
