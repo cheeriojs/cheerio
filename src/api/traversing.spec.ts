@@ -146,6 +146,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe(q('.orange')[0]);
         expect($selection[2]).toBe(q('.pear')[0]);
       });
+
       it('returns only those nodes contained within any element in the current selection', () => {
         const q = load(food);
         const $selection = q('.apple, #vegetables').find(q('li'));
@@ -164,6 +165,7 @@ describe('$(...)', () => {
         expect($selection).toHaveLength(1);
         expect($selection[0]).toBe(q('.apple')[0]);
       });
+
       it('returns node when contained within any element the current selection', () => {
         const q = load(food);
         const $selection = q('#fruits, #vegetables').find(q('.carrot')[0]);
@@ -171,6 +173,7 @@ describe('$(...)', () => {
         expect($selection).toHaveLength(1);
         expect($selection[0]).toBe(q('.carrot')[0]);
       });
+
       it('does not return node that is not contained within the current selection', () => {
         const q = load(food);
         const $selection = q('#fruits').find(q('.carrot')[0]);
@@ -1417,6 +1420,7 @@ describe('$(...)', () => {
       it('returns the index of a child amongst its siblings', () => {
         expect($('.orange').index()).toBe(1);
       });
+
       it('returns -1 when the selection has no parent', () => {
         expect($('<div/>').index()).toBe(-1);
       });
@@ -1426,9 +1430,11 @@ describe('$(...)', () => {
       it('returns the index of the first element in the set matched by `selector`', () => {
         expect($('.apple').index('#fruits, li')).toBe(1);
       });
+
       it('returns -1 when the item is not present in the set matched by `selector`', () => {
         expect($('.apple').index('#fuits')).toBe(-1);
       });
+
       it('returns -1 when the first element in the set has no parent', () => {
         expect($('<div/>').index('*')).toBe(-1);
       });
@@ -1439,14 +1445,17 @@ describe('$(...)', () => {
         const $lis = $('li');
         expect($lis.index($lis.get(1))).toBe(1);
       });
+
       it('returns the index of the given node within the current selection when the current selection has no parent', () => {
         const $apple = $('.apple').remove();
 
         expect($apple.index($apple.get(0))).toBe(0);
       });
+
       it('returns -1 when the given node is not present in the current selection', () => {
         expect($('li').index($('#fruits').get(0))).toBe(-1);
       });
+
       it('returns -1 when the current selection is empty', () => {
         expect($('.not-fruit').index($('#fruits').get(0))).toBe(-1);
       });
@@ -1457,9 +1466,11 @@ describe('$(...)', () => {
         const $lis = $('li');
         expect($lis.index($('.orange, .pear'))).toBe(1);
       });
+
       it('returns -1 when the given node is not present in the current selection', () => {
         expect($('li').index($('#fruits'))).toBe(-1);
       });
+
       it('returns -1 when the current selection is empty', () => {
         expect($('.not-fruit').index($('#fruits'))).toBe(-1);
       });
@@ -1517,12 +1528,15 @@ describe('$(...)', () => {
       expect($end).toBeInstanceOf(Cheerio);
       expect($end).toHaveProperty('length', 0);
     });
+
     it('find', () => {
       expect($fruits.find('.apple').end()).toBe($fruits);
     });
+
     it('filter', () => {
       expect($fruits.filter('.apple').end()).toBe($fruits);
     });
+
     it('map', () => {
       expect(
         $fruits
@@ -1532,48 +1546,63 @@ describe('$(...)', () => {
           .end(),
       ).toBe($fruits);
     });
+
     it('contents', () => {
       expect($fruits.contents().end()).toBe($fruits);
     });
+
     it('eq', () => {
       expect($fruits.eq(1).end()).toBe($fruits);
     });
+
     it('first', () => {
       expect($fruits.first().end()).toBe($fruits);
     });
+
     it('last', () => {
       expect($fruits.last().end()).toBe($fruits);
     });
+
     it('slice', () => {
       expect($fruits.slice(1).end()).toBe($fruits);
     });
+
     it('children', () => {
       expect($fruits.children().end()).toBe($fruits);
     });
+
     it('parent', () => {
       expect($fruits.parent().end()).toBe($fruits);
     });
+
     it('parents', () => {
       expect($fruits.parents().end()).toBe($fruits);
     });
+
     it('closest', () => {
       expect($fruits.closest('ul').end()).toBe($fruits);
     });
+
     it('siblings', () => {
       expect($fruits.siblings().end()).toBe($fruits);
     });
+
     it('next', () => {
       expect($fruits.next().end()).toBe($fruits);
     });
+
     it('nextAll', () => {
       expect($fruits.nextAll().end()).toBe($fruits);
     });
+
     it('prev', () => {
       expect($fruits.prev().end()).toBe($fruits);
     });
+
     it('prevAll', () => {
       expect($fruits.prevAll().end()).toBe($fruits);
     });
+
     it('clone', () => {
       expect($fruits.clone().end()).toBe($fruits);
     });
@@ -1601,12 +1630,14 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($apple[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('is identical to the current selection', () => {
         const $selection = $orange.add('.orange');
 
         expect($selection).toHaveLength(1);
         expect($selection[0]).toBe($orange[0]);
       });
+
       it('occurs after current selection', () => {
         const $selection = $orange.add('.pear');
 
@@ -1614,6 +1645,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($orange[0]);
         expect($selection[1]).toBe($pear[0]);
       });
+
       it('contains the current selection', () => {
         const $selection = $orange.add('#fruits');
 
@@ -1621,6 +1653,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($fruits[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('is a child of the current selection', () => {
         const $selection = $fruits.add('.orange');
 
@@ -1628,6 +1661,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($fruits[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('is root object preserved', () => {
         const $selection = $('<div></div>').add('#fruits');
 
@@ -1636,6 +1670,7 @@ describe('$(...)', () => {
         expect($selection.eq(1).is($fruits.eq(0))).toBe(true);
       });
     });
+
     describe('(selector) matched elements :', () => {
       it('occur before the current selection', () => {
         const $selection = $pear.add('.apple, .orange');
@@ -1645,6 +1680,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('include the current selection', () => {
         const $selection = $pear.add('#fruits li');
 
@@ -1653,6 +1689,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('occur after the current selection', () => {
         const $selection = $apple.add('.orange, .pear');
 
@@ -1661,6 +1698,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('occur within the current selection', () => {
         const $selection = $fruits.add('#fruits li');
 
@@ -1671,6 +1709,7 @@ describe('$(...)', () => {
         expect($selection[3]).toBe($pear[0]);
       });
     });
+
     describe('(selector, context) :', () => {
       it(', context)', () => {
         const $selection = $fruits.add('li', '#vegetables');
@@ -1689,6 +1728,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($apple[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('after the current selection', () => {
         const $selection = $orange.add($pear[0]);
 
@@ -1696,6 +1736,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($orange[0]);
         expect($selection[1]).toBe($pear[0]);
       });
+
       it('within the current selection', () => {
         const $selection = $fruits.add($orange[0]);
 
@@ -1703,6 +1744,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($fruits[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('as an ancestor of the current selection', () => {
         const $selection = $orange.add($fruits[0]);
 
@@ -1710,6 +1752,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($fruits[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('does not insert an element already contained within the current selection', () => {
         const $selection = $apple.add($apple[0]);
 
@@ -1717,6 +1760,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($apple[0]);
       });
     });
+
     describe('([elements]) : elements', () => {
       it('occur before the current selection', () => {
         const $selection = $pear.add($('.apple, .orange').get());
@@ -1726,6 +1770,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('include the current selection', () => {
         const $selection = $pear.add($('#fruits li').get());
 
@@ -1734,6 +1779,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('occur after the current selection', () => {
         const $selection = $apple.add($('.orange, .pear').get());
 
@@ -1742,6 +1788,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('occur within the current selection', () => {
         const $selection = $fruits.add($('#fruits li').get());
 
@@ -1778,12 +1825,14 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($apple[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('is identical to the current selection', () => {
         const $selection = $orange.add($('.orange'));
 
         expect($selection).toHaveLength(1);
         expect($selection[0]).toBe($orange[0]);
       });
+
       it('occurs after current selection', () => {
         const $selection = $orange.add($('.pear'));
 
@@ -1791,6 +1840,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($orange[0]);
         expect($selection[1]).toBe($pear[0]);
       });
+
       it('contains the current selection', () => {
         const $selection = $orange.add($('#fruits'));
 
@@ -1798,6 +1848,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($fruits[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('is a child of the current selection', () => {
         const $selection = $fruits.add($('.orange'));
 
@@ -1806,6 +1857,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
       });
     });
+
     describe('(selection) elements in the selection :', () => {
       it('occur before the current selection', () => {
         const $selection = $pear.add($('.apple, .orange'));
@@ -1815,6 +1867,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('include the current selection', () => {
         const $selection = $pear.add($('#fruits li'));
 
@@ -1823,6 +1876,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('occur after the current selection', () => {
         const $selection = $apple.add($('.orange, .pear'));
 
@@ -1831,6 +1885,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('occur within the current selection', () => {
         const $selection = $fruits.add($('#fruits li'));
 
@@ -1870,6 +1925,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($('.orange')[0]);
         expect($selection[2]).toBe($('.pear')[0]);
       });
+
       it('includes children and self', () => {
         const $selection = $('#fruits').children().addBack();
 
@@ -1879,6 +1935,7 @@ describe('$(...)', () => {
         expect($selection[2]).toBe($('.orange')[0]);
         expect($selection[3]).toBe($('.pear')[0]);
       });
+
       it('includes parent and self', () => {
         const $selection = $('.apple').parent().addBack();
 
@@ -1886,6 +1943,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($('#fruits')[0]);
         expect($selection[1]).toBe($('.apple')[0]);
       });
+
       it('includes parents and self', () => {
         const q = load(food);
         const $selection = q('.apple').parents().addBack();
@@ -1898,6 +1956,7 @@ describe('$(...)', () => {
         expect($selection[4]).toBe(q('.apple')[0]);
       });
     });
+
     it('(filter) : filters the previous selection', () => {
       const $selection = $('li').eq(1).addBack('.apple');
 
@@ -1905,6 +1964,7 @@ describe('$(...)', () => {
       expect($selection[0]).toBe($('.apple')[0]);
       expect($selection[1]).toBe($('.orange')[0]);
     });
+
     it('() : fails gracefully when no args are passed', () => {
       const $div = cheerio('<div>');
       expect($div.addBack()).toBe($div);
