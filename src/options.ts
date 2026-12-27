@@ -119,7 +119,7 @@ export function flattenOptions(
   }
 
   const opts: InternalOptions = {
-    _useHtmlParser2: !!options.xmlMode,
+    _useHtmlParser2: Boolean(options.xmlMode),
     ...baseOptions,
     ...options,
   };

@@ -240,12 +240,9 @@ const config: OxlintConfig = defineConfig({
     ...off('no-underscore-dangle'),
     // Public APIs and their tests still exercise deprecated compatibility paths.
     ...off('typescript/no-deprecated'),
-    // Preserve runtime guards, coercion and overloads for untyped callers.
+    // Preserve runtime guards and overloads for untyped callers.
     ...off(
       'typescript/strict-boolean-expressions',
-      'typescript/no-unnecessary-template-expression',
-      'typescript/no-unnecessary-type-conversion',
-      'no-implicit-coercion',
       'typescript/consistent-return',
     ),
     // Existing traversal and mutation idioms keep lookup and iteration costs predictable.

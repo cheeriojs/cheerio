@@ -302,7 +302,7 @@ export function getLoad(
 function isNode(obj: unknown): obj is AnyNode {
   return (
     // @ts-expect-error: TS doesn't know about the `name` property.
-    !!obj.name ||
+    Boolean(obj.name) ||
     // @ts-expect-error: TS doesn't know about the `type` property.
     obj.type === ElementType.Root ||
     // @ts-expect-error: TS doesn't know about the `type` property.

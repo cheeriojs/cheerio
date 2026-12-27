@@ -123,6 +123,7 @@ function setAttr(
   if (value === null) {
     removeAttribute(el, name);
   } else if (isValidName) {
+    // oxlint-disable-next-line typescript/no-unnecessary-template-expression -- JavaScript callers may pass other types.
     el.attribs[name] = `${value}`;
   }
 }
@@ -337,7 +338,8 @@ function setProp(
         ? value
           ? ''
           : null
-        : `${value as string}`,
+        : // oxlint-disable-next-line typescript/no-unnecessary-template-expression -- JavaScript callers may pass other types.
+          `${value as string}`,
       isValidName,
     );
   }
