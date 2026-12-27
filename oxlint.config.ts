@@ -269,7 +269,13 @@ const config: OxlintConfig = defineConfig({
   overrides: [
     {
       files: ['**/*.{cjs,js,jsx,mjs}'],
-      rules: { 'no-undef': 'error' },
+      rules: {
+        'no-undef': 'error',
+        // Plain JavaScript has no other place for its types.
+        'jsdoc/require-param-type': 'error',
+        'jsdoc/require-returns-type': 'error',
+        'jsdoc/require-yields-type': 'error',
+      },
     },
     {
       files: ['src/**'],

@@ -53,21 +53,23 @@ const retryDelaysMs = [1000, 4000];
  * Order keys by code unit rather than locale, so the canonical form does not
  * shift with the machine's locale.
  *
- * @param a - The first key.
- * @param b - The second key.
- * @returns A negative number if `a` sorts first.
+ * @param {string} a - The first key.
+ * @param {string} b - The second key.
+ * @returns {number} A negative number if `a` sorts first.
  */
 function compareKeys(a, b) {
   if (a === b) return 0;
   return a < b ? -1 : 1;
 }
 
+/** @typedef {null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }} JsonValue */
+
 /**
  * Serialise with object keys sorted, so a response that merely orders its keys
  * differently from this file does not read as drift.
  *
- * @param value - The value to serialise.
- * @returns A key-order-independent JSON string.
+ * @param {JsonValue | undefined} value - The value to serialise.
+ * @returns {string | undefined} A key-order-independent JSON string, or undefined for a missing key.
  */
 function stableStringify(value) {
   if (Array.isArray(value)) {
@@ -90,9 +92,9 @@ function stableStringify(value) {
  * leave the job green with no verification, which is how the previous endpoint
  * stayed broken for three runs.
  *
- * @param url - The crawler URL to read.
- * @param authorization - The Basic auth header value.
- * @returns The successful response.
+ * @param {string} url - The crawler URL to read.
+ * @param {string} authorization - The Basic auth header value.
+ * @returns {Promise<Response>} The successful response.
  */
 async function readWithRetries(url, authorization) {
   // oxlint-disable no-await-in-loop -- Each attempt waits for the one before it.
