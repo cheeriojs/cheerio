@@ -240,6 +240,7 @@ h6 {
   padding: 0.125rem 0.25rem;
   border-radius: 0.25rem;
   font-size: 0.875em;
+  overflow-wrap: break-word;
 }
 
 .prose pre {
@@ -355,7 +356,7 @@ h6 {
 
 .admonition-title {
   font-weight: 600;
-  /* biome-ignore lint/complexity/noImportantStyles: Override Starlight defaults */
+  /* Override Starlight defaults. */
   margin: 0 0 0.5rem 0 !important;
   text-transform: uppercase;
   font-size: 0.75rem;
