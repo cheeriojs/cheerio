@@ -192,8 +192,11 @@ export function getLoad(
         return parse(content, options, isDocument, context);
       }
 
-      _render(dom: AnyNode | ArrayLike<AnyNode>): string {
-        return render(dom, this.options);
+      _render(
+        dom: AnyNode | ArrayLike<AnyNode>,
+        options = this.options,
+      ): string {
+        return render(dom, options);
       }
     }
 
