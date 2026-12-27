@@ -28,8 +28,9 @@ const kindLabels: Record<string, string> = {
 };
 const kindOrder = ['classes', 'variables', 'functions', 'interfaces', 'types'];
 
-const byLabel = (a: SidebarItem, b: SidebarItem) =>
-  a.label.localeCompare(b.label);
+function byLabel(a: SidebarItem, b: SidebarItem) {
+  return a.label.localeCompare(b.label);
+}
 
 const apiGroups: ApiGroup[] = [];
 const groupedByKind = new Map<string, SidebarItem[]>();

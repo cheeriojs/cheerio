@@ -2552,7 +2552,9 @@ describe('$(...)', () => {
         document = load([document, empty], {}, false).root()[0];
       }
 
-      const render = () => load(document).root().toString();
+      function render() {
+        return load(document).root().toString();
+      }
       expect(render).not.toThrow();
       expect(render()).toBe('<p>first</p>');
     });
