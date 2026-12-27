@@ -805,6 +805,21 @@ describe('$(...)', () => {
       const element = $('input[type="text"]').val('test');
       expect(element.val()).toBe('test');
     });
+    it('(value): should set each mixed form control using its own type', () => {
+      const $controls = load(
+        '<input value="old"><textarea>old</textarea>' +
+          '<select><option value="old" selected>old</option>' +
+          '<option value="new">new</option></select>',
+      )('input, textarea, select');
+
+      $controls.val('new');
+
+      expect($controls.toArray().map((el) => $(el).val())).toStrictEqual([
+        'new',
+        'new',
+        'new',
+      ]);
+    });
     it('(value): on select should set value', () => {
       const element = $('select#one').val('option_not_selected');
       expect(element.val()).toBe('option_not_selected');

@@ -786,6 +786,18 @@ export function val<T extends AnyNode>(
   value?: string | string[],
 ): string | string[] | Cheerio<T> | undefined {
   const querying = arguments.length === 0;
+
+  /*
+   * A collection can contain different kinds of form controls. Dispatch the
+   * setter per element so each control uses its own value semantics.
+   */
+  if (!querying && this.length > 1) {
+    for (const element of this) {
+      this._make(element).val(value!);
+    }
+    return this;
+  }
+
   const element = this[0];
 
   if (!(element && isTag(element))) return querying ? undefined : this;
