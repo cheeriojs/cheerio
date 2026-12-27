@@ -64,6 +64,17 @@ const config: OxlintConfig = defineConfig({
       { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
     ],
     'unicorn/catch-error-name': ['error', { name: 'error' }],
+    // Tests pass `undefined` on purpose, and stubs return it.
+    'unicorn/no-useless-undefined': [
+      'error',
+      { checkArguments: false, checkArrowFunctionBody: false },
+    ],
+    // Reading files once while a module loads is fine.
+    'node/no-sync': ['error', { allowAtRootLevel: true }],
+    'import/consistent-type-specifier-style': [
+      'error',
+      'prefer-top-level-if-only-type-imports',
+    ],
     'unicorn/numeric-separators-style': [
       'error',
       { hexadecimal: { onlyIfContainsSeparator: true } },
@@ -91,6 +102,7 @@ const config: OxlintConfig = defineConfig({
 
     // Opt in to individual restriction rules.
     'no-alert': 'error',
+    'no-bitwise': 'error',
     'no-console': 'error',
     'no-div-regex': 'error',
     'no-empty': 'error',
@@ -112,11 +124,13 @@ const config: OxlintConfig = defineConfig({
     'import/no-webpack-loader-syntax': 'error',
     'import/unambiguous': 'error',
     'jsdoc/check-access': 'error',
+    'jsdoc/empty-tags': 'error',
     'node/handle-callback-err': 'error',
     'node/no-new-require': 'error',
     'node/no-path-concat': 'error',
     'node/no-process-env': 'error',
     'oxc/bad-bitwise-operator': 'error',
+    'oxc/no-const-enum': 'error',
     'promise/catch-or-return': 'error',
     'promise/spec-only': 'error',
     'typescript/no-empty-object-type': 'error',
@@ -126,8 +140,10 @@ const config: OxlintConfig = defineConfig({
     'typescript/no-require-imports': 'error',
     'typescript/no-restricted-types': 'error',
     'typescript/no-var-requires': 'error',
+    'typescript/non-nullable-type-assertion-style': 'error',
     'typescript/prefer-literal-enum-member': 'error',
     'typescript/use-unknown-in-catch-callback-variable': 'error',
+    'unicorn/import-style': 'error',
     'unicorn/no-abusive-eslint-disable': 'error',
     'unicorn/no-anonymous-default-export': 'error',
     'unicorn/no-array-for-each': 'error',
@@ -139,15 +155,18 @@ const config: OxlintConfig = defineConfig({
     'unicorn/prefer-module': 'error',
     'unicorn/prefer-node-protocol': 'error',
     'unicorn/prefer-number-properties': 'error',
+    // Nursery rules, which this code passes. Their checks may still change.
+    'no-unreachable-loop': 'error',
+    'no-useless-assignment': 'error',
+    'import/export': 'error',
+    'import/named': 'error',
+    'promise/no-return-in-finally': 'error',
+    'typescript/prefer-optional-chain': 'error',
 
     // DOM code uses familiar short names, indexed properties and numeric node data.
     ...off('no-magic-numbers', 'id-length'),
     // The public API processes UTF-16 code units and uses nullish values for absence.
-    ...off(
-      'unicorn/prefer-code-point',
-      'unicorn/no-null',
-      'unicorn/no-useless-undefined',
-    ),
+    ...off('unicorn/prefer-code-point', 'unicorn/no-null'),
     // Modern syntax and the runtime's features are fine.
     ...off(
       'no-continue',
@@ -156,7 +175,6 @@ const config: OxlintConfig = defineConfig({
       'unicorn/no-nested-ternary',
       'no-await-in-loop',
       'promise/avoid-new',
-      'node/no-sync',
       'import/no-nodejs-modules',
     ),
     // The type-aware rule also allows directly returning a promise in TypeScript.
@@ -168,8 +186,6 @@ const config: OxlintConfig = defineConfig({
       'max-statements',
       'max-lines',
       'max-lines-per-function',
-      'max-classes-per-file',
-      'unicorn/max-nested-calls',
       'max-depth',
       'import/max-dependencies',
       'no-warning-comments',
@@ -180,7 +196,6 @@ const config: OxlintConfig = defineConfig({
     // Let Oxfmt handle import order and preserve the existing module conventions.
     ...off(
       'sort-imports',
-      'import/consistent-type-specifier-style',
       'import/no-named-export',
       'import/prefer-default-export',
       'import/group-exports',
@@ -195,7 +210,6 @@ const config: OxlintConfig = defineConfig({
       'jsdoc/require-param-type',
       'jsdoc/require-returns-type',
       'jsdoc/require-yields-type',
-      'jsdoc/require-throws-type',
       'typescript/prefer-readonly-parameter-types',
       'typescript/no-unsafe-type-assertion',
     ),
@@ -206,6 +220,7 @@ const config: OxlintConfig = defineConfig({
       'vitest/prefer-expect-assertions',
       'vitest/no-conditional-in-test',
       'vitest/no-importing-vitest-globals',
+      // On for test files below. Outside them it reads top-level code as test setup.
       'vitest/require-hook',
       'vitest/max-expects',
       'vitest/prefer-describe-function-title',
@@ -217,10 +232,7 @@ const config: OxlintConfig = defineConfig({
       'vitest/padding-around-test-blocks',
       'vitest/padding-around-all',
       'vitest/padding-around-describe-blocks',
-      'vitest/padding-around-before-all-blocks',
-      'vitest/padding-around-after-all-blocks',
       'vitest/padding-around-before-each-blocks',
-      'vitest/padding-around-after-each-blocks',
       'vitest/padding-around-expect-groups',
       'vitest/no-hooks',
       'vitest/no-conditional-tests',
@@ -254,8 +266,6 @@ const config: OxlintConfig = defineConfig({
       'promise/prefer-await-to-callbacks',
       'typescript/strict-void-return',
     ),
-    // These node-type strings and domhandler's enum represent the same values.
-    ...off('typescript/no-unsafe-enum-assignment'),
   },
   overrides: [
     {
@@ -307,6 +317,10 @@ const config: OxlintConfig = defineConfig({
             ],
           },
         ],
+        // The public API is named exports.
+        'import/no-default-export': 'error',
+        // The CommonJS build can't wait at the top level.
+        'node/no-top-level-await': 'error',
       },
     },
     {
@@ -323,8 +337,11 @@ const config: OxlintConfig = defineConfig({
     },
     {
       files: ['src/api/traversing.ts', 'src/api/traversing.spec.ts'],
-      // Cheerio-select 2 types nodes with domhandler 5's classes. They match ours structurally.
-      rules: off('typescript/no-unsafe-class-instance-assignment'),
+      // Cheerio-select 2 types nodes with domhandler 5's classes and enum. They match ours structurally.
+      rules: off(
+        'typescript/no-unsafe-class-instance-assignment',
+        'typescript/no-unsafe-enum-assignment',
+      ),
     },
     {
       files: ['website/**/*.mjs'],
@@ -348,6 +365,7 @@ const config: OxlintConfig = defineConfig({
       env: { vitest: true },
       // Tests exercise thrown errors, JavaScript callers and missing array slots.
       rules: {
+        'vitest/require-hook': 'error',
         'vitest/expect-expect': [
           'error',
           { assertFunctionNames: ['expect', 'testAppleSelect'] },
@@ -374,17 +392,23 @@ const config: OxlintConfig = defineConfig({
     {
       files: ['**/*.astro'],
       // Astro frontmatter and inline scripts follow the component's scope.
-      rules: off(
-        'unicorn/filename-case',
-        'import/unambiguous',
-        'import/no-unassigned-import',
-        'no-implicit-globals',
-        'logical-assignment-operators',
-        'unicorn/no-array-for-each',
-        'prefer-rest-params',
-        'capitalized-comments',
-        'typescript/array-type',
-      ),
+      rules: {
+        // Components are named in PascalCase, pages after their URLs.
+        'unicorn/filename-case': [
+          'error',
+          { cases: { kebabCase: true, pascalCase: true } },
+        ],
+        ...off(
+          'import/unambiguous',
+          'import/no-unassigned-import',
+          'no-implicit-globals',
+          'logical-assignment-operators',
+          'unicorn/no-array-for-each',
+          'prefer-rest-params',
+          'capitalized-comments',
+          'typescript/array-type',
+        ),
+      },
     },
   ],
 });
