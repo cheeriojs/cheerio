@@ -1064,7 +1064,7 @@ describe('$(...)', () => {
     it('(values): on a valueless checkbox should match "on"', () => {
       const $box = load('<input type="checkbox">')('input');
       $box.val(['on']);
-      expect($box.attr('checked')).not.toBeUndefined();
+      expect($box.attr('checked')).toBeDefined();
       $box.val([]);
       expect($box.attr('checked')).toBeUndefined();
     });
