@@ -1,6 +1,8 @@
 import { createServer, type RequestListener, type Server } from 'node:http';
 import { Writable } from 'node:stream';
+
 import { afterEach, describe, expect, it } from 'vitest';
+
 import * as cheerio from './index.js';
 
 function noop() {
@@ -220,5 +222,19 @@ describe('fromURL', () => {
       `<html><head></head><body>${TEST_HTML}</body></html>`,
     );
     expect($('a').prop('href')).toBe(`http://localhost:${port}/final/link`);
+  });
+
+  it('should set `baseURI` to the requested URL when there is no redirect', async () => {
+    const port = await createTestServer(
+      'text/html',
+      '<a id="relative" href="link">relative</a><a id="rooted" href="/link">rooted</a>',
+    );
+
+    const $ = await cheerio.fromURL(`http://localhost:${port}/dir/page`);
+
+    expect($('#relative').prop('href')).toBe(
+      `http://localhost:${port}/dir/link`,
+    );
+    expect($('#rooted').prop('href')).toBe(`http://localhost:${port}/link`);
   });
 });
