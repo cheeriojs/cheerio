@@ -16,6 +16,7 @@ import {
   Text,
 } from 'domhandler';
 import { removeElement } from 'domutils';
+
 import type { Cheerio } from '../cheerio.js';
 import { update as updateDOM } from '../parse.js';
 import { text as staticText } from '../static.js';
@@ -849,7 +850,7 @@ export function after<T extends AnyNode>(
   const lastIdx = this.length - 1;
 
   return domEach(this, (el, i) => {
-    if (!(hasChildren(el) && el.parent)) {
+    if (!el.parent) {
       return;
     }
 
@@ -862,7 +863,8 @@ export function after<T extends AnyNode>(
 
     const domSrc =
       typeof elems[0] === 'function'
-        ? elems[0].call(el, i, this._render(el.children))
+        ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
+          elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
     const dom = this._makeDomArray(domSrc, i < lastIdx);
@@ -966,7 +968,7 @@ export function before<T extends AnyNode>(
   const lastIdx = this.length - 1;
 
   return domEach(this, (el, i) => {
-    if (!(hasChildren(el) && el.parent)) {
+    if (!el.parent) {
       return;
     }
 
@@ -979,7 +981,8 @@ export function before<T extends AnyNode>(
 
     const domSrc =
       typeof elems[0] === 'function'
-        ? elems[0].call(el, i, this._render(el.children))
+        ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
+          elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
     const dom = this._makeDomArray(domSrc, i < lastIdx);
