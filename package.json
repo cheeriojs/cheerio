@@ -125,7 +125,7 @@
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2008",
     "tinybench": "^6.2.5",
-    "tshy": "^4.3.0",
+    "tshy": "^5.1.0",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^5.0.3"
