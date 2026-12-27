@@ -66,7 +66,7 @@ export function loadBuffer(
 ): CheerioAPI {
   const opts = flattenOptions(options);
   const str = decodeBuffer(buffer, {
-    defaultEncoding: opts?.xmlMode ? 'utf8' : 'windows-1252',
+    defaultEncoding: opts.xmlMode ? 'utf8' : 'windows-1252',
     ...options.encoding,
   });
 
@@ -74,10 +74,10 @@ export function loadBuffer(
 }
 
 function _stringStream(
-  options: InternalOptions | undefined,
+  options: InternalOptions,
   cb: (err: Error | null | undefined, $: CheerioAPI) => void,
 ): Writable {
-  if (options?._useHtmlParser2) {
+  if (options._useHtmlParser2) {
     const parser = htmlparser2.createDocumentStream(
       (err, document) => cb(err, load(document, options)),
       options,
@@ -100,7 +100,6 @@ function _stringStream(
     });
   }
 
-  options ??= {};
   options.treeAdapter ??= htmlparser2Adapter;
 
   if (options.scriptingEnabled !== false) {
@@ -176,7 +175,7 @@ export function decodeStream(
   const opts = flattenOptions(cheerioOptions);
 
   // Set the default encoding to UTF-8 for XML mode
-  encoding.defaultEncoding ??= opts?.xmlMode ? 'utf8' : 'windows-1252';
+  encoding.defaultEncoding ??= opts.xmlMode ? 'utf8' : 'windows-1252';
 
   const decodeStream = new DecodeStream(encoding);
   const loadStream = _stringStream(opts, cb);

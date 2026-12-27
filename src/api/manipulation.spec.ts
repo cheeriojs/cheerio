@@ -1481,6 +1481,27 @@ describe('$(...)', () => {
       expect($fruits.after()[0].tagName).toBe('ul');
     });
 
+    it('(html) : should insert after text and comment node targets', () => {
+      const $ = load('<p>hello<!--marker--><b>world</b>tail</p>');
+      const p = $('p')[0];
+      const contents = $('p').contents();
+      contents.slice(0, 2).after('<i>+</i>');
+      contents.eq(3).after('<i>end</i>');
+      expect($('p').html()).toBe(
+        'hello<i>+</i><!--marker--><i>+</i><b>world</b>tail<i>end</i>',
+      );
+      const children = $('p').contents().toArray();
+      expect(children[0].prev).toBeNull();
+      expect(children[children.length - 1].next).toBeNull();
+      for (const child of children) {
+        expect(child.parent).toBe(p);
+      }
+      for (let i = 1; i < children.length; i++) {
+        expect(children[i].prev).toBe(children[i - 1]);
+        expect(children[i - 1].next).toBe(children[i]);
+      }
+    });
+
     it('(html) : should add element as next sibling', () => {
       const grape = '<li class="grape">Grape</li>';
       $('.apple').after(grape);
@@ -1611,7 +1632,31 @@ describe('$(...)', () => {
       );
 
       expect($text('body').html()).toBe(
-        '<a>1</a><c>1added</c>TEXT<b>2</b><c>2added</c>',
+        '<a>1</a><c>1added</c>TEXT<c>added</c><b>2</b><c>2added</c>',
+      );
+    });
+
+    it('(fn) : should pass an empty html argument for text and comment targets', () => {
+      const $ = load('<p><a>1</a>TEXT<!--c--><span></span></p>');
+      const contents = $('p').contents();
+      const args: [number, string][] = [];
+      const thisValues: AnyNode[] = [];
+
+      contents.after(function (i, content) {
+        args.push([i, content]);
+        thisValues.push(this);
+        return i === 1 || i === 2 ? '<i>+</i>' : '';
+      });
+
+      expect(args).toStrictEqual([
+        [0, '1'],
+        [1, ''],
+        [2, ''],
+        [3, ''],
+      ]);
+      expect(thisValues).toStrictEqual(contents.toArray());
+      expect($('p').html()).toBe(
+        '<a>1</a>TEXT<i>+</i><!--c--><i>+</i><span></span>',
       );
     });
 
@@ -1764,6 +1809,16 @@ describe('$(...)', () => {
       expect($('#fruits').before()[0].tagName).toBe('ul');
     });
 
+    it('(html) : should insert before text and comment node targets', () => {
+      const $ = load('<p>hello<!--marker--><b>world</b>tail</p>');
+      const contents = $('p').contents();
+      contents.slice(0, 2).before('<i>+</i>');
+      contents.eq(3).before('<i>end</i>');
+      expect($('p').html()).toBe(
+        '<i>+</i>hello<i>+</i><!--marker--><b>world</b><i>end</i>tail',
+      );
+    });
+
     it('(html) : should add element as previous sibling', () => {
       const grape = '<li class="grape">Grape</li>';
       $('.apple').before(grape);
@@ -1894,7 +1949,7 @@ describe('$(...)', () => {
       );
 
       expect($text('body').html()).toBe(
-        '<c>1added</c><a>1</a>TEXT<c>2added</c><b>2</b>',
+        '<c>1added</c><a>1</a><c>added</c>TEXT<c>2added</c><b>2</b>',
       );
     });
 
@@ -2497,7 +2552,9 @@ describe('$(...)', () => {
         document = load([document, empty], {}, false).root()[0];
       }
 
-      const render = () => load(document).root().toString();
+      function render() {
+        return load(document).root().toString();
+      }
       expect(render).not.toThrow();
       expect(render()).toBe('<p>first</p>');
     });
