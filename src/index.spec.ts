@@ -156,9 +156,9 @@ describe('fromURL', () => {
     await Promise.all(
       openServers.map(
         (server) =>
-          new Promise<void>((resolve, reject) =>
-            server.close((err) => (err ? reject(err) : resolve())),
-          ),
+          new Promise<void>((resolve, reject) => {
+            server.close((err) => (err ? reject(err) : resolve()));
+          }),
       ),
     );
   });

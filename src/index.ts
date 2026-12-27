@@ -294,8 +294,9 @@ export async function fromURL(
         onResponseStart(controller, statusCode, headers, statusMessage) {
           if (innerHistory && statusCode >= 300 && statusCode < 400) {
             // With `responseHeaders: 'raw'`, undici reads the received headers.
-            if (requestOptions.responseHeaders !== 'raw')
+            if (requestOptions.responseHeaders !== 'raw') {
               stoppedHeaders = headers;
+            }
             headers = { ...headers, location: undefined };
           }
           handler.onResponseStart?.(
