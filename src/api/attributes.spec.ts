@@ -648,160 +648,106 @@ describe('$(...)', () => {
       expect($('script').prop('innerText')).toBe('');
     });
 
-    it('(key, value) : should set innerHTML as HTML content', () => {
-      const $el = $('<div id="keep"><b>old</b></div>');
-      expect($el.prop('innerHTML', '<span>new</span>')).toBe($el);
-      expect($el.html()).toBe('<span>new</span>');
-      expect($el.prop('innerHTML')).toBe('<span>new</span>');
-      expect($el.children()).toHaveLength(1);
-      expect($el.children()[0].tagName).toBe('span');
-      expect($el.attr('innerHTML')).toBeUndefined();
-      expect($el.attr('id')).toBe('keep');
+    it('(innerHTML, value) : should replace the children with parsed markup', () => {
+      const $divs = $('<div><b>old</b></div><div></div>');
+      expect($divs.prop('innerHTML', '<i>new</i>')).toBe($divs);
+      expect($divs.toString()).toBe(
+        '<div><i>new</i></div><div><i>new</i></div>',
+      );
     });
 
-    it('(key, value) : should set textContent as escaped text', () => {
-      const $el = $('<div id="keep"><b>old</b></div>');
-      $el.prop('textContent', '<b>new</b>');
-      expect($el.text()).toBe('<b>new</b>');
-      expect($el.prop('textContent')).toBe('<b>new</b>');
-      expect($el.html()).toBe('&lt;b&gt;new&lt;/b&gt;');
-      expect($el.attr('textContent')).toBeUndefined();
-      expect($el.attr('id')).toBe('keep');
+    it('(textContent, value) : should replace the children with one text node', () => {
+      const $div = $('<div><b>old</b></div>').prop('textContent', '<i>new</i>');
+      expect($div.contents()).toHaveLength(1);
+      expect($div.toString()).toBe('<div>&lt;i&gt;new&lt;/i&gt;</div>');
     });
 
-    it('(key, value) : should set innerText as text content', () => {
-      const $el = $('<div id="keep"><b>old</b></div>');
-      $el.prop('innerText', 'new');
-      expect($el.text()).toBe('new');
-      expect($el.prop('innerText')).toBe('new');
-      expect($el.prop('textContent')).toBe('new');
-      expect($el.attr('innerText')).toBeUndefined();
-      expect($el.attr('id')).toBe('keep');
+    it('(innerText, value) : should turn each line break into a br element', () => {
+      const $div = $('<div><b>old</b></div>').prop(
+        'innerText',
+        '\na\r\nb\rc\n\nd\n',
+      );
+      expect($div.contents()).toHaveLength(10);
+      expect($div.toString()).toBe('<div><br>a<br>b<br>c<br><br>d<br></div>');
     });
 
-    it('(key, value) : should treat null and empty string as empty content', () => {
-      for (const name of ['innerHTML', 'textContent', 'innerText'] as const) {
-        const $empty = $('<div><b>old</b></div>');
-        $empty.prop(name, '');
-        expect($empty.prop(name)).toBe('');
-        expect($empty.attr(name)).toBeUndefined();
+    it('(innerText, value) : should leave elements outside HTML unchanged', () => {
+      const xml = load('<a><b/></a>', { xml: true });
+      xml('a').prop('innerText', 'x');
+      expect(xml.xml()).toBe('<a><b/></a>');
 
-        const $null = $('<div><b>old</b></div>');
-        $null.prop(name, null);
-        expect($null.prop(name)).toBe('');
-        expect($null.attr(name)).toBeUndefined();
+      const html = load('<svg><g></g></svg>');
+      html('svg').prop('innerText', 'x');
+      expect(html('body').html()).toBe('<svg><g></g></svg>');
+    });
+
+    it.each(['innerHTML', 'textContent', 'innerText'] as const)(
+      '(%s, null or "") : should remove all children',
+      (name) => {
+        for (const value of [null, '']) {
+          const $div = $('<div>a<b>b</b></div>').prop(name, value);
+          expect($div.contents()).toHaveLength(0);
+        }
+      },
+    );
+
+    it('(content, undefined) : should leave the children unchanged', () => {
+      const $div = $('<div><b>old</b></div>');
+      const [b] = $div.children();
+      $div.prop('innerHTML', () => undefined).prop({ textContent: undefined });
+      expect($div.children()[0]).toBe(b);
+      expect($div.toString()).toBe('<div><b>old</b></div>');
+    });
+
+    it('(content, function) : should pass the index and the current value', () => {
+      const $divs = $('<div><b>a</b><script>s</script></div><div> b </div>');
+      const calls: [Element, number, string][] = [];
+      for (const name of ['innerHTML', 'textContent'] as const) {
+        $divs.prop(name, function (i, old) {
+          calls.push([this, i, old]);
+        });
       }
+      expect(calls).toStrictEqual([
+        [$divs[0], 0, '<b>a</b><script>s</script>'],
+        [$divs[1], 1, ' b '],
+        [$divs[0], 0, 'as'],
+        [$divs[1], 1, ' b '],
+      ]);
+
+      $divs.prop('innerText', (_, old) => old.trim());
+      expect($divs.toString()).toBe('<div>a</div><div>b</div>');
     });
 
-    it('(key, value) : should set content on every element in the selection', () => {
-      const $els = $('<div>a</div><div>b</div>');
-      $els.prop('innerHTML', '<span>new</span>');
-      expect($els.eq(0).html()).toBe('<span>new</span>');
-      expect($els.eq(1).html()).toBe('<span>new</span>');
-      expect($els.eq(0).attr('innerHTML')).toBeUndefined();
-      expect($els.eq(1).attr('innerHTML')).toBeUndefined();
-
-      $els.prop('textContent', '<b>t</b>');
-      expect($els.eq(0).text()).toBe('<b>t</b>');
-      expect($els.eq(1).text()).toBe('<b>t</b>');
-      expect($els.eq(0).html()).toBe('&lt;b&gt;t&lt;/b&gt;');
-      expect($els.eq(0).attr('textContent')).toBeUndefined();
-
-      $els.prop('innerText', 'u');
-      expect($els.eq(0).text()).toBe('u');
-      expect($els.eq(1).text()).toBe('u');
-      expect($els.eq(0).attr('innerText')).toBeUndefined();
-    });
-
-    it('(map) : should set innerHTML, textContent and innerText as content', () => {
-      const $html = $('<div><b>old</b></div>').prop({
+    it('(map) : should set content alongside other properties', () => {
+      const $one = $('<div><b>old</b></div>').prop({
         innerHTML: '<i>x</i>',
+        id: 'a',
       });
-      expect($html.html()).toBe('<i>x</i>');
-      expect($html.attr('innerHTML')).toBeUndefined();
-
-      const $text = $('<div><b>old</b></div>').prop({
-        textContent: '<b>y</b>',
+      const $two = $('<div></div><div></div>').prop({
+        textContent: 'x',
+        id: 'b',
       });
-      expect($text.text()).toBe('<b>y</b>');
-      expect($text.html()).toBe('&lt;b&gt;y&lt;/b&gt;');
-      expect($text.attr('textContent')).toBeUndefined();
-
-      const $inner = $('<div><b>old</b></div>').prop({ innerText: 'z' });
-      expect($inner.text()).toBe('z');
-      expect($inner.attr('innerText')).toBeUndefined();
-
-      const $mixed = $('<div id="keep"><b>old</b></div>').prop({
-        innerHTML: '<i>x</i>',
-        id: 'n',
-      });
-      expect($mixed.html()).toBe('<i>x</i>');
-      expect($mixed.attr('id')).toBe('n');
-      expect($mixed.prop('id')).toBe('n');
-      expect($mixed.attr('innerHTML')).toBeUndefined();
+      expect($one.toString()).toBe('<div id="a"><i>x</i></div>');
+      expect($two.toString()).toBe('<div id="b">x</div><div id="b">x</div>');
     });
 
-    it('(map) : should set content props on every element in the selection', () => {
-      const $els = $('<div>a</div><div>b</div>');
-      $els.prop({ innerHTML: '<span>x</span>', 'data-k': 'v' });
-      expect($els.eq(0).html()).toBe('<span>x</span>');
-      expect($els.eq(1).html()).toBe('<span>x</span>');
-      expect($els.eq(0).attr('data-k')).toBe('v');
-      expect($els.eq(1).attr('data-k')).toBe('v');
-      expect($els.eq(0).attr('innerHTML')).toBeUndefined();
-      expect($els.eq(1).attr('innerHTML')).toBeUndefined();
+    it('(content, function) : should type number and undefined results for content names only', () => {
+      const $div = $('<div>a</div>').prop('textContent', (i) => i + 1);
+      expect($div.text()).toBe('1');
 
-      $els.prop({ textContent: 't', innerText: 'u' });
-      expect($els.eq(0).text()).toBe('u');
-      expect($els.eq(1).text()).toBe('u');
-      expect($els.eq(0).attr('textContent')).toBeUndefined();
-      expect($els.eq(0).attr('innerText')).toBeUndefined();
+      const $p = $('<p></p>');
+      // @ts-expect-error Other names keep the general setter's types.
+      $p.prop('title', () => undefined);
+      // @ts-expect-error `children` holds nodes, not numbers.
+      $p.prop('children', 42);
     });
 
-    it('(key, function) : should pass the current innerHTML to the callback', () => {
-      const $el = $('<div><b>old</b></div>');
-      $el.prop('innerHTML', (index, old) => {
-        expect(index).toBe(0);
-        expect(old).toBe('<b>old</b>');
-        return '<i>new</i>';
-      });
-      expect($el.html()).toBe('<i>new</i>');
-      expect($el.attr('innerHTML')).toBeUndefined();
-    });
-
-    it('(key, function) : should pass the current textContent to the callback', () => {
-      const $el = $('<div><b>old</b></div>');
-      $el.prop('textContent', (index, old) => {
-        expect(index).toBe(0);
-        expect(old).toBe('old');
-        return '<b>new</b>';
-      });
-      expect($el.text()).toBe('<b>new</b>');
-      expect($el.html()).toBe('&lt;b&gt;new&lt;/b&gt;');
-      expect($el.attr('textContent')).toBeUndefined();
-    });
-
-    it('(key, function) : should pass the current innerText to the callback', () => {
-      const $el = $('<div><b>old</b></div>');
-      $el.prop('innerText', (index, old) => {
-        expect(index).toBe(0);
-        expect(old).toBe('old');
-        return 'new';
-      });
-      expect($el.text()).toBe('new');
-      expect($el.attr('innerText')).toBeUndefined();
-    });
-
-    it("(key, function) : should pass each element's current content to the callback", () => {
-      const $els = $('<div>a</div><div>b</div>');
-      const olds: (string | null)[] = [];
-      $els.prop('innerHTML', (index, old) => {
-        olds.push(old);
-        return `<i>${index}</i>`;
-      });
-      expect(olds).toStrictEqual(['a', 'b']);
-      expect($els.eq(0).html()).toBe('<i>0</i>');
-      expect($els.eq(1).html()).toBe('<i>1</i>');
+    it('(map) : should take a function as a value, as for other properties', () => {
+      const map = { textContent: () => 'called' };
+      const $div = $('<div>a</div>');
+      // Map types take no functions; this is how a JavaScript caller can reach it.
+      $div.prop(map as unknown as Record<string, string>);
+      expect($div.text()).toBe(String(map.textContent));
     });
 
     it('(inherited properties) : prop should support inherited properties', () => {

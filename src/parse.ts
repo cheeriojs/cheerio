@@ -113,3 +113,16 @@ export function update(
 
   return parent;
 }
+
+/**
+ * Detaches every child of a node. The node keeps its `children` array, now
+ * empty.
+ *
+ * @param parent - The node to empty.
+ */
+export function removeChildren(parent: ParentNode): void {
+  for (const child of parent.children) {
+    child.next = child.prev = child.parent = null;
+  }
+  parent.children.length = 0;
+}

@@ -18,7 +18,7 @@ import {
 import { removeElement } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
-import { update as updateDOM } from '../parse.js';
+import { removeChildren, update as updateDOM } from '../parse.js';
 import { text as staticText } from '../static.js';
 import type { AcceptedElems, BasicAcceptedElems } from '../types.js';
 import { domEach, isCheerio, isHtml } from '../utils.js';
@@ -1173,12 +1173,7 @@ export function replaceWith<T extends AnyNode>(
  */
 export function empty<T extends AnyNode>(this: Cheerio<T>): Cheerio<T> {
   return domEach(this, (el) => {
-    if (!hasChildren(el)) return;
-    for (const child of el.children) {
-      child.next = child.prev = child.parent = null;
-    }
-
-    el.children.length = 0;
+    if (hasChildren(el)) removeChildren(el);
   });
 }
 
