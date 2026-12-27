@@ -237,13 +237,13 @@ describe('cheerio', () => {
   it('should set html(number) as a string', () => {
     const $elem = cheerio('<div>');
     $elem.html(123 as never);
-    expect(typeof $elem.text()).toBe('string');
+    expect($elem.text()).toBeTypeOf('string');
   });
 
   it('should set text(number) as a string', () => {
     const $elem = cheerio('<div>');
     $elem.text(123 as never);
-    expect(typeof $elem.text()).toBe('string');
+    expect($elem.text()).toBeTypeOf('string');
   });
 
   describe('.load', () => {
@@ -374,7 +374,7 @@ describe('cheerio', () => {
 
         const $div = $('div');
 
-        expect(typeof $div.myPlugin).toBe('function');
+        expect($div).toHaveProperty('myPlugin', expect.any(Function));
         expect($div.myPlugin().context).toBe($div);
         expect($div.myPlugin(1, 2, 3).args).toStrictEqual([1, 2, 3]);
       });
@@ -390,7 +390,7 @@ describe('cheerio', () => {
 
         const $div = $('div');
 
-        expect(typeof $div.myPlugin).toBe('function');
+        expect($div).toHaveProperty('myPlugin', expect.any(Function));
         expect($div.myPlugin().context).toBe($div);
         expect($div.myPlugin(1, 2, 3).args).toStrictEqual([1, 2, 3]);
       });
@@ -453,7 +453,7 @@ describe('cheerio', () => {
         const result = cheerio.load(noscript, options)('noscript');
         expect(result).toHaveLength(1);
         expect(result[0]).toHaveProperty('sourceCodeLocation');
-        expect(typeof result[0].sourceCodeLocation).toBe('object');
+        expect(result[0].sourceCodeLocation).toBeTypeOf('object');
       }
     });
   });

@@ -219,18 +219,19 @@ const config: OxlintConfig = defineConfig({
     ...off('typescript/method-signature-style'),
     // Tests use tables, assertion helpers and existing setup conventions.
     ...off(
+      // Vitest's `expect.requireAssertions` fails every test that asserts nothing.
       'vitest/prefer-expect-assertions',
       'vitest/no-conditional-in-test',
       'vitest/no-importing-vitest-globals',
       // On for test files below. Outside them it reads top-level code as test setup.
       'vitest/require-hook',
       'vitest/max-expects',
+      // Reports `cheerio`, which names a fixture or the module here, not a function.
       'vitest/prefer-describe-function-title',
       'vitest/prefer-to-be-truthy',
       'vitest/prefer-to-be-falsy',
+      // Attribute maps have no prototype, so toStrictEqual fails against object literals.
       'vitest/prefer-strict-equal',
-      'vitest/prefer-expect-type-of',
-      'vitest/prefer-lowercase-title',
       'vitest/padding-around-all',
       'vitest/padding-around-expect-groups',
       'vitest/no-hooks',

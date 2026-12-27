@@ -1158,7 +1158,7 @@ describe('$(...)', () => {
         .filter(function (i, el) {
           expect(this).toBe(el);
           expect(el.tagName).toBe('li');
-          expect(typeof i).toBe('number');
+          expect(i).toBeTypeOf('number');
           return $(this).attr('class') === 'orange';
         })
         .text();
@@ -1274,7 +1274,7 @@ describe('$(...)', () => {
       const $notOrange = $fruits.not(function (i, el) {
         expect(this).toBe(el);
         expect(el).toHaveProperty('name', 'li');
-        expect(typeof i).toBe('number');
+        expect(i).toBeTypeOf('number');
         return $(this).attr('class') === 'orange';
       });
 
