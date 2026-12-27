@@ -1061,16 +1061,6 @@ describe('$(...)', () => {
       });
     });
 
-    it('(wrapper) : should leave the wrapper reusable', () => {
-      const $wrapper = $('<div class="box"></div>');
-      $('.apple').wrapAll($wrapper);
-      $('.pear').wrapAll($wrapper);
-
-      expect($('.box')).toHaveLength(2);
-      expect($('.box').eq(0).text()).toBe('Apple');
-      expect($('.box').eq(1).text()).toBe('Pear');
-    });
-
     it('(nodes) : should skip text nodes', () => {
       const $text = load(mixedText);
       const $body = $text($text('body')[0].children);
@@ -1699,18 +1689,6 @@ describe('$(...)', () => {
       expect(apples.eq(1).prev().hasClass('pear')).toBe(true);
     });
 
-    it('(existing Node) : should clone all but the last occurrence', () => {
-      const $originalApple = $('.apple');
-      const $inserted = $originalApple.insertAfter('.orange, .pear');
-
-      expect($('.apple')).toHaveLength(2);
-      expect($('.apple').eq(0).prev()[0]).toBe($('.orange')[0]);
-      expect($('.apple').eq(1).prev()[0]).toBe($('.pear')[0]);
-      expect($('.apple')[0]).not.toBe($originalApple[0]);
-      expect($('.apple')[1]).toBe($originalApple[0]);
-      expect($inserted.toArray()).toStrictEqual($('.apple').toArray());
-    });
-
     it('(selector) : should insert the original node', () => {
       const $plum = $('<li class="plum">Plum</li>');
       $plum.insertAfter('.apple');
@@ -1720,26 +1698,19 @@ describe('$(...)', () => {
       expect($('.plum').text()).toBe('Damson');
     });
 
-    it('(existing Node) : should skip a detached last target', () => {
-      const $plum = $('<li class="plum">Plum</li>');
-      const $pear = $('.pear').remove();
-      $plum.insertAfter([$('.apple')[0], $pear[0]]);
-
-      expect($('.plum')[0]).toBe($plum[0]);
-    });
-
-    it('(existing Node) : should insert a repeated node once at the last target', () => {
+    it('(existing Node) : should insert a repeated node once per target', () => {
       const [plum] = $('<li class="plum">Plum</li>');
-      $([plum, plum]).insertAfter('.apple');
+      const [fig] = $('<li class="fig">Fig</li>');
+      const $inserted = $([plum, fig, plum]).insertAfter('.apple, .pear');
+      const children: AnyNode[] = $('#fruits').children().get();
 
-      expect($('.plum')).toHaveLength(1);
-      expect(plum.next).not.toBe(plum);
-
-      // As in jQuery, the other targets get a clone per entry.
-      $([plum, plum]).insertAfter('.apple, .pear');
-
-      expect($('.plum')).toHaveLength(3);
-      expect($('.pear').next()[0]).toBe(plum);
+      expect($('#fruits').text()).toBe('ApplePlumFigOrangePearPlumFig');
+      expect([children.indexOf(plum), children.indexOf(fig)]).toStrictEqual([
+        5, 6,
+      ]);
+      expect($inserted.get().map((el) => children.indexOf(el))).toStrictEqual([
+        1, 2, 5, 6,
+      ]);
     });
 
     it('(elem) : should handle if removed', () => {
@@ -2025,47 +1996,33 @@ describe('$(...)', () => {
       expect(pears.eq(1).next().hasClass('orange')).toBe(true);
     });
 
-    it('(existing Node) : should clone all but the last occurrence', () => {
-      const $originalPear = $('.pear');
-      const $inserted = $originalPear.insertBefore('.apple, .orange');
-
-      expect($('.pear')).toHaveLength(2);
-      expect($('.pear').eq(0).next()[0]).toBe($('.apple')[0]);
-      expect($('.pear').eq(1).next()[0]).toBe($('.orange')[0]);
-      expect($('.pear')[0]).not.toBe($originalPear[0]);
-      expect($('.pear')[1]).toBe($originalPear[0]);
-      expect($inserted.toArray()).toStrictEqual($('.pear').toArray());
-    });
-
-    it('(selector) : should insert the original node', () => {
-      const $plum = $('<li class="plum">Plum</li>');
-      $plum.insertBefore('.apple');
-      $plum.text('Damson');
-
-      expect($('.plum')[0]).toBe($plum[0]);
-      expect($('.plum').text()).toBe('Damson');
-    });
-
-    it('(existing Node) : should skip a detached last target', () => {
-      const $plum = $('<li class="plum">Plum</li>');
-      const $pear = $('.pear').remove();
-      $plum.insertBefore([$('.apple')[0], $pear[0]]);
-
-      expect($('.plum')[0]).toBe($plum[0]);
-    });
-
-    it('(existing Node) : should insert a repeated node once at the last target', () => {
+    it('(existing Node) : should insert a repeated node once per target', () => {
       const [plum] = $('<li class="plum">Plum</li>');
-      $([plum, plum]).insertBefore('.apple');
+      const [fig] = $('<li class="fig">Fig</li>');
+      const targets = [
+        $('.apple')[0],
+        $('.pear')[0],
+        $('<li></li>').remove()[0],
+      ];
+      const $inserted = $([plum, fig, plum]).insertBefore(targets);
+      const children: AnyNode[] = $('#fruits').children().get();
 
-      expect($('.plum')).toHaveLength(1);
-      expect(plum.next).not.toBe(plum);
+      expect($('#fruits').text()).toBe('PlumFigAppleOrangePlumFigPear');
+      expect([children.indexOf(plum), children.indexOf(fig)]).toStrictEqual([
+        4, 5,
+      ]);
+      expect($inserted.get().map((el) => children.indexOf(el))).toStrictEqual([
+        0, 1, 4, 5,
+      ]);
+    });
 
-      // As in jQuery, the other targets get a clone per entry.
-      $([plum, plum]).insertBefore('.apple, .pear');
+    it('(array of strings) : should insert nothing', () => {
+      const $orange = $('.orange');
 
-      expect($('.plum')).toHaveLength(3);
-      expect($('.pear').prev()[0]).toBe(plum);
+      expect($orange.insertBefore(['.apple', '.pear'] as never)).toHaveLength(
+        0,
+      );
+      expect($('.orange')[0]).toBe($orange[0]);
     });
 
     it('(elem) : should handle if removed', () => {

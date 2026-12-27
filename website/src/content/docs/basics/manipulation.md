@@ -167,6 +167,9 @@ $('h1').after('<p>Inserted element</p>');
 $('<p>Inserted element</p>').insertAfter('h1');
 ```
 
+Inserting an existing selection moves it. To insert a copy instead, use
+`$el.clone().insertAfter('h1')`.
+
 ## Wrapping and Unwrapping Elements
 
 Sometimes you may want to wrap an element in another element, or remove the
