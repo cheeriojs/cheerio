@@ -12,17 +12,18 @@ import { htmlUri } from '../constants.js';
 import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
-const rspace = /\s+/;
+const rspace = /\s+/u;
 const dataAttrPrefix = 'data-';
 
 // Attributes that are booleans
 const rboolean =
+  // oxlint-disable-next-line require-unicode-regexp -- With `u`, `i` would also match ſ as s and the Kelvin sign as k.
   /^(?:autofocus|autoplay|async|checked|controls|defer|disabled|hidden|loop|multiple|open|readonly|required|scoped|selected)$/i;
 // Matches strings that look like JSON objects or arrays
-const rbrace = /^{[\s\S]*}$|^\[[\s\S]*]$/;
+const rbrace = /^\{[\s\S]*\}$|^\[[\s\S]*\]$/u;
 
 // Characters the DOM's `setAttribute` rejects in names: NUL, ASCII whitespace, `/`, `=` or `>`.
-const rinvalidAttrName = /[\0\t\n\f\r />=]/;
+const rinvalidAttrName = /[\0\t\n\f\r />=]/u;
 
 /**
  * Checks whether the DOM's `setAttribute` accepts `name`.

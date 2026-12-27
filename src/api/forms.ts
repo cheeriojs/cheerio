@@ -9,8 +9,8 @@ import { htmlUri } from '../constants.js';
  */
 const submittableTags = new Set(['input', 'select', 'textarea', 'keygen']);
 const submittableSelector = [...submittableTags].join(',');
-const r20 = /%20/g;
-const rCRLF = /\r?\n/g;
+const r20 = /%20/gu;
+const rCRLF = /\r?\n/gu;
 
 /**
  * Check whether an element is in the HTML namespace. Elements without a

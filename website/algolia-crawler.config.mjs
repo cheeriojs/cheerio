@@ -82,7 +82,7 @@ export const config = {
           recordProps.lvl5 = 'article h5, article td:first-child';
           recordProps.lvl6 = 'article h6';
           recordProps.content = 'article p, article li, article td:last-child';
-        } else if (/^\/docs\/api(?:\/[^/]+){3}\/?$/.test(url.pathname)) {
+        } else if (/^\/docs\/api(?:\/[^/]+){3}\/?$/u.test(url.pathname)) {
           delete recordProps.lvl3;
         }
 

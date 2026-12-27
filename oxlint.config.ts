@@ -255,8 +255,8 @@ const config: OxlintConfig = defineConfig({
     ...off('typescript/prefer-for-of', 'unicorn/no-array-callback-reference'),
     // Chained assignments link sibling nodes; declarations stay single.
     'no-multi-assign': ['error', { ignoreNonDeclaration: true }],
-    // Existing regular expressions deliberately use code units and positional captures.
-    ...off('require-unicode-regexp', 'prefer-named-capture-group'),
+    // Existing regular expressions use positional captures.
+    ...off('prefer-named-capture-group'),
     // Nested scopes reuse names like `$` and `$fruits`; callbacks that use `this` stay anonymous.
     ...off('no-shadow', 'func-names'),
     // The tsconfig's noImplicitReturns needs the final `return;` in functions that return early with a value.

@@ -1508,7 +1508,7 @@ describe('$(...)', () => {
     it('(class true) : should add only one instance of class', () => {
       $('.apple').toggleClass('tasty', true);
       $('.apple').toggleClass('tasty', true);
-      expect($('.apple').attr('class')).toMatch(/tasty/g);
+      expect($('.apple').attr('class')).toMatch(/tasty/gu);
     });
 
     it('(class class, false) : should remove multiple classes from the element', () => {

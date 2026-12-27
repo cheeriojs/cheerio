@@ -577,7 +577,7 @@ async function fetchSponsors(): Promise<FetchedSponsor[]> {
  * but are clearly orgs.
  */
 const MISLABELED_ORGS =
-  /[ck]as[iy]+no|bet$|poker|gambling|coffee|tuxedo|(?:ph|f)oto/i;
+  /[ck]as[iy]+no|bet$|poker|gambling|coffee|tuxedo|(?:ph|f)oto/iu;
 
 const README_PATH = new URL('../Readme.md', import.meta.url);
 const JSON_PATH = new URL('../website/sponsors.json', import.meta.url);

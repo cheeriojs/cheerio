@@ -37,7 +37,7 @@ export function isCheerio<T>(
  * @returns String in camel case notation.
  */
 export function camelCase(str: string): string {
-  return str.replace(/[._-](\w|$)/g, (_, x) => (x as string).toUpperCase());
+  return str.replace(/[._-](\w|$)/gu, (_, x) => (x as string).toUpperCase());
 }
 
 /**
@@ -50,7 +50,7 @@ export function camelCase(str: string): string {
  * @returns String in "CSS case".
  */
 export function cssCase(str: string): string {
-  return str.replace(/[A-Z]/g, '-$&').toLowerCase();
+  return str.replace(/[A-Z]/gu, '-$&').toLowerCase();
 }
 
 /**

@@ -15,7 +15,7 @@ const pkg = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
 ) as PackageJson;
 
-const esmBuild = /^\.\/dist\/esm\//;
+const esmBuild = /^\.\/dist\/esm\//u;
 
 /**
  * Resolves an `exports` value the way Node and bundlers do: the first key
