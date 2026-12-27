@@ -612,6 +612,14 @@ describe('$(...)', () => {
       expect(calls).toBeLessThan(n * 3);
     });
 
+    it('(selector) : should copy the wrapper as it was before the call', () => {
+      const $doc = load(
+        '<div class="x">A</div><section id="t"><b class="x">A</b></section><div class="x">A</div>',
+      );
+      $doc('.x').wrapInner('#t');
+      expect($doc('div.x').last().find('section#t')).toHaveLength(1);
+    });
+
     it('(selector) : should skip the empty wrapper lookup and share it for added targets', () => {
       let matches = 0;
       const doc = load('<i></i><b>one</b><b>two</b>', {

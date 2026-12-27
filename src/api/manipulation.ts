@@ -523,7 +523,9 @@ function _wrap(
       this.is((_, el) => !isDocument(el))
         ? this._root
         : lastParent;
-    const template = isSelector ? context?.find(wrapper).first() : undefined;
+    const template = isSelector
+      ? context?.find(wrapper).first().clone()
+      : undefined;
     if (isSelector && !template?.length) return this;
 
     for (let i = 0; i < this.length; i++) {
@@ -535,10 +537,7 @@ function _wrap(
           ? wrapper.call(el, i, el)
           : (template ?? wrapper);
 
-      const [wrapperDom] = this._makeDomArray(
-        wrap,
-        template !== undefined || i < lastIdx,
-      );
+      const [wrapperDom] = this._makeDomArray(wrap, i < lastIdx);
 
       if (!(wrapperDom && hasChildren(wrapperDom))) continue;
       // A wrapper that contains `el` cannot be moved next to or into it.
