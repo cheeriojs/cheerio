@@ -87,6 +87,7 @@
   "scripts": {
     "benchmark": "node --import=tsx benchmark/benchmark.ts",
     "build": "tshy",
+    "build:docs": "tshy && tsc -p .tshy/esm.json --emitDeclarationOnly --declarationMap --outDir dist/esm",
     "format": "oxfmt",
     "lint": "oxlint && oxfmt --check && npm run lint:ts",
     "lint:ts": "tsc --noEmit",
