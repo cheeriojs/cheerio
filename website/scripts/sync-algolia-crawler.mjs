@@ -95,6 +95,7 @@ function stableStringify(value) {
  * @returns The successful response.
  */
 async function readWithRetries(url, authorization) {
+  // oxlint-disable no-await-in-loop -- Each attempt waits for the one before it.
   for (let attempt = 0; ; attempt++) {
     const retriable = attempt < retryDelaysMs.length;
     let response;
@@ -127,6 +128,7 @@ async function readWithRetries(url, authorization) {
 
     await sleep(retryDelaysMs[attempt]);
   }
+  // oxlint-enable no-await-in-loop
 }
 
 async function sync() {

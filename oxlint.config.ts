@@ -176,7 +176,6 @@ const config: OxlintConfig = defineConfig({
       'no-nested-ternary',
       'unicorn/no-nested-ternary',
       'promise/avoid-new',
-      'no-await-in-loop',
     ),
     // On for published files below. Tests, scripts and the website's build run in Node.
     ...off('import/no-nodejs-modules'),
