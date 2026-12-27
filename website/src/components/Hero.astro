@@ -12,6 +12,9 @@ function formatCount(n: number): string {
   return n.toString();
 }
 
+/** A stalled request must not hold up the build. */
+const REQUEST_TIMEOUT_MS = 5000;
+
 /**
  * Fetch one count for the badges.
  *
@@ -26,6 +29,7 @@ async function fetchCount(url: string, key: string): Promise<string | null> {
         Accept: 'application/json',
         'User-Agent': 'cheerio-website',
       },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!res.ok) return null;
     const value = ((await res.json()) as Record<string, unknown>)[key];
