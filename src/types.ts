@@ -29,7 +29,9 @@ type LowercaseLetters =
   | 'z';
 
 type AlphaNumeric =
-  LowercaseLetters | Uppercase<LowercaseLetters> | `${number}`;
+  | LowercaseLetters
+  | Uppercase<LowercaseLetters>
+  | `${number}`;
 
 type SelectorSpecial = '.' | '#' | ':' | '|' | '>' | '+' | '~' | '[';
 /**
@@ -37,9 +39,11 @@ type SelectorSpecial = '.' | '#' | ':' | '|' | '>' | '+' | '~' | '[';
  * selectors to return `Element`s.
  */
 export type SelectorType =
-  `${SelectorSpecial}${AlphaNumeric}${string}` | `${AlphaNumeric}${string}`;
+  | `${SelectorSpecial}${AlphaNumeric}${string}`
+  | `${AlphaNumeric}${string}`;
 
 import type { AnyNode } from 'domhandler';
+
 import type { Cheerio } from './cheerio.js';
 
 /** Elements that can be passed to manipulation methods. */
