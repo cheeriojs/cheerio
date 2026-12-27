@@ -1,5 +1,4 @@
 ---
-
 sidebar_position: 5
 description: Methods to manipulate elements within a document.
 ---
@@ -19,9 +18,9 @@ When you're done, `$.html()` serializes the document back to a string.
 
 ## Modifying Element Attributes and Properties
 
-[`attr()`](/docs/api/classes/Cheerio#attr) reads and writes HTML attributes —
+[`attr()`](/docs/api/classes/Cheerio/attributes#attr) reads and writes HTML attributes —
 the values literally present in the markup.
-[`prop()`](/docs/api/classes/Cheerio#prop) reads and writes properties, the
+[`prop()`](/docs/api/classes/Cheerio/attributes#prop) reads and writes properties, the
 values a browser would compute from those attributes. Both take a key, plus a
 value when setting.
 
@@ -62,9 +61,9 @@ const innerText = $('div').prop('innerText');
 ## Adding and Removing Classes
 
 To add or remove classes from an element, you can use the
-[`addClass()`](/docs/api/classes/Cheerio#addclass),
-[`removeClass()`](/docs/api/classes/Cheerio#removeclass), and
-[`toggleClass()`](/docs/api/classes/Cheerio#toggleclass) methods. All three
+[`addClass()`](/docs/api/classes/Cheerio/attributes#addclass),
+[`removeClass()`](/docs/api/classes/Cheerio/attributes#removeclass), and
+[`toggleClass()`](/docs/api/classes/Cheerio/attributes#toggleclass) methods. All three
 methods take a class name or a space-separated list of class names as an
 argument. They modify all elements in the selection.
 
@@ -88,7 +87,7 @@ $('div').toggleClass('active');
 ## Modifying the Text Content of an Element
 
 To query or modify the text content of an element, you can use the
-[`text()`](/docs/api/classes/Cheerio#text) method. Given a string as an
+[`text()`](/docs/api/classes/Cheerio/manipulation#text) method. Given a string as an
 argument, it sets the text content of every element in the selection to the
 given string. Without arguments, it returns the text content of every element
 (including its descendants) in the selection, concatenated together.
@@ -114,7 +113,7 @@ that it works from the tree alone. Cheerio applies no CSS, so content hidden by
 ## Modifying the HTML Content of an Element
 
 To query or modify the HTML content of an element, you can use the
-[`html()`](/docs/api/classes/Cheerio#html) method. Given an HTML string as an
+[`html()`](/docs/api/classes/Cheerio/manipulation#html) method. Given an HTML string as an
 argument, it sets the inner HTML of every element in the selection to the given
 string. Without arguments, it returns the inner HTML of the _first_ element in
 the selection.
@@ -130,10 +129,10 @@ const html = $('div').html();
 ## Inserting New Elements
 
 To insert new elements into a document, you can use the
-[`append()`](/docs/api/classes/Cheerio#append),
-[`prepend()`](/docs/api/classes/Cheerio#prepend),
-[`before()`](/docs/api/classes/Cheerio#before), and
-[`after()`](/docs/api/classes/Cheerio#after) methods. These modify every element
+[`append()`](/docs/api/classes/Cheerio/manipulation#append),
+[`prepend()`](/docs/api/classes/Cheerio/manipulation#prepend),
+[`before()`](/docs/api/classes/Cheerio/manipulation#before), and
+[`after()`](/docs/api/classes/Cheerio/manipulation#after) methods. These modify every element
 in the selection.
 
 ```js
@@ -151,10 +150,10 @@ $('li').after('<li>Item</li>');
 ```
 
 Each of these has a mirrored counterpart —
-[`appendTo()`](/docs/api/classes/Cheerio#appendto),
-[`prependTo()`](/docs/api/classes/Cheerio#prependto),
-[`insertBefore()`](/docs/api/classes/Cheerio#insertbefore), and
-[`insertAfter()`](/docs/api/classes/Cheerio#insertafter) — which swap the roles
+[`appendTo()`](/docs/api/classes/Cheerio/manipulation#appendto),
+[`prependTo()`](/docs/api/classes/Cheerio/manipulation#prependto),
+[`insertBefore()`](/docs/api/classes/Cheerio/manipulation#insertbefore), and
+[`insertAfter()`](/docs/api/classes/Cheerio/manipulation#insertafter) — which swap the roles
 of the two sides: the selection is the content being inserted, and the argument
 is the target. Use whichever reads better at the call site.
 
@@ -174,7 +173,7 @@ Sometimes you may want to wrap an element in another element, or remove the
 element's parent element while keeping its children. To do this, you can use the
 `wrap()`, `wrapInner()`, and `unwrap()` methods.
 
-The [`wrap()`](/docs/api/classes/Cheerio#wrap) method takes a string or a
+The [`wrap()`](/docs/api/classes/Cheerio/manipulation#wrap) method takes a string or a
 Cheerio object as an argument and wraps the element in the given element.
 
 ```js
@@ -182,7 +181,7 @@ Cheerio object as an argument and wraps the element in the given element.
 $('p').wrap('<div></div>');
 ```
 
-The [`wrapInner()`](/docs/api/classes/Cheerio#wrapinner) method works like
+The [`wrapInner()`](/docs/api/classes/Cheerio/manipulation#wrapinner) method works like
 `wrap()`, but wraps the element's _contents_ rather than the element itself.
 
 ```js
@@ -190,7 +189,7 @@ The [`wrapInner()`](/docs/api/classes/Cheerio#wrapinner) method works like
 $('div').wrapInner('<span></span>');
 ```
 
-The [`unwrap()`](/docs/api/classes/Cheerio#unwrap) method removes the element's
+The [`unwrap()`](/docs/api/classes/Cheerio/manipulation#unwrap) method removes the element's
 parent element, while keeping the element and its children.
 
 ```js
@@ -201,7 +200,7 @@ $('p').unwrap();
 ## Replacing Elements
 
 To replace an element with another element, you can use the
-[`replaceWith()`](/docs/api/classes/Cheerio#replacewith) method. It takes a
+[`replaceWith()`](/docs/api/classes/Cheerio/manipulation#replacewith) method. It takes a
 string or a Cheerio object as an argument and replaces each element in the
 selection with the given element.
 
@@ -218,7 +217,7 @@ instead.
 ## Removing Elements
 
 To remove an element from a document, you can use the
-[`remove()`](/docs/api/classes/Cheerio#remove) method. It removes each element
+[`remove()`](/docs/api/classes/Cheerio/manipulation#remove) method. It removes each element
 in the selection, and all of their children, from the document.
 
 ```js
@@ -227,7 +226,7 @@ $('li').remove();
 ```
 
 To clear an element without removing it, use
-[`empty()`](/docs/api/classes/Cheerio#empty). It removes everything inside each
+[`empty()`](/docs/api/classes/Cheerio/manipulation#empty). It removes everything inside each
 element in the selection — child elements, text, and comments alike — leaving
 the element itself in place.
 
