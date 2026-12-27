@@ -12,31 +12,39 @@ function formatCount(n: number): string {
   return n.toString();
 }
 
-let stars = '';
-let downloads = '';
-
-try {
-  const [ghRes, npmRes] = await Promise.all([
-    fetch('https://api.github.com/repos/cheeriojs/cheerio', {
+/**
+ * Fetch one count for the badges.
+ *
+ * @param url - The JSON endpoint.
+ * @param key - The property that holds the count.
+ * @returns The formatted count, or `null` when its service doesn't return one.
+ */
+async function fetchCount(url: string, key: string): Promise<string | null> {
+  try {
+    const res = await fetch(url, {
       headers: {
-        Accept: 'application/vnd.github.v3+json',
+        Accept: 'application/json',
         'User-Agent': 'cheerio-website',
       },
-    }),
-    fetch('https://api.npmjs.org/downloads/point/last-month/cheerio'),
-  ]);
-
-  if (ghRes.ok) {
-    const gh = await ghRes.json();
-    stars = formatCount(gh.stargazers_count);
+    });
+    if (!res.ok) return null;
+    const value = ((await res.json()) as Record<string, unknown>)[key];
+    return typeof value === 'number' ? formatCount(value) : null;
+  } catch {
+    return null;
   }
-  if (npmRes.ok) {
-    const npm = await npmRes.json();
-    downloads = formatCount(npm.downloads);
-  }
-} catch {
-  // Silently fail — badges just won't render
 }
+
+const [stars, downloads] = await Promise.all([
+  fetchCount(
+    'https://api.github.com/repos/cheeriojs/cheerio',
+    'stargazers_count',
+  ),
+  fetchCount(
+    'https://api.npmjs.org/downloads/point/last-month/cheerio',
+    'downloads',
+  ),
+]);
 ---
 
 <header class="relative overflow-hidden bg-slate-950 py-24 md:py-32 lg:py-40">
