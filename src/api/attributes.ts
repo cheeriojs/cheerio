@@ -988,6 +988,19 @@ function splitNames(names?: string): string[] {
 }
 
 /**
+ * Splits class names given as a string or an array. Array entries that hold no
+ * name are skipped.
+ *
+ * @category Attributes
+ * @param names - Class names to split.
+ * @returns - Split names.
+ */
+function splitClassNames(names?: string | string[]): string[] {
+  if (Array.isArray(names)) return names.flatMap(splitNames).filter(Boolean);
+  return splitNames(names);
+}
+
+/**
  * Method for removing attributes by `name`.
  *
  * @category Attributes
@@ -1084,7 +1097,7 @@ export function hasClass<T extends AnyNode>(
  * //=> <li class="apple fruit red">Apple</li>
  * ```
  *
- * @param value - Name of new class.
+ * @param value - Name of new class, an array of class names, or a function returning either.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/addClass/}
  */
@@ -1092,7 +1105,12 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
   this: R,
   value?:
     | string
-    | ((this: Element, i: number, className: string) => string | undefined),
+    | string[]
+    | ((
+        this: Element,
+        i: number,
+        className: string,
+      ) => string | string[] | undefined),
 ): R {
   // Support functions
   if (typeof value === 'function') {
@@ -1106,10 +1124,15 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  // Return if no value or not a string or function
-  if (!value || typeof value !== 'string') return this;
+  // Return if no value or not a string, array or function
+  if (!value || (typeof value !== 'string' && !Array.isArray(value))) {
+    return this;
+  }
 
-  const classNames = value.split(rspace);
+  const classNames = Array.isArray(value)
+    ? splitClassNames(value)
+    : value.split(rspace);
+  if (classNames.length === 0) return this;
   const numElements = this.length;
 
   for (let i = 0; i < numElements; i++) {
@@ -1154,7 +1177,7 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
  * //=> <li class="">Apple</li>
  * ```
  *
- * @param name - Name of the class. If not specified, removes all elements.
+ * @param name - Name of the class, an array of class names, or a function returning either. If not specified, removes all classes.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/removeClass/}
  */
@@ -1162,7 +1185,12 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
   this: R,
   name?:
     | string
-    | ((this: Element, i: number, className: string) => string | undefined),
+    | string[]
+    | ((
+        this: Element,
+        i: number,
+        className: string,
+      ) => string | string[] | undefined),
 ): R {
   // Handle if value is a function
   if (typeof name === 'function') {
@@ -1173,7 +1201,7 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  const classes = splitNames(name);
+  const classes = splitClassNames(name);
   const numClasses = classes.length;
   const removeAll = arguments.length === 0;
 
@@ -1224,7 +1252,7 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
  * //=> <li class="apple green fruit red">Apple</li>
  * ```
  *
- * @param value - Name of the class. Can also be a function.
+ * @param value - Name of the class, an array of class names, or a function returning either.
  * @param stateVal - If specified the state of the class.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/toggleClass/}
@@ -1233,12 +1261,13 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
   this: R,
   value?:
     | string
+    | string[]
     | ((
         this: Element,
         i: number,
         className: string,
         stateVal?: boolean,
-      ) => string),
+      ) => string | string[] | undefined),
   stateVal?: boolean,
 ): R {
   // Support functions
@@ -1254,10 +1283,15 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  // Return if no value or not a string or function
-  if (!value || typeof value !== 'string') return this;
+  // Return if no value or not a string, array or function
+  if (!value || (typeof value !== 'string' && !Array.isArray(value))) {
+    return this;
+  }
 
-  const classNames = value.split(rspace);
+  const classNames = Array.isArray(value)
+    ? splitClassNames(value)
+    : value.split(rspace);
+  if (classNames.length === 0) return this;
   const numClasses = classNames.length;
   const state = typeof stateVal === 'boolean' ? (stateVal ? 1 : -1) : 0;
   const numElements = this.length;
