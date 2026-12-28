@@ -292,6 +292,45 @@ describe('$(...)', () => {
           style: 'x: f(g(a); b: c); color: red',
           expected: { x: 'f(g(a); b: c)', color: 'red' },
         },
+        {
+          name: 'inside braces',
+          style: '--x: { a: b; c: d }; color: red',
+          expected: { '--x': '{ a: b; c: d }', color: 'red' },
+        },
+        {
+          name: 'inside square brackets',
+          style: '--x: [a: b; c: d]; color: red',
+          expected: { '--x': '[a: b; c: d]', color: 'red' },
+        },
+        {
+          name: 'inside nested braces and brackets',
+          style: '--x: { a: [b: c; d: e]; f: g }; color: red',
+          expected: {
+            '--x': '{ a: [b: c; d: e]; f: g }',
+            color: 'red',
+          },
+        },
+        {
+          name: 'inside parentheses with a mismatched closer',
+          style: '--x: (]; color: blue); color: red',
+          expected: { '--x': '(]; color: blue)', color: 'red' },
+        },
+        {
+          name: 'inside unquoted url() with a closing bracket',
+          style: 'background: url(https://example.com/a];b:c); color: red',
+          expected: {
+            background: 'url(https://example.com/a];b:c)',
+            color: 'red',
+          },
+        },
+        {
+          name: 'inside unquoted url() with a closing brace',
+          style: 'background: url(https://example.com/a};b:c); color: red',
+          expected: {
+            background: 'url(https://example.com/a};b:c)',
+            color: 'red',
+          },
+        },
       ])('should not split declarations $name', ({ style, expected }) => {
         const el = cheerio('<div></div>').attr('style', style);
         expect(el.css(Object.keys(expected))).toStrictEqual(expected);

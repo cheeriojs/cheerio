@@ -213,31 +213,35 @@ const urlName =
   urlLetter('u', '[57]5') + urlLetter('r', '[57]2') + urlLetter('l', '[46]c');
 
 /**
- * CSS from one `;`, `(` or `)` to the next, read token by token so that strings,
- * comments and unquoted `url()` arguments hide them. An unescaped newline ends
- * a string. Names are read whole, so `myurl(` is no URL; `#` and `@` start hash
- * and at-keyword tokens, and `<!--` is a CDO token that ends the name before it.
- * A run may end early: without a limit, V8 throws after some million tokens.
+ * CSS from one `;`, `(`, `)`, `[`, `]`, `{` or `}` to the next, read token by
+ * token so that strings, comments and unquoted `url()` arguments hide them. An
+ * unescaped newline ends a string. Names are read whole, so `myurl(` is no URL;
+ * `#` and `@` start hash and at-keyword tokens, and `<!--` is a CDO token that
+ * ends the name before it. A run may end early: without a limit, V8 throws
+ * after some million tokens.
  */
 const rCssRun = new RegExp(
-  `[;()]?(?:${[
+  `[;(){}[\\]]?(?:${[
     String.raw`"(?:[^"\\\n\f\r]+|${hexEscape}|\\(?:\r\n|[^]))*"?`,
     String.raw`'(?:[^'\\\n\f\r]+|${hexEscape}|\\(?:\r\n|[^]))*'?`,
     String.raw`/\*[^]*?(?:\*/|$)`,
     '<!--',
     String.raw`${urlName}\((?![\t\n\f\r ]*["'])(?:[^\\)]+|\\[^])*\)?`,
     String.raw`(?:[-\w\0#@\u0080-\uFFFF]|${hexEscape}|\\[^\n\f\r])+`,
-    '[^;()]',
+    String.raw`[^;(){}[\]]`,
   ].join('|')}){0,1000}`,
   'iy',
 );
 
-/** What can hide a semicolon: quotes, escapes, comments, and parentheses. */
-const rHidesSemicolon = /["'\\]|\/\*|\([^();]*[;(]/;
+/**
+ * What can hide a semicolon: quotes, escapes, comments, and parentheses,
+ * square brackets or braces.
+ */
+const rHidesSemicolon = /["'\\]|\/\*|[([{]/;
 
 /**
  * Split a `style` attribute into declarations at the semicolons outside
- * strings, comments and parentheses.
+ * strings, comments and parentheses, square brackets or braces.
  *
  * @param styles - Styles to be split.
  * @returns The individual declarations.
@@ -248,13 +252,17 @@ function splitDeclarations(styles: string): string[] {
   }
 
   const declarations: string[] = [];
-  let depth = 0;
+  const closers: string[] = [];
   let start = 0;
 
   for (let i = 0; i < styles.length; i = rCssRun.lastIndex) {
-    if (styles[i] === '(') depth++;
-    if (styles[i] === ')' && depth > 0) depth--;
-    if (styles[i] === ';' && depth === 0) {
+    const char = styles[i];
+    if (char === '(' || char === '[' || char === '{') {
+      closers.push(char === '(' ? ')' : char === '[' ? ']' : '}');
+    } else if (char === closers[closers.length - 1]) {
+      closers.pop();
+    }
+    if (char === ';' && closers.length === 0) {
       declarations.push(styles.slice(start, i));
       start = i + 1;
     }
