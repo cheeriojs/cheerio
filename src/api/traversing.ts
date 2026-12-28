@@ -9,7 +9,6 @@ import {
   type AnyNode,
   type Document,
   type Element,
-  hasChildren,
   isDocument,
   isTag,
 } from 'domhandler';
@@ -622,10 +621,7 @@ export const children: <T extends AnyNode>(
 export function contents<T extends AnyNode>(
   this: Cheerio<T>,
 ): Cheerio<AnyNode> {
-  const elems = this.toArray().flatMap((elem) =>
-    hasChildren(elem) ? elem.children : [],
-  );
-  return this._make(elems);
+  return this._make(this.toArray().flatMap(getChildren));
 }
 
 /**

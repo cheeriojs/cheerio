@@ -499,6 +499,26 @@ export const prepend: <T extends AnyNode>(
   uniqueSplice(children, 0, 0, dom, parent);
 });
 
+/**
+ * Move nodes to the end of the innermost element of a wrapper.
+ *
+ * @param nodes - The nodes to move. Becomes the `children` array of `target`.
+ * @param target - The innermost element; it has no child elements.
+ */
+function moveIntoWrapper(nodes: AnyNode[], target: ParentNode): void {
+  if (target.children.length > 0) {
+    // Keep text and comments, but not the content fragment of a template.
+    const kept = target.children.filter((child) => !isDocument(child));
+    // Put them first in the same array, so `updateDOM` finds the moved nodes in place.
+    for (const node of kept) nodes.push(node);
+    for (let i = nodes.length - 1; i >= kept.length; i--) {
+      nodes[i] = nodes[i - kept.length];
+    }
+    for (let i = 0; i < kept.length; i++) nodes[i] = kept[i];
+  }
+  updateDOM(nodes, target);
+}
+
 function _wrap(
   insert: (
     el: AnyNode,
@@ -608,7 +628,7 @@ export const wrap: <T extends AnyNode>(
   const { parent } = el;
   const index = parent ? parent.children.indexOf(el) : 0;
 
-  updateDOM([el], elInsertLocation);
+  moveIntoWrapper([el], elInsertLocation);
   if (parent) {
     /*
      * The previous operation removed the current element from `parent.children`,
@@ -669,7 +689,7 @@ export const wrapInner: <T extends AnyNode>(
   wrapper: AcceptedElems<AnyNode>,
 ) => Cheerio<T> = _wrap((el, elInsertLocation, wrapperDom) => {
   if (!hasChildren(el)) return;
-  updateDOM(el.children, elInsertLocation);
+  moveIntoWrapper(el.children, elInsertLocation);
   updateDOM(wrapperDom, el);
 });
 
@@ -850,7 +870,7 @@ export function after<T extends AnyNode>(
   const lastIdx = this.length - 1;
 
   return domEach(this, (el, i) => {
-    if (!(hasChildren(el) && el.parent)) {
+    if (!el.parent) {
       return;
     }
 
@@ -863,7 +883,8 @@ export function after<T extends AnyNode>(
 
     const domSrc =
       typeof elems[0] === 'function'
-        ? elems[0].call(el, i, this._render(el.children))
+        ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
+          elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
     const dom = this._makeDomArray(domSrc, i < lastIdx);
@@ -967,7 +988,7 @@ export function before<T extends AnyNode>(
   const lastIdx = this.length - 1;
 
   return domEach(this, (el, i) => {
-    if (!(hasChildren(el) && el.parent)) {
+    if (!el.parent) {
       return;
     }
 
@@ -980,7 +1001,8 @@ export function before<T extends AnyNode>(
 
     const domSrc =
       typeof elems[0] === 'function'
-        ? elems[0].call(el, i, this._render(el.children))
+        ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
+          elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
     const dom = this._makeDomArray(domSrc, i < lastIdx);

@@ -576,6 +576,30 @@ describe('$(...)', () => {
       expect($('b>.apple')).toHaveLength(1);
     });
 
+    it('(html) : should keep the text and comments of the innermost element', () => {
+      const $test = load('<p>1</p><p>2</p>', null, false);
+      $test('p').wrap('<div>a<b>b<!--c--></b>d</div>');
+
+      expect($test.html()).toBe(
+        '<div>a<b>b<!--c--><p>1</p></b>d</div><div>a<b>b<!--c--><p>2</p></b>d</div>',
+      );
+
+      const p = $test('p')[0];
+      const comment = $test('b')[0].children[1];
+      expect(p.prev).toBe(comment);
+      expect(comment.next).toBe(p);
+      expect(p.next).toBeNull();
+    });
+
+    it('(html) : should not keep the content fragment of a template', () => {
+      const $test = load('<p>1</p>', null, false);
+      $test('p').wrap('<template></template>');
+
+      expect($test('template').contents().toArray()).toStrictEqual(
+        $test('p').toArray(),
+      );
+    });
+
     it('(selector) : wraps the content with a copy of the first matched element', () => {
       $('.apple').wrap('.orange, .pear');
 
@@ -741,13 +765,35 @@ describe('$(...)', () => {
       expect($('.container').children()).toHaveLength(3);
     });
 
+    it('(html) : should keep the text and comments of the innermost element', () => {
+      const $test = load('<p>1<i>2</i></p><p></p>', null, false);
+      $test('p').wrapInner('<div>a<b>b<!--c--></b>d</div>');
+
+      expect($test.html()).toBe(
+        '<p><div>a<b>b<!--c-->1<i>2</i></b>d</div></p><p><div>a<b>b<!--c--></b>d</div></p>',
+      );
+
+      const [, comment, text, i] = $test('b')[0].children;
+      expect(comment.next).toBe(text);
+      expect(text.prev).toBe(comment);
+      expect(text.parent).toBe($test('b')[0]);
+      expect(i.next).toBeNull();
+    });
+
+    it('(Cheerio object) : should keep the text of a wrapper inside the element', () => {
+      const $test = load('<p>1<i>2</i>3</p>', null, false);
+      $test('p').wrapInner($test('i'));
+
+      expect($test.html()).toBe('<p><i>213</i></p>');
+    });
+
     it("(selector) : should wrap the html of the element with the selector's first match", () => {
       $('.apple').wrapInner('.orange, .pear');
       const $oranges = $('.orange');
       expect($('.pear')).toHaveLength(1);
       expect($oranges).toHaveLength(2);
       expect($oranges.eq(0).parent()[0]).toBe($('.apple')[0]);
-      expect($oranges.eq(0).text()).toBe('Apple');
+      expect($oranges.eq(0).text()).toBe('OrangeApple');
       expect($('.apple').eq(0).children()[0]).toBe($oranges[0]);
       expect($oranges.eq(1).parent()[0]).toBe($fruits[0]);
       expect($oranges.eq(1).text()).toBe('Orange');
@@ -1481,6 +1527,27 @@ describe('$(...)', () => {
       expect($fruits.after()[0].tagName).toBe('ul');
     });
 
+    it('(html) : should insert after text and comment node targets', () => {
+      const $ = load('<p>hello<!--marker--><b>world</b>tail</p>');
+      const p = $('p')[0];
+      const contents = $('p').contents();
+      contents.slice(0, 2).after('<i>+</i>');
+      contents.eq(3).after('<i>end</i>');
+      expect($('p').html()).toBe(
+        'hello<i>+</i><!--marker--><i>+</i><b>world</b>tail<i>end</i>',
+      );
+      const children = $('p').contents().toArray();
+      expect(children[0].prev).toBeNull();
+      expect(children[children.length - 1].next).toBeNull();
+      for (const child of children) {
+        expect(child.parent).toBe(p);
+      }
+      for (let i = 1; i < children.length; i++) {
+        expect(children[i].prev).toBe(children[i - 1]);
+        expect(children[i - 1].next).toBe(children[i]);
+      }
+    });
+
     it('(html) : should add element as next sibling', () => {
       const grape = '<li class="grape">Grape</li>';
       $('.apple').after(grape);
@@ -1611,7 +1678,31 @@ describe('$(...)', () => {
       );
 
       expect($text('body').html()).toBe(
-        '<a>1</a><c>1added</c>TEXT<b>2</b><c>2added</c>',
+        '<a>1</a><c>1added</c>TEXT<c>added</c><b>2</b><c>2added</c>',
+      );
+    });
+
+    it('(fn) : should pass an empty html argument for text and comment targets', () => {
+      const $ = load('<p><a>1</a>TEXT<!--c--><span></span></p>');
+      const contents = $('p').contents();
+      const args: [number, string][] = [];
+      const thisValues: AnyNode[] = [];
+
+      contents.after(function (i, content) {
+        args.push([i, content]);
+        thisValues.push(this);
+        return i === 1 || i === 2 ? '<i>+</i>' : '';
+      });
+
+      expect(args).toStrictEqual([
+        [0, '1'],
+        [1, ''],
+        [2, ''],
+        [3, ''],
+      ]);
+      expect(thisValues).toStrictEqual(contents.toArray());
+      expect($('p').html()).toBe(
+        '<a>1</a>TEXT<i>+</i><!--c--><i>+</i><span></span>',
       );
     });
 
@@ -1764,6 +1855,16 @@ describe('$(...)', () => {
       expect($('#fruits').before()[0].tagName).toBe('ul');
     });
 
+    it('(html) : should insert before text and comment node targets', () => {
+      const $ = load('<p>hello<!--marker--><b>world</b>tail</p>');
+      const contents = $('p').contents();
+      contents.slice(0, 2).before('<i>+</i>');
+      contents.eq(3).before('<i>end</i>');
+      expect($('p').html()).toBe(
+        '<i>+</i>hello<i>+</i><!--marker--><b>world</b><i>end</i>tail',
+      );
+    });
+
     it('(html) : should add element as previous sibling', () => {
       const grape = '<li class="grape">Grape</li>';
       $('.apple').before(grape);
@@ -1894,7 +1995,7 @@ describe('$(...)', () => {
       );
 
       expect($text('body').html()).toBe(
-        '<c>1added</c><a>1</a>TEXT<c>2added</c><b>2</b>',
+        '<c>1added</c><a>1</a><c>added</c>TEXT<c>2added</c><b>2</b>',
       );
     });
 
@@ -2497,7 +2598,9 @@ describe('$(...)', () => {
         document = load([document, empty], {}, false).root()[0];
       }
 
-      const render = () => load(document).root().toString();
+      function render() {
+        return load(document).root().toString();
+      }
       expect(render).not.toThrow();
       expect(render()).toBe('<p>first</p>');
     });
