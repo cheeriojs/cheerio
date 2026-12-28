@@ -1220,6 +1220,21 @@ describe('$(...)', () => {
     });
   });
 
+  describe('class separators', () => {
+    it.each(['\v', '\u{A0}'])('should not split a class name on %j', (ch) => {
+      expect(load(`<p class="a${ch}b"></p>`)('p').hasClass('b')).toBe(false);
+    });
+
+    it('should keep a non-breaking space at either end of a class name', () => {
+      const $p = load('<p class="\u{A0}a"></p><p></p>')('p');
+
+      $p.removeClass('a').addClass('b\u{A0}');
+
+      expect($p.eq(0).attr('class')).toBe('\u{A0}a b\u{A0}');
+      expect($p.eq(1).attr('class')).toBe('b\u{A0}');
+    });
+  });
+
   describe('.addClass', () => {
     let $: CheerioAPI;
 

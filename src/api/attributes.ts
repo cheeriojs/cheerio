@@ -12,7 +12,8 @@ import { htmlUri } from '../constants.js';
 import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
-const rspace = /\s+/;
+/** Class names are separated by ASCII whitespace only, as in HTML. */
+const rspace = /[\t\n\f\r ]+/;
 const dataAttrPrefix = 'data-';
 
 // Attributes that are booleans
@@ -980,6 +981,24 @@ function removeAttribute(elem: Element, name: string) {
 }
 
 /**
+ * Removes ASCII whitespace from both ends. Unlike `trim()`, this keeps a
+ * non-breaking space, which can be part of a class name.
+ *
+ * @param str - String to trim.
+ * @returns The trimmed string.
+ */
+function trimAscii(str: string): string {
+  // Most names need no trimming.
+  if (str.charCodeAt(0) > 32 && str.charCodeAt(str.length - 1) > 32) return str;
+
+  let start = 0;
+  let end = str.length;
+  while (start < end && rspace.test(str[start])) start++;
+  while (start < end && rspace.test(str[end - 1])) end--;
+  return str.slice(start, end);
+}
+
+/**
  * Splits a space-separated list of names to individual names.
  *
  * @category Attributes
@@ -987,7 +1006,7 @@ function removeAttribute(elem: Element, name: string) {
  * @returns - Split names.
  */
 function splitNames(names?: string): string[] {
-  return names ? names.trim().split(rspace) : [];
+  return names ? trimAscii(names).split(rspace) : [];
 }
 
 /**
@@ -1155,9 +1174,17 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
         if (!setClass.includes(` ${appendClass}`)) setClass += appendClass;
       }
 
-      setAttr(el, 'class', setClass.trim());
+      // If `trim()` removes only the padding, there is nothing left to trim.
+      const trimmed = setClass.trim();
+      setAttr(
+        el,
+        'class',
+        trimmed.length === setClass.length - 2
+          ? trimmed
+          : trimAscii(setClass.slice(1, -1)),
+      );
     } else {
-      setAttr(el, 'class', classNames.join(' ').trim());
+      setAttr(el, 'class', trimAscii(classNames.join(' ')));
     }
   }
 
