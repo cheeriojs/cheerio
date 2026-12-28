@@ -225,10 +225,11 @@ const rCssRun = new RegExp(
 );
 
 /**
- * What can hide a semicolon: quotes, escapes, comments, and parentheses,
- * square brackets or braces.
+ * What can hide a semicolon: quotes, escapes, comments, and a block with a
+ * semicolon or another block before its own closer. `rgb(0, 0, 0)` and
+ * `[full-start]` have neither.
  */
-const rHidesSemicolon = /["'\\]|\/\*|[([{]/;
+const rHidesSemicolon = /["'\\]|\/\*|(?:\([^)]*?|\[[^\]]*?|\{[^}]*?)[;([{]/;
 
 /**
  * Split a `style` attribute into declarations at the semicolons outside

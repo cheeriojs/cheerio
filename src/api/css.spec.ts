@@ -316,6 +316,11 @@ describe('$(...)', () => {
           expected: { '--x': '(]; color: blue)', color: 'red' },
         },
         {
+          name: 'inside parentheses with a wrong closer in a nested block',
+          style: '--x: ([)]; color: blue); color: red',
+          expected: { '--x': '([)]; color: blue)', color: 'red' },
+        },
+        {
           name: 'inside unquoted url() with a closing bracket',
           style: 'background: url(https://example.com/a];b:c); color: red',
           expected: {
