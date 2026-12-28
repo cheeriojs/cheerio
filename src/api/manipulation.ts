@@ -1328,9 +1328,8 @@ export function toString<T extends AnyNode>(this: Cheerio<T>): string {
  * Get the combined text contents of each element in the set of matched
  * elements, including their descendants.
  *
- * No separator is inserted between elements. As with `textContent`, only
- * whitespace present in text nodes is preserved; unlike `innerText`, rendered
- * line breaks and element boundaries are not synthesized.
+ * Like `textContent`, this adds nothing between elements: `<p>a</p><p>b</p>`
+ * gives `ab`. The browser's `HTMLElement.innerText` would add line breaks.
  *
  * @category Manipulation
  * @example
