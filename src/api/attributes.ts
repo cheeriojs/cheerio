@@ -284,6 +284,17 @@ export function attr<T extends AnyNode>(
 }
 
 /**
+ * Gets the value of an option: its `value` attribute, or its text without one.
+ *
+ * @private
+ * @param option - The option element.
+ * @returns The option's value.
+ */
+function getOptionValue(option: Element): string {
+  return option.attribs['value'] ?? text(option.children);
+}
+
+/**
  * Gets a node's prop.
  *
  * @private
@@ -303,7 +314,9 @@ function getProp(
       (el[name] as string | undefined)
     : !xmlMode && rboolean.test(name)
       ? getAttr(el, name, false) !== undefined
-      : getAttr(el, name, xmlMode);
+      : name === 'value' && el.name === 'option'
+        ? getOptionValue(el)
+        : getAttr(el, name, xmlMode);
 }
 
 /**
@@ -928,13 +941,10 @@ export function val<T extends AnyNode>(
           typeof value === 'object' ? value.map(String) : [String(value)];
         for (const el of options) {
           /*
-           * Resolve an option's value the same way the getter does: the
-           * `value` attribute, falling back to its text content. Compare
-           * directly instead of building a selector, so values containing
-           * characters such as `"` or `\` are matched literally.
+           * Compare directly instead of building a selector, so values
+           * containing characters such as `"` or `\` are matched literally.
            */
-          const optionValue = el.attribs['value'] ?? text(el.children);
-          if (values.includes(optionValue)) {
+          if (values.includes(getOptionValue(el))) {
             el.attribs['selected'] = '';
           }
         }
@@ -945,8 +955,8 @@ export function val<T extends AnyNode>(
       const option = this._make(element).find('option:selected');
 
       return this.attr('multiple')
-        ? option.toArray().map((el) => el.attribs['value'] ?? text(el.children))
-        : (option.val() as string | undefined);
+        ? option.toArray().map((el) => getOptionValue(el))
+        : option.val();
     }
     case 'button':
     case 'input': {
@@ -956,7 +966,7 @@ export function val<T extends AnyNode>(
     }
     case 'option': {
       return querying
-        ? (this.attr('value') ?? text(element.children))
+        ? getOptionValue(element)
         : this.attr('value', value as string);
     }
   }

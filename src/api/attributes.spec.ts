@@ -379,8 +379,6 @@ describe('$(...)', () => {
     });
     it('(key) : should return undefined for option without value attribute', () => {
       const $ = load(inputs);
-      // An <option> without a `value` attribute should return undefined,
-      // not the option's text content (per HTML spec / jQuery behaviour).
       const val = $('select#one-valueless option').eq(0).attr('value');
       expect(val).toBeUndefined();
     });
@@ -393,6 +391,20 @@ describe('$(...)', () => {
     beforeEach(() => {
       $ = load(inputs);
       checkbox = $('input[name=checkbox_on]');
+    });
+
+    it('("value") : should return the text of an option without a value', () => {
+      expect($('#one-valueless option').prop('value')).toBe(
+        'Option not selected',
+      );
+    });
+
+    it('("value") : should read a property set on the option itself', () => {
+      const $option = $('#one-valueless option[selected]');
+      Object.assign($option[0], { value: 'own' });
+
+      expect($option.prop('value')).toBe('own');
+      expect($('#one-valueless').val()).toBe('Option selected');
     });
 
     it('(valid key) : valid prop should get value', () => {
