@@ -1,22 +1,29 @@
-import { type AnyNode, type Element, isTag, isText } from 'domhandler';
-
-import { htmlUri } from './constants.js';
+import {
+  type AnyNode,
+  type Element,
+  isDocument,
+  isTag,
+  isText,
+} from 'domhandler';
 
 /**
- * Check whether the text below an element doesn't count for an option.
+ * Check whether the text below a node doesn't count for an option.
  *
  * @private
- * @param elem - An element inside an option.
- * @returns Whether to skip the element.
+ * @param node - A node inside an option.
+ * @returns Whether to skip the node.
  */
-function isSkipped(elem: Element): boolean {
-  const { name, namespace = htmlUri } = elem;
+function isSkipped(node: AnyNode): boolean {
+  // The contents of a template. Nodes that code adds to the template do count.
+  if (isDocument(node)) return (node.parent as Element).name === 'template';
+  if (!isTag(node)) return false;
+  const { name, namespace } = node;
   // MathML has no scripts, so a `script` there is an element like any other.
   if (name === 'script') {
     return namespace !== 'http://www.w3.org/1998/Math/MathML';
   }
-  // In the DOM, the contents of a template aren't below it.
-  return name === 'img' || (name === 'template' && namespace === htmlUri);
+  // With `cheerio/slim`, the contents of a template are its children.
+  return name === 'img' || (name === 'template' && namespace === undefined);
 }
 
 /**
@@ -34,7 +41,7 @@ export function getOptionText(option: Element): string {
   for (let node = stack.pop(); node; node = stack.pop()) {
     if (isText(node)) {
       text += node.data;
-    } else if ('children' in node && !(isTag(node) && isSkipped(node))) {
+    } else if ('children' in node && !isSkipped(node)) {
       for (let i = node.children.length - 1; i >= 0; i--) {
         stack.push(node.children[i]);
       }

@@ -37,6 +37,17 @@ describe('text of an option without a value', () => {
     expect($('option').val()).toBe('AC');
   });
 
+  it('should include text that code adds to a template', () => {
+    const $ = load(
+      '<template class="wrapper"></template><form><select name="fruit"><option selected>A<template>T</template></option></select></form>',
+    );
+    $('option template').append('B');
+    $('option').wrapInner('.wrapper');
+    expect($('form').serializeArray()).toStrictEqual([
+      { name: 'fruit', value: 'AB' },
+    ]);
+  });
+
   it('should include text from an inserted document', () => {
     const $ = load('<datalist><option>A</option></datalist>');
     $('option').append(load('<b> B   C </b>', null, false).root());
