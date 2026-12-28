@@ -1124,9 +1124,15 @@ export function replaceWith<T extends AnyNode>(
   let lastTarget: AnyNode | undefined;
   if (typeof content === 'object' && this.length > 1) {
     nodes = [...new Set(this._makeDomArray(content))];
-    contains = containsCheck(nodes);
-    const targets = [...new Set(this)].filter((el) => el.parent);
-    if (!targets.some(contains)) lastTarget = targets.at(-1);
+    const isInContent = containsCheck(nodes);
+    contains = isInContent;
+    // The first target is often a contained one, so check before copying them.
+    if (
+      !Array.prototype.some.call(this, (el: T) => el.parent && isInContent(el))
+    ) {
+      const targets = [...new Set(this)].filter((el) => el.parent);
+      lastTarget = targets.at(-1);
+    }
     // Detach the nodes first, so that no copy includes another passed node.
     if (lastTarget) updateDOM(nodes, null);
   }
