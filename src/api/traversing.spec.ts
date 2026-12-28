@@ -1,5 +1,6 @@
 import { type AnyNode, type Element, isText, type Text } from 'domhandler';
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import {
   cheerio,
   drinks,
@@ -52,6 +53,12 @@ describe('$(...)', () => {
     it('(single) : should filter out text nodes', () => {
       const $root = $(`<html>\n${fruits.replace(/></g, '>\n<')}\n</html>`);
       expect($root.find('.apple')[0].attribs).toHaveProperty('class', 'apple');
+    });
+
+    it('(single) : should skip a hole in the selection', () => {
+      const $fruits = $('#fruits');
+      delete $fruits[0];
+      expect($fruits.find('li')).toHaveLength(0);
     });
 
     it('(many) : should find all matching descendant', () => {
@@ -1139,7 +1146,7 @@ describe('$(...)', () => {
 
     it('(element) : should reduce the set of matched elements to those that specified directly', () => {
       const $fruits = $('li');
-      const pear = $fruits.filter('.pear')[0];
+      const pear = $('li.pear')[0];
       expect($fruits.filter(pear)).toHaveLength(1);
     });
 
@@ -1157,11 +1164,11 @@ describe('$(...)', () => {
     });
 
     it('should also iterate over text nodes (#1867)', () => {
-      const text = $('<a>a</a>b<c></c>').filter((_, el): el is Text =>
-        isText(el),
-      );
+      const text = $('<a>a</a>b<c></c>')
+        .filter((_, el): el is Text => isText(el))
+        .get(0);
 
-      expect(text[0].data).toBe('b');
+      expect(text?.data).toBe('b');
     });
 
     it('(null) : should return an empty selection rather than throwing', () => {
@@ -1311,14 +1318,14 @@ describe('$(...)', () => {
         '<span>foo</span><span>bar</span><span>baz</span>',
       ) as Cheerio<Element>;
       const $elem = $src.first();
-      expect($elem.length).toBe(1);
+      expect($elem).toHaveProperty('length', 1);
       expect($elem[0].childNodes[0]).toHaveProperty('data', 'foo');
     });
 
     it('() : should return an empty object for an empty object', () => {
       const $src = $();
       const $first = $src.first();
-      expect($first.length).toBe(0);
+      expect($first).toHaveProperty('length', 0);
       expect($first[0]).toBeUndefined();
     });
   });
@@ -1329,14 +1336,14 @@ describe('$(...)', () => {
         '<span>foo</span><span>bar</span><span>baz</span>',
       ) as Cheerio<Element>;
       const $elem = $src.last();
-      expect($elem.length).toBe(1);
+      expect($elem).toHaveProperty('length', 1);
       expect($elem[0].childNodes[0]).toHaveProperty('data', 'baz');
     });
 
     it('() : should return an empty object for an empty object', () => {
       const $src = $();
       const $last = $src.last();
-      expect($last.length).toBe(0);
+      expect($last).toHaveProperty('length', 0);
       expect($last[0]).toBeUndefined();
     });
   });
@@ -1346,9 +1353,9 @@ describe('$(...)', () => {
       const $src = $('<span>bar</span>') as Cheerio<Element>;
       const $first = $src.first();
       const $last = $src.last();
-      expect($first.length).toBe(1);
+      expect($first).toHaveProperty('length', 1);
       expect($first[0].childNodes[0]).toHaveProperty('data', 'bar');
-      expect($last.length).toBe(1);
+      expect($last).toHaveProperty('length', 1);
       expect($last[0].childNodes[0]).toHaveProperty('data', 'bar');
       expect($first[0]).toBe($last[0]);
     });
@@ -1361,6 +1368,24 @@ describe('$(...)', () => {
       expect(getText($('li').eq(2))).toBe('Pear');
       expect(getText($('li').eq(3))).toBeUndefined();
       expect(getText($('li').eq(-1))).toBe('Pear');
+    });
+
+    it('(i) : should return values that are not nodes', () => {
+      const $texts = $('li').map((_, el) => $(el).text());
+      expect($texts.eq(1).toArray()).toStrictEqual(['Orange']);
+      expect($texts.last().toArray()).toStrictEqual(['Pear']);
+      const $null = $('li').map(() => [null]);
+      expect($null.eq(1).toArray()).toStrictEqual([null]);
+      const sparse: AnyNode[] = $('li').toArray();
+      sparse.length += 1;
+      expect($(sparse).eq(-1)).toHaveLength(0);
+      expect($(sparse).last()).toHaveLength(0);
+      sparse.reverse();
+      expect($(sparse).first()).toHaveLength(0);
+      const $hole = $(sparse.slice(0, 1));
+      expect($hole.last()).toHaveLength(0);
+      expect($hole.eq(-1)).toHaveLength(0);
+      expect($hole.eq(0)).toHaveLength(1);
     });
   });
 
@@ -1462,6 +1487,24 @@ describe('$(...)', () => {
     });
   });
 
+  describe('positional traversal stack', () => {
+    it.each([
+      ['first', '.apple', (el: Cheerio<Element>) => el.first()],
+      ['last', '.missing', (el: Cheerio<Element>) => el.last()],
+      ['eq', '.apple', (el: Cheerio<Element>) => el.eq(0)],
+    ] as const)(
+      '%s preserves the previous selection for %s',
+      (_method, selector, select) => {
+        const previous = $('li').filter(selector);
+        const selected = select(previous);
+
+        expect(selected.toArray()).toStrictEqual(previous.toArray());
+        expect(selected.end()).toBe(previous);
+        expect(selected.end().end().toArray()).toStrictEqual($('li').toArray());
+      },
+    );
+  });
+
   describe('.end() :', () => {
     let $fruits: Cheerio<Element>;
 
@@ -1470,8 +1513,9 @@ describe('$(...)', () => {
     });
 
     it('returns an empty object at the end of the chain', () => {
-      expect($fruits.end().end().end()).toBeTruthy();
-      expect($fruits.end().end().end()).toHaveLength(0);
+      const $end = $fruits.end().end().end();
+      expect($end).toBeInstanceOf(Cheerio);
+      expect($end).toHaveProperty('length', 0);
     });
     it('find', () => {
       expect($fruits.find('.apple').end()).toBe($fruits);

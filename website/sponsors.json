@@ -47,6 +47,17 @@
       "tier": "sponsor"
     },
     {
+      "createdAt": "2026-08-07T08:06:17.232Z",
+      "name": "Rapidproxy",
+      "url": "https://www.rapidproxy.io/?ref=cheerio",
+      "image": "https://www.rapidproxy.io/static/rapidproxy/images/hd_ft_public/rapidproxy_logo.webp",
+      "type": "INDIVIDUAL",
+      "monthlyDonation": 0,
+      "totalDonations": 0,
+      "source": "opencollective",
+      "tier": "sponsor"
+    },
+    {
       "createdAt": "2026-11-30T16:20:25Z",
       "name": "Byteful",
       "image": "https://byteful.com/apple-touch-icon.png",
