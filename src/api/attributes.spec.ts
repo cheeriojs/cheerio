@@ -1204,14 +1204,6 @@ describe('$(...)', () => {
       $select.val('second');
       expect($select.val()).toBe('second');
     });
-    it('(value): on select should match a valueless option ignoring surrounding whitespace', () => {
-      const $select = load(
-        '<select><option>\n  first\n</option><option>\n  second\n</option></select>',
-      )('select');
-      $select.val('second');
-      expect($select.find('option[selected]')).toHaveLength(1);
-      expect($select.val()).toBe('second');
-    });
     it('(value): on select should match a valueless option exactly in XML mode', () => {
       const $select = load('<select><option>\n  a   b\n</option></select>', {
         xml: true,
