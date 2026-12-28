@@ -869,6 +869,36 @@ export function data<T extends AnyNode>(
 }
 
 /**
+ * Checks whether `val()` can write to every node with a single setter call.
+ * Textareas share the text setter; inputs, buttons and options share the
+ * attribute setter.
+ *
+ * @param nodes - Nodes to check; the list may have holes.
+ * @returns Whether all nodes are controls with the same setter.
+ */
+function shareValueSetter(nodes: ArrayLike<AnyNode | undefined>): boolean {
+  const first = nodes[0];
+  const textareas = first && isTag(first) && first.name === 'textarea';
+
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    if (
+      !node ||
+      !isTag(node) ||
+      (textareas
+        ? node.name !== 'textarea'
+        : node.name !== 'input' &&
+          node.name !== 'button' &&
+          node.name !== 'option')
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
  * Method for getting the value of the first element in the matched set (input,
  * select, or textarea). Note: Support for `map`, and `function` has not been
  * added yet.
@@ -912,6 +942,19 @@ export function val<T extends AnyNode>(
   value?: string | string[],
 ): string | string[] | Cheerio<T> | undefined {
   const querying = arguments.length === 0;
+  /*
+   * Strings and arrays get each control's own setter; other values, such as
+   * functions, go to the first node's setter as a whole.
+   */
+  if (
+    (typeof value === 'string' || Array.isArray(value)) &&
+    this.length > 1 &&
+    !shareValueSetter(this)
+  ) {
+    return domEach(this, (element) => {
+      if (element && isTag(element)) this._make(element).val(value);
+    });
+  }
   const element = this[0];
 
   if (!(element && isTag(element))) return querying ? undefined : this;
