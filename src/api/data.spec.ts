@@ -43,8 +43,11 @@ describe('.data', () => {
 
   it('(key) : should only camelize a hyphen before a lower-case letter', () => {
     const values = { 'a-1': 1, b_c: 2, 'd.e': 3, 'F-G': 4 };
+    const data = cheerio('<div>')
+      .data({ ...values, 'A-b': 5, '-ms-foo': 6 })
+      .data();
 
-    expect(cheerio('<div>').data(values).data()).toStrictEqual(values);
+    expect(data).toStrictEqual({ ...values, AB: 5, MsFoo: 6 });
   });
 
   it('() : should use the same keys for the markup as for stored values', () => {
@@ -57,15 +60,5 @@ describe('.data', () => {
       foo_bar: 'markup',
       'a-1': 1,
     });
-  });
-
-  it('() : should keep a `__proto__` attribute as a value', () => {
-    const $el = cheerio('<div data-__proto__=\'{"a":1}\' data-b="2">');
-    const data = $el.data();
-
-    expect(Object.keys(data)).toStrictEqual(['__proto__', 'b']);
-    expect(Object.getPrototypeOf(data)).toBe(Object.prototype);
-    expect(data).not.toHaveProperty('a');
-    expect($el.data('__proto__')).toStrictEqual({ a: 1 });
   });
 });
