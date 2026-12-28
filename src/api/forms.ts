@@ -1,4 +1,10 @@
-import { type AnyNode, type Element, isDocument, isTag } from 'domhandler';
+import {
+  type AnyNode,
+  type Document,
+  type Element,
+  isDocument,
+  isTag,
+} from 'domhandler';
 
 import type { Cheerio } from '../cheerio.js';
 import { htmlUri } from '../constants.js';
@@ -11,7 +17,6 @@ const submittableTags = new Set(['input', 'select', 'textarea', 'keygen']);
 const submittableSelector = [...submittableTags].join(',');
 const r20 = /%20/g;
 const rCRLF = /\r\n|[\r\n]/g;
-const exitForm = Symbol('exitForm');
 
 /**
  * Check whether an element is in the HTML namespace. Elements without a
@@ -26,206 +31,111 @@ function isHtml(elem: Element): boolean {
 }
 
 /**
- * Check whether a root node is parse5's isolated `<template>` content fragment
- * (`Document` / `root` whose parent is an HTML `<template>` element).
+ * Check whether a node is an HTML `<template>`. Its contents are a tree of their
+ * own. They are below a Document with parse5, and directly below it otherwise.
  *
  * @private
- * @param node - Candidate root node.
- * @returns Whether `node` is a `<template>` content fragment root.
+ * @param node - The node.
+ * @returns Whether the node is a template.
  */
-function isTemplateContentRoot(node: AnyNode): boolean {
-  return (
-    isDocument(node) &&
-    node.parent !== null &&
-    isTag(node.parent) &&
-    node.parent.name === 'template' &&
-    isHtml(node.parent)
-  );
+function isTemplate(node: AnyNode): boolean {
+  return isTag(node) && node.name === 'template' && isHtml(node);
 }
 
 /**
- * Push an element's tag children in reverse document order so a pop-based
- * pre-order traversal visits them first-to-last, descending through nested
- * non-template `Document` nodes (e.g. inserted loaded roots) while skipping
- * parse5's `<template>` content fragments.
+ * Get the controls that the selected HTML forms own, in tree order. In a
+ * document, a control with a `form` attribute belongs to the first element with
+ * that ID, if that is an HTML form. Other controls belong to their nearest HTML
+ * form ancestor.
  *
  * @private
- * @param stack - Traversal stack.
- * @param node - Parent node whose tag children should be queued.
+ * @param nodes - The selected nodes.
+ * @returns The controls of each HTML form among the nodes.
  */
-function pushTagChildren(stack: unknown[], node: AnyNode): void {
-  if (!('children' in node)) return;
-  const { children } = node;
-  for (let i = children.length - 1; i >= 0; i--) {
-    const child = children[i];
-    if (isTag(child) || (isDocument(child) && !isTemplateContentRoot(child))) {
-      stack.push(child);
+function getFormControls(
+  nodes: Iterable<AnyNode>,
+): Map<Element, Element[] | undefined> {
+  const controls = new Map<Element, Element[] | undefined>();
+  const ids = new Set<string>();
+  for (const node of nodes) {
+    if (isTag(node) && node.name === 'form' && isHtml(node)) {
+      controls.set(node, undefined);
+      if (node.attribs['id']) ids.add(node.attribs['id']);
     }
   }
-}
-
-/**
- * Walk up from a form to its owning outermost `Document`, `<template>` content
- * fragment root, or detached subtree root.
- *
- * @private
- * @param form - Form element.
- * @returns Nearest owning document/template root or outermost ancestor element.
- */
-function getTreeRoot(form: Element): AnyNode {
-  let root: AnyNode = form;
-  /*
-   * Walk past nested non-template Documents (e.g. inserted loaded roots),
-   * stopping only at `<template>` content boundaries or the outermost root.
-   */
-  while (!isTemplateContentRoot(root) && root.parent) {
-    root = root.parent;
-  }
-  return root;
-}
-
-/**
- * Check whether a root node is a connected `Document` rather than parse5's
- * isolated `<template>` content fragment.
- *
- * @private
- * @param root - Candidate root node returned by `getTreeRoot`.
- * @returns Whether `root` is a connected document root.
- */
-function isConnectedDocumentRoot(root: AnyNode): boolean {
-  return isDocument(root) && !isTemplateContentRoot(root);
-}
-
-interface CandidateControl {
-  elem: Element;
-  owner: string | undefined;
-  nearestForm: Element | undefined;
-}
-
-interface RootFormGroup {
-  forms: Set<Element>;
-  ids: Set<string>;
-}
-
-/**
- * Collect controls owned by a form solely through ancestor relationships,
- * walking only `form`'s subtree and stopping at nested HTML forms.
- *
- * @private
- * @param form - Form element.
- * @param isConnected - Whether the form's root is a `Document`.
- * @returns Descendant controls owned by `form` in document order.
- */
-function getDescendantFormControls(
-  form: Element,
-  isConnected: boolean,
-): Element[] {
-  const controls: Element[] = [];
-  const stack: AnyNode[] = [];
-  pushTagChildren(stack, form);
-
-  for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
-    if (isDocument(item)) {
-      pushTagChildren(stack, item);
-      continue;
-    }
-    if (!isTag(item)) {
-      continue;
-    }
-    const { name } = item;
-    if (name === 'form' && isHtml(item)) {
-      continue;
-    }
-    if (
-      submittableTags.has(name) &&
-      isHtml(item) &&
-      // Connected controls with a `form` attribute never fall back to ancestors.
-      (!isConnected || item.attribs['form'] === undefined)
-    ) {
-      controls.push(item);
-    }
-    pushTagChildren(stack, item);
+  // One walk finds the controls of all selected forms in its tree.
+  for (const [form, found] of controls) {
+    if (!found) findControls(form, controls, ids);
   }
   return controls;
 }
 
 /**
- * Resolve form controls for all selected forms under a single `Document` root
- * in one pre-order traversal, avoiding repeated document walks.
+ * Walk the document of a form, or only the form if no selected form can own
+ * controls elsewhere, and set the controls of every selected form on the way.
  *
  * @private
- * @param root - Document root containing `targetForms`.
- * @param targetForms - Selected HTML form elements in `root`.
- * @param targetIds - Non-empty `id` values present on `targetForms`.
- * @returns Map from each target form to its owned controls in document order.
+ * @param form - The form.
+ * @param controls - Has the selected forms as keys, and receives their controls.
+ * @param ids - The IDs of the selected forms.
  */
-function collectDocumentFormControls(
-  root: AnyNode,
-  targetForms: Set<Element>,
-  targetIds: Set<string>,
-): Map<Element, Element[]> {
+function findControls(
+  form: Element,
+  controls: Map<Element, Element[] | undefined>,
+  ids: Set<string>,
+): void {
+  // Browsers ignore `form` attributes in removed elements and in templates.
+  let root: AnyNode = form;
+  while (root.parent && !isTemplate(root)) root = root.parent;
+  const document = isDocument(root) ? root : undefined;
+
   const firstById = new Map<string, Element>();
-  const candidates: CandidateControl[] = [];
-  const formStack: Element[] = [];
-  const stack: (AnyNode | typeof exitForm)[] = isTag(root) ? [root] : [];
+  // An ID can be named before its element, so owners are looked up at the end.
+  const owners: [control: Element, owner: Element | string][] = [];
+  // The nearest form, if it is selected. A stack entry restores the one around it.
+  let nearest: Element | undefined;
+  const stack: (Element | Document | { outer: Element | undefined })[] = [
+    document && ids.size > 0 ? document : form,
+  ];
 
-  if (stack.length === 0) {
-    pushTagChildren(stack, root);
-  }
-
-  for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
-    if (item === exitForm) {
-      formStack.pop();
+  for (let node = stack.pop(); node; node = stack.pop()) {
+    if ('outer' in node) {
+      nearest = node.outer;
       continue;
     }
-    if (isDocument(item)) {
-      pushTagChildren(stack, item);
-      continue;
-    }
-    if (!isTag(item)) {
-      continue;
-    }
-
-    const itemId = item.attribs['id'];
-    if (itemId && targetIds.has(itemId) && !firstById.has(itemId)) {
-      firstById.set(itemId, item);
-    }
-
-    const { name } = item;
-    if (name === 'form' && isHtml(item)) {
-      formStack.push(item);
-      stack.push(exitForm);
-    } else if (submittableTags.has(name) && isHtml(item)) {
-      const owner = item.attribs['form'];
-      if (owner === undefined) {
-        const nearestForm = formStack[formStack.length - 1];
-        if (nearestForm !== undefined && targetForms.has(nearestForm)) {
-          candidates.push({ elem: item, owner: undefined, nearestForm });
+    if (isTag(node)) {
+      const { name, attribs } = node;
+      const { id } = attribs;
+      if (ids.has(id) && !firstById.has(id)) firstById.set(id, node);
+      if (submittableTags.has(name)) {
+        const owner = (document ? attribs['form'] : undefined) ?? nearest;
+        if (owner !== undefined && isHtml(node)) owners.push([node, owner]);
+      } else if (name === 'form' && isHtml(node)) {
+        const selected = controls.has(node) ? node : undefined;
+        if (selected) {
+          // Walked before. Its contents belong to it, or to forms inside it.
+          if (controls.get(selected)) continue;
+          controls.set(selected, []);
         }
-      } else if (owner !== '' && targetIds.has(owner)) {
-        candidates.push({ elem: item, owner, nearestForm: undefined });
+        if (selected !== nearest) {
+          stack.push({ outer: nearest });
+          nearest = selected;
+        }
+      } else if (isTemplate(node)) {
+        continue;
       }
     }
-
-    pushTagChildren(stack, item);
-  }
-
-  const controlsByForm = new Map<Element, Element[]>();
-  for (const form of targetForms) {
-    controlsByForm.set(form, []);
-  }
-
-  for (const candidate of candidates) {
-    const form =
-      candidate.owner === undefined
-        ? candidate.nearestForm
-        : firstById.get(candidate.owner);
-    if (form !== undefined) {
-      controlsByForm.get(form)?.push(candidate.elem);
+    const { children } = node;
+    for (let i = children.length - 1; i >= 0; i--) {
+      const child = children[i];
+      if (isTag(child) || isDocument(child)) stack.push(child);
     }
   }
 
-  return controlsByForm;
+  for (const [control, owner] of owners) {
+    const form = typeof owner === 'string' ? firstById.get(owner) : owner;
+    if (form) controls.get(form)?.push(control);
+  }
 }
 
 /**
@@ -258,8 +168,9 @@ export function serialize<T extends AnyNode>(this: Cheerio<T>): string {
 
 /**
  * Encode a set of form elements as an array of names and values.
- * When a form is selected, controls associated via the `form` attribute are
- * resolved according to HTML form ownership rules.
+ * When a form is selected, controls elsewhere in the document that name it with
+ * the `form` attribute are serialized with it, and a control inside it that
+ * names another form is not.
  *
  * @category Forms
  * @example
@@ -278,56 +189,14 @@ export function serializeArray<T extends AnyNode>(
   name: string;
   value: string;
 }[] {
-  let controlsByForm: Map<Element, Element[]> | undefined;
-  if (!this.options.xmlMode) {
-    const groups = new Map<AnyNode, RootFormGroup>();
-    for (let i = 0; i < this.length; i++) {
-      const elem = this[i];
-      if (!isTag(elem) || elem.name !== 'form' || !isHtml(elem)) continue;
-      const root = getTreeRoot(elem);
-      if (!isConnectedDocumentRoot(root)) continue;
-      let group = groups.get(root);
-      if (!group) {
-        group = { forms: new Set(), ids: new Set() };
-        groups.set(root, group);
-      }
-      group.forms.add(elem);
-      const { id } = elem.attribs;
-      if (id) group.ids.add(id);
-    }
-
-    for (const [root, group] of groups) {
-      if (group.ids.size === 0) continue;
-      const collected = collectDocumentFormControls(
-        root,
-        group.forms,
-        group.ids,
-      );
-      if (controlsByForm) {
-        for (const [form, ctrls] of collected) {
-          controlsByForm.set(form, ctrls);
-        }
-      } else {
-        controlsByForm = collected;
-      }
-    }
-  }
-
+  const controls = this.options.xmlMode ? undefined : getFormControls(this);
   // Resolve all form elements from either forms or collections of form elements
   return this.map((_, elem) => {
     if (isTag(elem) && elem.name === 'form') {
       // XML has no form owners: a form's controls are its descendants.
-      if (this.options.xmlMode) {
-        return this._make(elem).find(submittableSelector).toArray();
-      }
-      if (!isHtml(elem)) return [];
-      return (
-        controlsByForm?.get(elem) ??
-        getDescendantFormControls(
-          elem,
-          isConnectedDocumentRoot(getTreeRoot(elem)),
-        )
-      );
+      return controls
+        ? (controls.get(elem) ?? [])
+        : this._make(elem).find(submittableSelector).toArray();
     }
     return this._make(elem).filter(submittableSelector).toArray();
   })
