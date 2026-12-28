@@ -9,7 +9,9 @@ export {
 } from 'domhandler';
 
 import type { AnyNode } from 'domhandler';
+
 import type { Cheerio } from './cheerio.js';
+import { asciiUppercase } from './constants.js';
 
 /**
  * Checks if an object is a Cheerio instance.
@@ -49,7 +51,7 @@ export function camelCase(str: string): string {
  * @returns String in "CSS case".
  */
 export function cssCase(str: string): string {
-  return str.replace(/[A-Z]/g, '-$&').toLowerCase();
+  return str.replace(asciiUppercase, '-$&').toLowerCase();
 }
 
 /**
