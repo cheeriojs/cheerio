@@ -383,11 +383,12 @@ export function prop<T extends AnyNode>(
  * @example
  *
  * ```js
- * $('input[type="checkbox"]').prop('checked');
+ * const checkbox = $('<input type="checkbox">');
+ * checkbox.prop('checked');
  * //=> false
  *
- * $('input[type="checkbox"]').prop('checked', true).val();
- * //=> ok
+ * checkbox.prop('checked', true).val();
+ * //=> on
  * ```
  *
  * @param name - Name of the property.
@@ -876,7 +877,7 @@ export function data<T extends AnyNode>(
  * @example
  *
  * ```js
- * $('input[type="text"]').val();
+ * $('<input type="text" value="input_text">').val();
  * //=> input_text
  * ```
  *
@@ -894,8 +895,8 @@ export function val<T extends AnyNode>(
  * @example
  *
  * ```js
- * $('input[type="text"]').val('test').prop('outerHTML');
- * //=> <input type="text" value="test"/>
+ * $('<input type="text">').val('test').prop('outerHTML');
+ * //=> <input type="text" value="test">
  * ```
  *
  * @param value - The new value.
@@ -1264,11 +1265,11 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
  * @example
  *
  * ```js
- * $('.apple.green').toggleClass('fruit green red').prop('outerHTML');
- * //=> <li class="apple fruit red">Apple</li>
+ * $('.apple').toggleClass('apple fruit').prop('outerHTML');
+ * //=> <li class="fruit">Apple</li>
  *
- * $('.apple.green').toggleClass('fruit green red', true).prop('outerHTML');
- * //=> <li class="apple green fruit red">Apple</li>
+ * $('.orange').toggleClass('orange fruit', true).prop('outerHTML');
+ * //=> <li class="orange fruit">Orange</li>
  * ```
  *
  * @param value - Name of the class, an array of class names, or a function returning either.

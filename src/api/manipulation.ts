@@ -588,30 +588,13 @@ function _wrap(
  * @example
  *
  * ```js
- * const redFruit = $('<div class="red-fruit"></div>');
- * $('.apple').wrap(redFruit);
- *
- * //=> <ul id="fruits">
- * //     <div class="red-fruit">
- * //      <li class="apple">Apple</li>
- * //     </div>
- * //     <li class="orange">Orange</li>
- * //     <li class="plum">Plum</li>
- * //   </ul>
- *
  * const healthy = $('<div class="healthy"></div>');
- * $('li').wrap(healthy);
- *
+ * $('.apple, .pear').wrap(healthy);
+ * $('#fruits').prop('outerHTML');
  * //=> <ul id="fruits">
- * //     <div class="healthy">
- * //       <li class="apple">Apple</li>
- * //     </div>
- * //     <div class="healthy">
- * //       <li class="orange">Orange</li>
- * //     </div>
- * //     <div class="healthy">
- * //        <li class="plum">Plum</li>
- * //     </div>
+ * //     <div class="healthy"><li class="apple">Apple</li></div>
+ * //     <li class="orange">Orange</li>
+ * //     <div class="healthy"><li class="pear">Pear</li></div>
  * //   </ul>
  * ```
  *
@@ -652,30 +635,13 @@ export const wrap: <T extends AnyNode>(
  * @example
  *
  * ```js
- * const redFruit = $('<div class="red-fruit"></div>');
- * $('.apple').wrapInner(redFruit);
- *
- * //=> <ul id="fruits">
- * //     <li class="apple">
- * //       <div class="red-fruit">Apple</div>
- * //     </li>
- * //     <li class="orange">Orange</li>
- * //     <li class="pear">Pear</li>
- * //   </ul>
- *
  * const healthy = $('<div class="healthy"></div>');
- * $('li').wrapInner(healthy);
- *
+ * $('.apple, .pear').wrapInner(healthy);
+ * $('#fruits').prop('outerHTML');
  * //=> <ul id="fruits">
- * //     <li class="apple">
- * //       <div class="healthy">Apple</div>
- * //     </li>
- * //     <li class="orange">
- * //       <div class="healthy">Orange</div>
- * //     </li>
- * //     <li class="pear">
- * //       <div class="healthy">Pear</div>
- * //     </li>
+ * //     <li class="apple"><div class="healthy">Apple</div></li>
+ * //     <li class="orange">Orange</li>
+ * //     <li class="pear"><div class="healthy">Pear</div></li>
  * //   </ul>
  * ```
  *
@@ -1353,8 +1319,8 @@ export function text<T extends AnyNode>(this: Cheerio<T>): string;
  * @example
  *
  * ```js
- * $('.orange').text('Orange');
- * //=> <div class="orange">Orange</div>
+ * $('.orange').text('Tangerine').prop('outerHTML');
+ * //=> <li class="orange">Tangerine</li>
  * ```
  *
  * @param str - The text to set as the content of each matched element.
