@@ -166,7 +166,8 @@ knowing:
 - **Redirects** are followed, by default up to five of them, including redirects
   to other origins. Custom headers and the request body can reach another origin;
   `undici` strips `Authorization`, `Cookie` and `Proxy-Authorization` when the
-  origin changes.
+  origin changes. To remove other headers, list them in
+  `requestOptions.stripHeadersOnCrossOriginRedirect`.
 - **Non-2xx responses reject** with an `undici` `ResponseError` carrying the
   status code, rather than handing you an error page to parse.
 - **Non-markup responses reject** with a `RangeError`. If the `Content-Type` is

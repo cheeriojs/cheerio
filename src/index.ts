@@ -188,11 +188,12 @@ export function decodeStream(
 type UndiciStreamOptions = Omit<
   undici.Dispatcher.RequestOptions<unknown>,
   'path'
->;
+> &
+  undici.interceptors.RedirectInterceptorOpts;
 
 /** Options accepted by {@link fromURL}. */
 export interface CheerioRequestOptions extends DecodeStreamOptions {
-  /** The options passed to `undici`'s `stream` method. */
+  /** The options passed to `undici`'s `stream` method and redirect interceptor. */
   requestOptions?: UndiciStreamOptions;
 }
 
