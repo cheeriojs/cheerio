@@ -1125,6 +1125,11 @@ export function remove<T extends AnyNode>(
  * //   </ul>
  * ```
  *
+ * With several matched elements, the last distinct one with a parent is replaced
+ * with the nodes in `content` and the others with copies. If the content comes
+ * from a callback, or is or contains a matched element that has a parent, its
+ * nodes are moved, not copied.
+ *
  * @param content - Replacement for matched elements.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/replaceWith/}
@@ -1133,32 +1138,37 @@ export function replaceWith<T extends AnyNode>(
   this: Cheerio<T>,
   content: AcceptedElems<AnyNode>,
 ): Cheerio<T> {
-  /*
-   * Content that stays the same nodes keeps its check across targets. A
-   * callback can move nodes between calls, so each of its results gets a new
-   * check.
-   */
   const isCallback = typeof content === 'function';
-  let last: AnyNode[] = [];
-  let contains = containsCheck(last);
+  let nodes: AnyNode[] | undefined;
+  let contains: ReturnType<typeof containsCheck> | undefined;
+  // This target gets the passed nodes and the others get copies. It stays unset
+  // if the content contains a target: such content is moved without copies.
+  let lastTarget: AnyNode | undefined;
+  if (typeof content === 'object' && this.length > 1) {
+    nodes = [...new Set(this._makeDomArray(content))];
+    contains = containsCheck(nodes);
+    const targets = [...new Set(this)].filter((el) => el.parent);
+    if (!targets.some(contains)) lastTarget = targets.at(-1);
+    // Detach the nodes first, so that no copy includes another passed node.
+    if (lastTarget) updateDOM(nodes, null);
+  }
   return domEach(this, (el, i) => {
     if (isCallback && !el.parent) return;
     const cont = isCallback ? content.call(el, i, el) : content;
     const { parent } = el;
     if (!parent) return;
     const siblings = parent.children;
-    const dom = this._makeDomArray(cont);
+    const dom = lastTarget
+      ? this._makeDomArray(nodes, el !== lastTarget)
+      : this._makeDomArray(cont);
 
-    if (
-      isCallback ||
-      dom.length !== last.length ||
-      dom.some((node, j) => node !== last[j])
-    ) {
-      last = dom;
+    // A move can empty a live child list, so check the nodes that are left.
+    if (nodes && dom.length !== nodes.length) {
+      nodes = dom;
       contains = containsCheck(dom);
     }
     // Skip content that contains `el`: detaching it would detach `el`.
-    if (contains(el)) return;
+    if ((contains ?? containsCheck(dom))(el)) return;
 
     /*
      * In the case that `dom` contains nodes that already exist in other

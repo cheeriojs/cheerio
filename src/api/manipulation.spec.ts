@@ -309,7 +309,7 @@ describe('$(...)', () => {
         name: 'replacing',
         move: (doc: CheerioAPI, targets: Cheerio<Element>) =>
           targets.replaceWith(doc('<b><i></i></b>')),
-        inserted: 1,
+        inserted: 2,
       },
       {
         name: 'inserting nodes after',
@@ -403,7 +403,7 @@ describe('$(...)', () => {
       {
         name: 'replacing them with one node without children',
         move: (doc: CheerioAPI) => doc('p').replaceWith(doc('<b></b>')),
-        expected: '<b></b>',
+        expected: '<b></b><b></b>',
       },
       {
         name: 'moving one node without children after them',
@@ -2210,6 +2210,70 @@ describe('$(...)', () => {
       expect($fruits.children()).toHaveLength(2);
       expect($fruits.children()[0]).toBe($('.orange')[0]);
       expect($fruits.children()[1]).toBe($('.apple')[0]);
+    });
+
+    it('(elem) : should copy content for every target except the last', () => {
+      const $plum = $('<li>Plum <b>!</b></li>');
+
+      $fruits.children().replaceWith($plum);
+
+      expect($fruits.html()).toBe('<li>Plum <b>!</b></li>'.repeat(3));
+      expect($fruits.children()[2]).toBe($plum[0]);
+    });
+
+    it('(elem) : should use the original for the last target with a parent', () => {
+      const $children = $fruits.children();
+      const $pear = $children.last().remove();
+
+      $children.replaceWith($pear);
+
+      expect($fruits.html()).toBe('<li class="pear">Pear</li>'.repeat(2));
+      expect($fruits.children()[1]).toBe($pear[0]);
+    });
+
+    it('(elem) : should use the original for the last distinct target', () => {
+      const [apple, orange] = $fruits.children().get();
+      const $pear = $('.pear');
+
+      $([apple, orange, apple]).replaceWith($pear);
+
+      expect($fruits.html()).toBe('<li class="pear">Pear</li>'.repeat(2));
+      expect($fruits.children()[1]).toBe($pear[0]);
+    });
+
+    it.each([
+      {
+        name: 'a node and its descendant',
+        content: (doc: CheerioAPI) => doc('u, i'),
+        expected: '<u></u><i></i><u></u><i></i>',
+      },
+      {
+        name: 'a live array of children',
+        content: (doc: CheerioAPI) => doc('u')[0].children,
+        expected: '<i></i><i></i><u></u>',
+      },
+      {
+        name: 'a node given twice',
+        content: (doc: CheerioAPI) => [doc('i')[0], doc('i')[0]],
+        expected: '<i></i><i></i><u></u>',
+      },
+    ])(
+      '(elems) : should give each target $name once',
+      ({ content, expected }) => {
+        const doc = load('<p></p><p></p><u><i></i></u>', null, false);
+
+        doc('p').replaceWith(content(doc));
+
+        expect(doc.html()).toBe(expected);
+      },
+    );
+
+    it('(elems) : should remove a target after a live array was emptied', () => {
+      const doc = load('<section><p><i></i></p></section>', null, false);
+
+      doc('section, i').replaceWith(doc('p')[0].children);
+
+      expect(doc.html()).toBe('');
     });
 
     it('(elem) : should NOP if removed', () => {
