@@ -1208,11 +1208,12 @@ describe('$(...)', () => {
       expect(withClass(' foo\n bar ').hasClass('foo bar')).toBe(true);
       expect(withClass('foo bar').hasClass('bar foo')).toBe(false);
       expect(withClass('foo  bar').hasClass('foo  bar')).toBe(false);
+      expect(withClass('foo\tbar').hasClass('foo\tbar')).toBe(false);
       expect(withClass('foo barbaz').hasClass('foo bar')).toBe(false);
-      expect(withClass('foo\u00a0bar baz').hasClass('foo\u00a0bar baz')).toBe(
+      expect(withClass('foo\u00A0bar baz').hasClass('foo\u00A0bar baz')).toBe(
         true,
       );
-      expect(withClass('foo\u00a0bar baz').hasClass('bar baz')).toBe(false);
+      expect(withClass('foo\u00A0bar baz').hasClass('bar baz')).toBe(false);
     });
 
     it('should check multiple classes', () => {

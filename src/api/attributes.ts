@@ -1073,7 +1073,8 @@ export function removeAttr<T extends AnyNode>(
  * //=> true
  * ```
  *
- * @param className - Name of the class.
+ * @param className - Name of the class, or several names separated by single
+ *   spaces, which have to follow each other in the attribute.
  * @returns Indicates if an element has the given `className`.
  * @see {@link https://api.jquery.com/hasClass/}
  */
@@ -1081,24 +1082,30 @@ export function hasClass<T extends AnyNode>(
   this: Cheerio<T>,
   className: string,
 ): boolean {
-  return Array.prototype.some.call(this, (elem: T) => {
+  if (!className) return false;
+
+  /*
+   * Like jQuery, look for a list such as `'foo bar'` as it is written, with
+   * the whitespace of the attribute reduced to single spaces.
+   */
+  const isList = rspace.test(className);
+
+  // A plain loop, as calling `some()` takes about twice as long.
+  for (let i = 0; i < this.length; i++) {
+    const elem = this[i];
     const clazz = isTag(elem) && elem.attribs['class'];
 
-    if (!clazz || className.length === 0) return false;
-
-    if (rspace.test(className)) {
-      /*
-       * Like jQuery, match a list of names such as `'foo bar'` against the
-       * normalized class attribute, so the whitespace between the names in
-       * the attribute does not matter. Only ASCII whitespace separates class
-       * names in HTML, so other spaces stay part of a name.
-       */
-      const names = clazz.split(rspace).filter(Boolean).join(' ');
-      return ` ${names} `.includes(` ${className} `);
+    if (
+      clazz &&
+      (isList
+        ? ` ${splitNames(clazz).join(' ')} `.includes(` ${className} `)
+        : containsClass(clazz, className))
+    ) {
+      return true;
     }
+  }
 
-    return containsClass(clazz, className);
-  });
+  return false;
 }
 
 /**
