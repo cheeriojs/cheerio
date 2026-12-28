@@ -12,9 +12,8 @@ import { htmlUri } from '../constants.js';
 import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
-const rspace = /\s+/;
-/** ASCII whitespace, which separates class names in HTML. */
-const rhtmlSpace = /[\t\n\f\r ]+/;
+/** Class names are separated by ASCII whitespace only, as in HTML. */
+const rspace = /[\t\n\f\r ]+/;
 const dataAttrPrefix = 'data-';
 
 // Attributes that are booleans
@@ -982,6 +981,24 @@ function removeAttribute(elem: Element, name: string) {
 }
 
 /**
+ * Removes ASCII whitespace from both ends. Unlike `trim()`, this keeps a
+ * non-breaking space, which can be part of a class name.
+ *
+ * @param str - String to trim.
+ * @returns The trimmed string.
+ */
+function trimAscii(str: string): string {
+  // Most names need no trimming.
+  if (str.charCodeAt(0) > 32 && str.charCodeAt(str.length - 1) > 32) return str;
+
+  let start = 0;
+  let end = str.length;
+  while (start < end && rspace.test(str[start])) start++;
+  while (start < end && rspace.test(str[end - 1])) end--;
+  return str.slice(start, end);
+}
+
+/**
  * Splits a space-separated list of names to individual names.
  *
  * @category Attributes
@@ -989,7 +1006,7 @@ function removeAttribute(elem: Element, name: string) {
  * @returns - Split names.
  */
 function splitNames(names?: string): string[] {
-  return names ? names.trim().split(rspace) : [];
+  return names ? trimAscii(names).split(rspace) : [];
 }
 
 /**
@@ -1069,34 +1086,45 @@ export function hasClass<T extends AnyNode>(
 
     if (!clazz || className.length === 0) return false;
 
-    if (rhtmlSpace.test(className)) {
+    if (rspace.test(className)) {
       /*
        * Like jQuery, match a list of names such as `'foo bar'` against the
        * normalized class attribute, so the whitespace between the names in
        * the attribute does not matter. Only ASCII whitespace separates class
        * names in HTML, so other spaces stay part of a name.
        */
-      const names = clazz.split(rhtmlSpace).filter(Boolean).join(' ');
+      const names = clazz.split(rspace).filter(Boolean).join(' ');
       return ` ${names} `.includes(` ${className} `);
     }
 
-    for (
-      let idx = clazz.indexOf(className);
-      idx > -1;
-      idx = clazz.indexOf(className, idx + 1)
-    ) {
-      const end = idx + className.length;
-
-      if (
-        (idx === 0 || rspace.test(clazz[idx - 1])) &&
-        (end === clazz.length || rspace.test(clazz[end]))
-      ) {
-        return true;
-      }
-    }
-
-    return false;
+    return containsClass(clazz, className);
   });
+}
+
+/**
+ * Checks if a class list contains a class.
+ *
+ * @param classList - The value of a `class` attribute.
+ * @param className - Name of the class. Must not be empty.
+ * @returns Whether the name is in the list, between ASCII whitespace.
+ */
+function containsClass(classList: string, className: string): boolean {
+  for (
+    let idx = classList.indexOf(className);
+    idx > -1;
+    idx = classList.indexOf(className, idx + 1)
+  ) {
+    const end = idx + className.length;
+
+    if (
+      (idx === 0 || rspace.test(classList[idx - 1])) &&
+      (end === classList.length || rspace.test(classList[end]))
+    ) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -1160,17 +1188,17 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
     const className = getAttr(el, 'class', false);
 
     if (className) {
-      let setClass = ` ${className} `;
+      let classes = trimAscii(className);
 
-      // Check if class already exists
       for (const cn of classNames) {
-        const appendClass = `${cn} `;
-        if (!setClass.includes(` ${appendClass}`)) setClass += appendClass;
+        if (cn && !containsClass(classes, cn)) {
+          classes += classes ? ` ${cn}` : cn;
+        }
       }
 
-      setAttr(el, 'class', setClass.trim());
+      setAttr(el, 'class', classes);
     } else {
-      setAttr(el, 'class', classNames.join(' ').trim());
+      setAttr(el, 'class', trimAscii(classNames.join(' ')));
     }
   }
 

@@ -1233,6 +1233,21 @@ describe('$(...)', () => {
     });
   });
 
+  describe('class separators', () => {
+    it.each(['\v', '\u{A0}'])('should not split a class name on %j', (ch) => {
+      expect(load(`<p class="a${ch}b"></p>`)('p').hasClass('b')).toBe(false);
+    });
+
+    it('should keep a non-breaking space at either end of a class name', () => {
+      const $p = load('<p class="\u{A0}a"></p><p></p>')('p');
+
+      $p.removeClass('a').addClass('b\u{A0}');
+
+      expect($p.eq(0).attr('class')).toBe('\u{A0}a b\u{A0}');
+      expect($p.eq(1).attr('class')).toBe('b\u{A0}');
+    });
+  });
+
   describe('.addClass', () => {
     let $: CheerioAPI;
 
@@ -1275,6 +1290,17 @@ describe('$(...)', () => {
       expect($('.apple').hasClass('red')).toBe(true);
       expect($('.apple').hasClass('tasty')).toBe(true);
     });
+
+    it.each([
+      ['a\tb\nc', 'b d', 'a\tb\nc d'],
+      ['a ', ' b', 'a b'],
+    ])(
+      '(class) : should add missing classes after one space: %j, %j',
+      (before, added, after) => {
+        const $p = load('<p></p>')('p').attr('class', before);
+        expect($p.addClass(added).attr('class')).toBe(after);
+      },
+    );
 
     it('(fn) : should add classes returned from the function', () => {
       const $fruits = $('#fruits').children().add($('#fruits'));
