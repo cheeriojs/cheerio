@@ -1,6 +1,8 @@
 import type { AnyNode, Element } from 'domhandler';
+
 import type { Cheerio } from '../cheerio.js';
 import type { prop } from './attributes.js';
+import { setOwnValue } from './own-property.js';
 
 type ExtractDescriptorFn = (
   el: Element,
@@ -81,15 +83,18 @@ export function extract<M extends ExtractMap, T extends AnyNode>(
           ? (el: Element) => this._make(el).prop(value)
           : (el: Element) => this._make(el).extract(value);
 
+    let result: unknown;
     if (isArray) {
-      ret[key] = this._findBySelector(selector, Number.POSITIVE_INFINITY)
+      result = this._findBySelector(selector, Number.POSITIVE_INFINITY)
         .toArray()
         .map((el) => fn(el, key, ret))
         .filter((value) => value != null);
     } else {
       const $ = this._findBySelector(selector, 1);
-      ret[key] = $.length > 0 ? fn($[0], key, ret) : undefined;
+      result = $.length > 0 ? fn($[0], key, ret) : undefined;
     }
+
+    setOwnValue(ret, key, result);
   }
 
   return ret as ExtractedMap<M>;
