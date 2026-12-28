@@ -4,6 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { fruits } from '../__fixtures__/fixtures.js';
 import { type Cheerio, load } from '../index.js';
 
+function setMap(
+  $items: Cheerio<Element>,
+  method: 'attr' | 'prop',
+  map: Record<string, string>,
+) {
+  if (method === 'attr') $items.attr(map);
+  else $items.prop(map);
+}
+
 describe('.attr() with names in another case', () => {
   it('(KEY) : should fold HTML attribute names on get', () => {
     const $ = load(fruits);
@@ -58,6 +67,40 @@ describe('.attr() with names in another case', () => {
     const $el = $svg('svg').attr('FILL', () => 'blue');
     expect($el.attr()).toEqual({ fill: 'red', FILL: 'blue' });
   });
+
+  it.each(['attr', 'prop'] as const)(
+    '(map) : %s should fold the name that takes over a position',
+    (method) => {
+      const map: Record<string, string> = {
+        get 'Data-A'() {
+          delete map['Data-A'];
+          return 'a';
+        },
+        'Data-B': 'b',
+      };
+      const $items = load('<p></p><p></p>')('p');
+      setMap($items, method, map);
+      expect($items.toArray().map((el) => el.attribs)).toEqual([
+        { 'data-a': 'a', 'data-b': 'b' },
+        { 'data-b': 'b' },
+      ]);
+    },
+  );
+
+  it.each(['attr', 'prop'] as const)(
+    '(map) : %s should fold valid names on every element',
+    (method) => {
+      const $items = load('<p></p><p></p><p></p>')('p');
+      // One element and several take separate loops.
+      setMap($items.first(), method, { 'Data-A': 'x', 'A Hidden': 'y' });
+      setMap($items.slice(1), method, { 'Data-A': 'x', 'A Hidden': 'y' });
+      expect($items.toArray().map((el) => el.attribs)).toEqual([
+        { 'data-a': 'x' },
+        { 'data-a': 'x' },
+        { 'data-a': 'x' },
+      ]);
+    },
+  );
 });
 
 describe('.prop() with names in another case', () => {

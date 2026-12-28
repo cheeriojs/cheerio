@@ -305,40 +305,6 @@ describe('$(...)', () => {
       },
     );
 
-    it.each(['attr', 'prop'] as const)(
-      '(map) : %s should fold the name that takes over a position',
-      (method) => {
-        const map: Record<string, string> = {
-          get 'Data-A'() {
-            delete map['Data-A'];
-            return 'a';
-          },
-          'Data-B': 'b',
-        };
-        const $items = load('<p></p><p></p>')('p');
-        setMap($items, method, map);
-        expect($items.toArray().map((el) => el.attribs)).toEqual([
-          { 'data-a': 'a', 'data-b': 'b' },
-          { 'data-b': 'b' },
-        ]);
-      },
-    );
-
-    it.each(['attr', 'prop'] as const)(
-      '(map) : %s should fold valid names on every element',
-      (method) => {
-        const $items = load('<p></p><p></p><p></p>')('p');
-        // One element and several take separate loops.
-        setMap($items.first(), method, { 'Data-A': 'x', 'A Hidden': 'y' });
-        setMap($items.slice(1), method, { 'Data-A': 'x', 'A Hidden': 'y' });
-        expect($items.toArray().map((el) => el.attribs)).toEqual([
-          { 'data-a': 'x' },
-          { 'data-a': 'x' },
-          { 'data-a': 'x' },
-        ]);
-      },
-    );
-
     it('(key, value) : handle removed boolean attributes', () => {
       const $apple = $('.apple');
       $apple.attr('autofocus', 'autofocus');
