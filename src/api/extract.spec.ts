@@ -34,6 +34,30 @@ describe('$.extract', () => {
     expect(simpleExtract).toStrictEqual({ foo: undefined });
   });
 
+  it('should keep `__proto__` as an own result key', () => {
+    const $ = load(fixtures.eleven);
+    const $root = $.root();
+    const map: Record<string, string | [string]> = {
+      ['__proto__']: ['.red'] as [string],
+    };
+
+    const result = $root.extract(map);
+    expect(Object.getOwnPropertyDescriptor(result, '__proto__')).toStrictEqual({
+      value: ['Four', 'Five', 'Nine'],
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+
+    const scalar = $root.extract({ ['__proto__']: '.sel' });
+    expect(Object.getOwnPropertyDescriptor(scalar, '__proto__')).toStrictEqual({
+      value: 'Three',
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  });
+
   it('should extract values for existing selectors', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();

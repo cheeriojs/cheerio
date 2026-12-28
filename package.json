@@ -45,6 +45,10 @@
         "types": "./dist/esm/index-browser.d.mts",
         "default": "./dist/esm/index-browser.mjs"
       },
+      "react-native": {
+        "types": "./dist/esm/index-browser.d.mts",
+        "default": "./dist/esm/index-browser.mjs"
+      },
       "import": {
         "types": "./dist/esm/index.d.ts",
         "default": "./dist/esm/index.js"
@@ -110,7 +114,7 @@
     "whatwg-mimetype": "^5.0.0"
   },
   "devDependencies": {
-    "@astrojs/compiler-rs": "^0.5.3",
+    "@astrojs/compiler-rs": "^0.6.0",
     "@imgix/js-core": "^3.8.0",
     "@octokit/graphql": "^9.0.6",
     "@types/jsdom": "^30.0.0",
@@ -120,14 +124,14 @@
     "husky": "^9.1.7",
     "jquery": "^4.1.0",
     "jsdom": "^31.3.0",
-    "lint-staged": "^17.7.0",
-    "oxfmt": "^0.79.0",
-    "oxlint": "^1.94.0",
-    "oxlint-tsgolint": "^7.0.2008",
+    "lint-staged": "^17.7.1",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "tinybench": "^6.2.5",
-    "tshy": "^4.3.0",
+    "tshy": "^5.1.0",
     "tsx": "^4.23.16",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitest": "^5.0.3"
   },
   "lint-staged": {
@@ -146,6 +150,10 @@
     "exports": {
       ".": {
         "browser": {
+          "types": "./dist/esm/index-browser.d.mts",
+          "default": "./dist/esm/index-browser.mjs"
+        },
+        "react-native": {
           "types": "./dist/esm/index-browser.d.mts",
           "default": "./dist/esm/index-browser.mjs"
         },

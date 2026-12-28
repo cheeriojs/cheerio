@@ -28,8 +28,9 @@ const kindLabels: Record<string, string> = {
 };
 const kindOrder = ['classes', 'variables', 'functions', 'interfaces', 'types'];
 
-const byLabel = (a: SidebarItem, b: SidebarItem) =>
-  a.label.localeCompare(b.label);
+function byLabel(a: SidebarItem, b: SidebarItem) {
+  return a.label.localeCompare(b.label);
+}
 
 const apiGroups: ApiGroup[] = [];
 const groupedByKind = new Map<string, SidebarItem[]>();
@@ -184,7 +185,7 @@ const normalizedPath = currentPath.endsWith('/')
       </svg>
     </button>
   </div>
-  <nav class="overflow-y-auto px-6 py-6" style="max-height: calc(100% - 57px);">
+  <nav class="overflow-y-auto px-6 py-6" style="max-height: calc(100% - 57px)">
     {sidebar.map((section) => (
       <div class="mb-8">
         <h3 class="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
