@@ -1338,10 +1338,8 @@ export function toString<T extends AnyNode>(this: Cheerio<T>): string {
  * $('.orange').text();
  * //=> Orange
  *
- * $('ul').text();
- * //=>  Apple
- * //    Orange
- * //    Pear
+ * $('li').text();
+ * //=> AppleOrangePear
  * ```
  *
  * @returns The text contents of the collection.
