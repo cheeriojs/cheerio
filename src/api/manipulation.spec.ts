@@ -2728,6 +2728,22 @@ describe('$(...)', () => {
       expect($div.text('').text()).toBe('');
     });
 
+    it('( "" ) : should not leave an empty text node', () => {
+      const $div = $(
+        '<div><!--comment--><b>test</b></div>',
+      ) as Cheerio<Element>;
+      $div.text('');
+
+      expect($div.contents()).toHaveLength(0);
+      expect($div[0].childNodes).toHaveLength(0);
+
+      const $empty = $('<div></div>') as Cheerio<Element>;
+      $empty.text('');
+
+      expect($empty.contents()).toHaveLength(0);
+      expect($empty[0].childNodes).toHaveLength(0);
+    });
+
     it('( null ) : should convert to string', () => {
       expect(
         $('<div>')

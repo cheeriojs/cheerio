@@ -1380,16 +1380,16 @@ export function text<T extends AnyNode>(
     );
   }
 
-  // Append text node to each selected elements
+  // Replace content with a text node, or remove it for an empty string
   return domEach(this, (el) => {
     if (!hasChildren(el)) return;
     for (const child of el.children) {
       child.next = child.prev = child.parent = null;
     }
 
-    const textNode = new Text(`${str}`);
+    const text = `${str}`;
 
-    updateDOM(textNode, el);
+    updateDOM(text ? new Text(text) : [], el);
   });
 }
 
