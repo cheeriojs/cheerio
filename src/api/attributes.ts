@@ -291,7 +291,7 @@ export function attr<T extends AnyNode>(
  * @returns The option's value.
  */
 function getOptionValue(option: Element): string {
-  return option.attribs['value'] ?? text(option.children);
+  return getAttr(option, 'value') ?? text(option.children);
 }
 
 /**

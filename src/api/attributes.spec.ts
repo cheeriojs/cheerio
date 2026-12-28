@@ -399,6 +399,16 @@ describe('$(...)', () => {
       );
     });
 
+    it('("value") : should return the text of an option whose attribs are null', () => {
+      const $option = $('#one-valueless option[selected]').prop(
+        'attribs',
+        null,
+      );
+
+      expect($option.prop('value')).toBe('Option selected');
+      expect($option.val()).toBe('Option selected');
+    });
+
     it('("value") : should read a property set on the option itself', () => {
       const $option = $('#one-valueless option[selected]');
       Object.assign($option[0], { value: 'own' });
