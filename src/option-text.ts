@@ -15,7 +15,9 @@ import {
  */
 function isSkipped(node: AnyNode): boolean {
   // The contents of a template. Nodes that code adds to the template do count.
-  if (isDocument(node)) return (node.parent as Element).name === 'template';
+  if (isDocument(node)) {
+    return (node.parent as Element | null)?.name === 'template';
+  }
   if (!isTag(node)) return false;
   const { name, namespace } = node;
   // MathML has no scripts, so a `script` there is an element like any other.
