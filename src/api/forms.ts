@@ -1,5 +1,7 @@
 import { type AnyNode, type Element, isTag } from 'domhandler';
+
 import type { Cheerio } from '../cheerio.js';
+import { htmlUri } from '../constants.js';
 
 /*
  * https://github.com/jquery/jquery/blob/2.1.3/src/manipulation/var/rcheckableType.js
@@ -7,7 +9,6 @@ import type { Cheerio } from '../cheerio.js';
  */
 const submittableTags = new Set(['input', 'select', 'textarea', 'keygen']);
 const submittableSelector = [...submittableTags].join(',');
-const htmlNamespace = 'http://www.w3.org/1999/xhtml';
 const r20 = /%20/g;
 const rCRLF = /\r?\n/g;
 
@@ -20,7 +21,7 @@ const rCRLF = /\r?\n/g;
  * @returns Whether the element is an HTML element.
  */
 function isHtml(elem: Element): boolean {
-  return (elem.namespace ?? htmlNamespace) === htmlNamespace;
+  return (elem.namespace ?? htmlUri) === htmlUri;
 }
 
 /**
