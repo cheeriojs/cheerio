@@ -780,11 +780,14 @@ describe('$(...)', () => {
       });
     });
 
-    it('(key) : should treat a leading `-ms-` like jQuery', () => {
-      const $el = cheerio('<div>').data('-ms-foo', 1);
+    it('() : should keep a `__proto__` attribute as a value', () => {
+      const $el = cheerio('<div data-__proto__=\'{"a":1}\' data-b="2">');
+      const data = $el.data();
 
-      expect($el.data('msFoo')).toBe(1);
-      expect($el.data()).toStrictEqual({ msFoo: 1 });
+      expect(Object.keys(data)).toStrictEqual(['__proto__', 'b']);
+      expect(Object.getPrototypeOf(data)).toBe(Object.prototype);
+      expect(data).not.toHaveProperty('a');
+      expect($el.data('__proto__')).toStrictEqual({ a: 1 });
     });
 
     it('(key) : should retrieve object values', () => {

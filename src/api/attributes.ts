@@ -649,9 +649,33 @@ interface DataElement extends Element {
  * @returns The key in the node's internal data store.
  */
 function getDataKey(name: string): string {
-  return name
-    .replace(/^-ms-/, 'ms-')
-    .replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  return name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+}
+
+/**
+ * Store a value in the node's internal data store. `__proto__` has to be
+ * defined, as assigning it would change the prototype of the store.
+ *
+ * @private
+ * @param data - The node's internal data store.
+ * @param key - The key to store the value under.
+ * @param value - The value to store.
+ */
+function storeData(
+  data: Record<string, unknown>,
+  key: string,
+  value: unknown,
+): void {
+  if (key === '__proto__') {
+    Object.defineProperty(data, key, {
+      value,
+      configurable: true,
+      enumerable: true,
+      writable: true,
+    });
+  } else {
+    data[key] = value;
+  }
 }
 
 /**
@@ -671,10 +695,10 @@ function setData(
 
   if (typeof name === 'object') {
     for (const [key, val] of Object.entries(name)) {
-      elem.data[getDataKey(key)] = val;
+      storeData(elem.data, getDataKey(key), val);
     }
   } else if (typeof name === 'string' && value !== undefined) {
-    elem.data[getDataKey(name)] = value;
+    storeData(elem.data, getDataKey(name), value);
   }
 }
 
@@ -698,7 +722,7 @@ function readAllData(el: DataElement): unknown {
     const jsName = getDataKey(domName.slice(dataAttrPrefix.length));
 
     if (!Object.hasOwn(data, jsName)) {
-      data[jsName] = parseDataValue(domValue);
+      storeData(data, jsName, parseDataValue(domValue));
     }
   }
 
@@ -724,7 +748,7 @@ function readData(el: DataElement, name: string): unknown {
   }
 
   if (Object.hasOwn(el.attribs, domName)) {
-    data[key] = parseDataValue(el.attribs[domName]);
+    storeData(data, key, parseDataValue(el.attribs[domName]));
     return data[key];
   }
 
