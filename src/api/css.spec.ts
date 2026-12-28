@@ -177,6 +177,15 @@ describe('$(...)', () => {
         expect($el.eq(2).attr('style')).toBe('margin: 2px;');
       });
 
+      it('should keep a change that the function makes to the style', () => {
+        const $ = load('<li style="color: red; top: 1px">');
+        $('li').css('color', function () {
+          $(this).css({ height: '5px', top: '' });
+          return 'blue';
+        });
+        expect($('li').attr('style')).toBe('color: blue; height: 5px;');
+      });
+
       it('should leave the style as written if there is no value', () => {
         const el = cheerio('<li style="Color:red;color:blue"></li><li></li>');
         el.css('color', () => undefined);

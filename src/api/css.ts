@@ -123,7 +123,8 @@ function setCss(
   if (typeof prop === 'string') {
     const name = foldName(prop);
     let hasOtherSpelling = false;
-    const styles = parse(el.attribs['style'], (key) => {
+    const { style } = el.attribs;
+    const styles = parse(style, (key) => {
       if (key === prop || foldName(key) !== name) return key;
       hasOtherSpelling = true;
       return prop;
@@ -132,6 +133,11 @@ function setCss(
     const val =
       typeof value === 'function' ? value.call(el, idx, styles[prop]) : value;
     if (val == null) return;
+    // The function changed the style itself, so apply its value to the new one.
+    if (el.attribs['style'] !== style) {
+      setCss(el, prop, val, idx);
+      return;
+    }
 
     // Replacing another spelling writes last, so nothing in between overrides it.
     if (val === '' || hasOtherSpelling) delete styles[prop];
