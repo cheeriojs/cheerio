@@ -953,6 +953,52 @@ describe('$(...)', () => {
       });
     });
 
+    it.each([
+      ['data-foo_bar', 'foo_bar'],
+      ['data-a.b', 'a.b'],
+      ['data-foo--1', 'foo--1'],
+      ['data-Ä_b', 'Ä_b'],
+      ['data-foo-', 'foo-'],
+    ])('() : should read %s as the key %s', (attr, key) => {
+      const html = `<div ${attr}="v"></div>`;
+
+      expect(Object.keys(load(html)('div').data())).toStrictEqual([key]);
+      expect(load(html)('div').data(key)).toBe('v');
+    });
+
+    it('() : should keep the key of data-__proto__ as an own property', () => {
+      const html = `<div data-__proto__='{"admin":true}'></div>`;
+
+      expect(Object.entries(load(html)('div').data())).toStrictEqual([
+        ['__proto__', { admin: true }],
+      ]);
+
+      const $el = load(html)('div');
+
+      expect($el.data('__proto__')).toStrictEqual({ admin: true });
+      expect($el.data()).not.toHaveProperty('admin');
+    });
+
+    it('(key, value), (map) : should store the key __proto__ as an own property', () => {
+      const $ = load('<a></a><b></b>');
+      $('a').data('__proto__', { admin: false });
+      Object.seal($('a').data());
+      $('a').data('__proto__', { admin: true });
+      $('a, b').data($('a').data());
+
+      expect(Object.entries($('b').data())).toStrictEqual([
+        ['__proto__', { admin: true }],
+      ]);
+    });
+
+    it('(map) : should copy only enumerable keys next to the key __proto__', () => {
+      const $a = load('<a></a>')('a');
+      const key = Symbol('key');
+      $a.data(Object.defineProperty({ [key]: 1 }, '__proto__', { value: 2 }));
+
+      expect($a.data()).toStrictEqual({ [key]: 1 });
+    });
+
     it('(key, value) : should skip text nodes', () => {
       const $text = load(mixedText);
       const $body = $text($text('body')[0].children);
@@ -1217,6 +1263,21 @@ describe('$(...)', () => {
       expect(withClass('foo').hasClass('')).toBe(false);
       expect(withClass('foo bar').hasClass('')).toBe(false);
       expect(withClass('foo bar').removeClass('foo').hasClass('')).toBe(false);
+    });
+  });
+
+  describe('class separators', () => {
+    it.each(['\v', '\u{A0}'])('should not split a class name on %j', (ch) => {
+      expect(load(`<p class="a${ch}b"></p>`)('p').hasClass('b')).toBe(false);
+    });
+
+    it('should keep a non-breaking space at either end of a class name', () => {
+      const $p = load('<p class="\u{A0}a"></p><p></p>')('p');
+
+      $p.removeClass('a').addClass('b\u{A0}');
+
+      expect($p.eq(0).attr('class')).toBe('\u{A0}a b\u{A0}');
+      expect($p.eq(1).attr('class')).toBe('b\u{A0}');
     });
   });
 
