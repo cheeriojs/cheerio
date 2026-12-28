@@ -1,4 +1,6 @@
-import { type AnyNode, type Element, isCDATA, isTag, isText } from 'domhandler';
+import { type AnyNode, type Element, isTag, isText } from 'domhandler';
+
+import { htmlUri } from './constants.js';
 
 /**
  * Check whether the text below an element doesn't count for an option.
@@ -8,13 +10,13 @@ import { type AnyNode, type Element, isCDATA, isTag, isText } from 'domhandler';
  * @returns Whether to skip the element.
  */
 function isSkipped(elem: Element): boolean {
-  const { name, namespace } = elem;
+  const { name, namespace = htmlUri } = elem;
   // MathML has no scripts, so a `script` there is an element like any other.
   if (name === 'script') {
     return namespace !== 'http://www.w3.org/1998/Math/MathML';
   }
-  // Template contents are in a Document with parse5, and directly below it in slim.
-  return name === 'img' || (name === 'template' && namespace === undefined);
+  // In the DOM, the contents of a template aren't below it.
+  return name === 'img' || (name === 'template' && namespace === htmlUri);
 }
 
 /**
@@ -32,11 +34,11 @@ export function getOptionText(option: Element): string {
   for (let node = stack.pop(); node; node = stack.pop()) {
     if (isText(node)) {
       text += node.data;
-    } else if (isCDATA(node) || (isTag(node) && !isSkipped(node))) {
+    } else if ('children' in node && !(isTag(node) && isSkipped(node))) {
       for (let i = node.children.length - 1; i >= 0; i--) {
         stack.push(node.children[i]);
       }
     }
   }
-  return text.match(/[^\t\n\f\r ]+/g)?.join(' ') ?? '';
+  return text.replace(/[\t\n\f\r ]+/g, ' ').replace(/^ | $/g, '');
 }
