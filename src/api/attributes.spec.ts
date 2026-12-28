@@ -1202,6 +1202,15 @@ describe('$(...)', () => {
       expect(withClass('foo-bar').hasClass('foo-ba')).toBe(false);
     });
 
+    it('should match a list of names regardless of whitespace in the attribute', () => {
+      expect(withClass('foo  bar').hasClass('foo bar')).toBe(true);
+      expect(withClass('foo\tbar').hasClass('foo bar')).toBe(true);
+      expect(withClass(' foo\n bar ').hasClass('foo bar')).toBe(true);
+      expect(withClass('foo bar').hasClass('bar foo')).toBe(false);
+      expect(withClass('foo  bar').hasClass('foo  bar')).toBe(false);
+      expect(withClass('foo barbaz').hasClass('foo bar')).toBe(false);
+    });
+
     it('should check multiple classes', () => {
       // Add a class
       $('.apple').addClass('red');

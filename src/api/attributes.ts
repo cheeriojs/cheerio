@@ -1065,20 +1065,29 @@ export function hasClass<T extends AnyNode>(
   return Array.prototype.some.call(this, (elem: T) => {
     const clazz = isTag(elem) && elem.attribs['class'];
 
-    if (clazz && className.length > 0) {
-      for (
-        let idx = clazz.indexOf(className);
-        idx > -1;
-        idx = clazz.indexOf(className, idx + 1)
-      ) {
-        const end = idx + className.length;
+    if (!clazz || className.length === 0) return false;
 
-        if (
-          (idx === 0 || rspace.test(clazz[idx - 1])) &&
-          (end === clazz.length || rspace.test(clazz[end]))
-        ) {
-          return true;
-        }
+    if (rspace.test(className)) {
+      /*
+       * Like jQuery, match a list of names such as `'foo bar'` against the
+       * normalized class attribute, so the whitespace between the names in
+       * the attribute does not matter.
+       */
+      return ` ${splitNames(clazz).join(' ')} `.includes(` ${className} `);
+    }
+
+    for (
+      let idx = clazz.indexOf(className);
+      idx > -1;
+      idx = clazz.indexOf(className, idx + 1)
+    ) {
+      const end = idx + className.length;
+
+      if (
+        (idx === 0 || rspace.test(clazz[idx - 1])) &&
+        (end === clazz.length || rspace.test(clazz[end]))
+      ) {
+        return true;
       }
     }
 
