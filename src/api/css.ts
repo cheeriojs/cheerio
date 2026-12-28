@@ -2,6 +2,7 @@ import { type AnyNode, type Element, isTag } from 'domhandler';
 
 import type { Cheerio } from '../cheerio.js';
 import { domEach } from '../utils.js';
+import { setOwnValue } from './own-property.js';
 
 /** Values for `css()`; a function is called for each element. */
 type CssMap = Record<
@@ -170,17 +171,7 @@ function getCss(
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
       if (styles[item] != null) {
-        if (item === '__proto__') {
-          // A plain write to `__proto__` would set the prototype.
-          Object.defineProperty(newStyles, item, {
-            value: styles[item],
-            enumerable: true,
-            writable: true,
-            configurable: true,
-          });
-        } else {
-          newStyles[item] = styles[item];
-        }
+        setOwnValue(newStyles, item, styles[item]);
       }
     }
     return newStyles;
