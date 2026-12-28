@@ -13,6 +13,8 @@ import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
 const rspace = /\s+/;
+/** ASCII whitespace, which separates class names in HTML. */
+const rhtmlSpace = /[\t\n\f\r ]+/;
 const dataAttrPrefix = 'data-';
 
 // Attributes that are booleans
@@ -1067,13 +1069,15 @@ export function hasClass<T extends AnyNode>(
 
     if (!clazz || className.length === 0) return false;
 
-    if (rspace.test(className)) {
+    if (rhtmlSpace.test(className)) {
       /*
        * Like jQuery, match a list of names such as `'foo bar'` against the
        * normalized class attribute, so the whitespace between the names in
-       * the attribute does not matter.
+       * the attribute does not matter. Only ASCII whitespace separates class
+       * names in HTML, so other spaces stay part of a name.
        */
-      return ` ${splitNames(clazz).join(' ')} `.includes(` ${className} `);
+      const names = clazz.split(rhtmlSpace).filter(Boolean).join(' ');
+      return ` ${names} `.includes(` ${className} `);
     }
 
     for (
