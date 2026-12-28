@@ -2,17 +2,19 @@ import type { Element, Root } from 'hast';
 import { visit } from 'unist-util-visit';
 
 function visitExternalLink(node: Element): void {
-  if (
+  if (!(
     node.tagName === 'a' &&
     node.properties?.href &&
     typeof node.properties.href === 'string'
-  ) {
-    const { href } = node.properties;
-    // Check if it's an external link (starts with http:// or https://)
-    if (href.startsWith('http://') || href.startsWith('https://')) {
-      node.properties.target = '_blank';
-      node.properties.rel = 'noopener noreferrer';
-    }
+  )) {
+    return;
+  }
+
+  const { href } = node.properties;
+  // Check if it's an external link (starts with http:// or https://)
+  if (href.startsWith('http://') || href.startsWith('https://')) {
+    node.properties.target = '_blank';
+    node.properties.rel = ['noopener', 'noreferrer'];
   }
 }
 

@@ -18,6 +18,7 @@ export { contains, merge } from './static.js';
 export type * from './types.js';
 
 import { finished, Writable } from 'node:stream';
+
 import {
   DecodeStream,
   decodeBuffer,
@@ -26,10 +27,15 @@ import {
 import * as htmlparser2 from 'htmlparser2';
 import { adapter as htmlparser2Adapter } from 'parse5-htmlparser2-tree-adapter';
 import { ParserStream as Parse5Stream } from 'parse5-parser-stream';
-import * as undici from 'undici';
+/*
+ * `undici` is only needed by `fromURL`, and importing it costs around 60ms and
+ * 8MB of heap. It is therefore loaded lazily, the same way `node:http` does it.
+ */
+import type * as undici from 'undici';
 import { MIMEType } from 'whatwg-mimetype';
-import type { CheerioAPI } from './load.js';
+
 import { load } from './load-parse.js';
+import type { CheerioAPI } from './load.js';
 import {
   type CheerioOptions,
   flattenOptions,
@@ -60,7 +66,7 @@ export function loadBuffer(
 ): CheerioAPI {
   const opts = flattenOptions(options);
   const str = decodeBuffer(buffer, {
-    defaultEncoding: opts?.xmlMode ? 'utf8' : 'windows-1252',
+    defaultEncoding: opts.xmlMode ? 'utf8' : 'windows-1252',
     ...options.encoding,
   });
 
@@ -68,10 +74,10 @@ export function loadBuffer(
 }
 
 function _stringStream(
-  options: InternalOptions | undefined,
+  options: InternalOptions,
   cb: (err: Error | null | undefined, $: CheerioAPI) => void,
 ): Writable {
-  if (options?._useHtmlParser2) {
+  if (options._useHtmlParser2) {
     const parser = htmlparser2.createDocumentStream(
       (err, document) => cb(err, load(document, options)),
       options,
@@ -94,7 +100,6 @@ function _stringStream(
     });
   }
 
-  options ??= {};
   options.treeAdapter ??= htmlparser2Adapter;
 
   if (options.scriptingEnabled !== false) {
@@ -170,7 +175,7 @@ export function decodeStream(
   const opts = flattenOptions(cheerioOptions);
 
   // Set the default encoding to UTF-8 for XML mode
-  encoding.defaultEncoding ??= opts?.xmlMode ? 'utf8' : 'windows-1252';
+  encoding.defaultEncoding ??= opts.xmlMode ? 'utf8' : 'windows-1252';
 
   const decodeStream = new DecodeStream(encoding);
   const loadStream = _stringStream(opts, cb);
@@ -228,6 +233,8 @@ export async function fromURL(
   } = options;
   let undiciStream: Promise<undici.Dispatcher.StreamData<unknown>> | undefined;
 
+  const { Client, errors, interceptors } = await import('undici');
+
   // Add headers if none were supplied.
   const urlObject = typeof url === 'string' ? new URL(url) : url;
   const streamOptions = {
@@ -237,17 +244,13 @@ export async function fromURL(
   };
 
   const promise = new Promise<CheerioAPI>((resolve, reject) => {
-    undiciStream = new undici.Client(urlObject.origin)
-      .compose(undici.interceptors.redirect({ maxRedirections: 5 }))
+    undiciStream = new Client(urlObject.origin)
+      .compose(interceptors.redirect({ maxRedirections: 5 }))
       .stream(streamOptions, (res) => {
         if (res.statusCode < 200 || res.statusCode >= 300) {
-          throw new undici.errors.ResponseError(
-            'Response Error',
-            res.statusCode,
-            {
-              headers: res.headers,
-            },
-          );
+          throw new errors.ResponseError('Response Error', res.statusCode, {
+            headers: res.headers,
+          });
         }
 
         const contentTypeHeader = res.headers['content-type'] ?? 'text/html';

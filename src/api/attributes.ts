@@ -4,10 +4,11 @@
  * @module cheerio/attributes
  */
 
-import { type AnyNode, type Element, isTag } from 'domhandler';
+import { type AnyNode, type Element, isDocument, isTag } from 'domhandler';
 import { innerText, textContent } from 'domutils';
-import { ElementType } from 'htmlparser2';
+
 import type { Cheerio } from '../cheerio.js';
+import { htmlUri } from '../constants.js';
 import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
@@ -19,6 +20,24 @@ const rboolean =
   /^(?:autofocus|autoplay|async|checked|controls|defer|disabled|hidden|loop|multiple|open|readonly|required|scoped|selected)$/i;
 // Matches strings that look like JSON objects or arrays
 const rbrace = /^{[\s\S]*}$|^\[[\s\S]*]$/;
+
+// Characters the DOM's `setAttribute` rejects in names: NUL, ASCII whitespace, `/`, `=` or `>`.
+const rinvalidAttrName = /[\0\t\n\f\r />=]/;
+
+/**
+ * Checks whether the DOM's `setAttribute` accepts `name`.
+ *
+ * @private
+ * @param name - The attribute's name.
+ * @returns Whether `name` is non-empty and holds no rejected character.
+ */
+function isValidAttrName(name: string): boolean {
+  return name.length > 0 && !rinvalidAttrName.test(name);
+}
+
+// Tags whose `href`/`src` is resolved against `baseURI`
+const hrefTags = new Set(['a', 'link']);
+const srcTags = new Set(['img', 'iframe', 'audio', 'video', 'source']);
 
 /**
  * Gets a node's attribute. For boolean attributes, it will return the value's
@@ -80,17 +99,27 @@ function getAttr(
 
 /**
  * Sets the value of an attribute. The attribute will be deleted if the value is
- * `null`.
+ * `null`. A name the DOM rejects (empty, or holding ASCII whitespace, NUL, `/`,
+ * `=` or `>`) is not set; the next major version will throw for it.
  *
  * @private
  * @param el - The element to set the attribute on.
  * @param name - The attribute's name.
  * @param value - The attribute's value.
+ * @param isValidName - Whether `name` passed `isValidAttrName()`; callers check
+ *   it once per call.
  */
-function setAttr(el: Element, name: string, value: string | null) {
+function setAttr(
+  el: Element,
+  name: string,
+  value: string | null | undefined,
+  isValidName = true,
+) {
+  // As in jQuery, `undefined` leaves the attribute unchanged.
+  if (value === undefined) return;
   if (value === null) {
     removeAttribute(el, name);
-  } else {
+  } else if (isValidName) {
     el.attribs[name] = `${value}`;
   }
 }
@@ -136,7 +165,8 @@ export function attr<T extends AnyNode>(
 /**
  * Method for setting attributes. Sets the attribute value for all elements in
  * the matched set. If you set an attribute's value to `null`, you remove that
- * attribute. You may also pass a `map` and `function`.
+ * attribute. You may also pass a `map` and `function`. If the function returns
+ * `undefined`, the attribute is left unchanged.
  *
  * @category Attributes
  * @example
@@ -157,7 +187,7 @@ export function attr<T extends AnyNode>(
   value?:
     | string
     | null
-    | ((this: Element, i: number, attrib: string) => string | null),
+    | ((this: Element, i: number, attrib: string) => string | null | undefined),
 ): Cheerio<T>;
 /**
  * Method for setting multiple attributes at once. Sets the attribute value for
@@ -178,15 +208,15 @@ export function attr<T extends AnyNode>(
  */
 export function attr<T extends AnyNode>(
   this: Cheerio<T>,
-  values: Record<string, string | null>,
+  values: Record<string, string | null | undefined>,
 ): Cheerio<T>;
 export function attr<T extends AnyNode>(
   this: Cheerio<T>,
-  name?: string | Record<string, string | null>,
+  name?: string | Record<string, string | null | undefined>,
   value?:
     | string
     | null
-    | ((this: Element, i: number, attrib: string) => string | null),
+    | ((this: Element, i: number, attrib: string) => string | null | undefined),
 ): string | Cheerio<T> | undefined | Record<string, string> {
   // Set the value (with attr map support)
   if (typeof name === 'object' || value !== undefined) {
@@ -194,25 +224,58 @@ export function attr<T extends AnyNode>(
       if (typeof name !== 'string') {
         throw new TypeError('Bad combination of arguments.');
       }
+      const isValidName = isValidAttrName(name);
       return domEach(this, (el, i) => {
-        if (isTag(el)) setAttr(el, name, value.call(el, i, el.attribs[name]));
+        if (isTag(el)) {
+          setAttr(el, name, value.call(el, i, el.attribs[name]), isValidName);
+        }
       });
     }
-    return domEach(this, (el) => {
-      if (!isTag(el)) return;
-
-      if (typeof name === 'object') {
-        for (const objName of Object.keys(name)) {
-          const objValue = name[objName];
-          setAttr(el, objName, objValue);
+    const len = this.length;
+    if (len === 0) return this;
+    if (typeof name === 'object') {
+      if (len === 1) {
+        const el = this[0];
+        if (isTag(el)) {
+          for (const [objName, objValue] of Object.entries(name)) {
+            setAttr(el, objName, objValue, isValidAttrName(objName));
+          }
         }
-      } else {
-        if (typeof name !== 'string') {
-          throw new TypeError('Bad combination of arguments.');
-        }
-        setAttr(el, name, value ?? null);
+        return this;
       }
-    });
+      // Names are checked once per call while they keep their position.
+      let names: string[] | undefined;
+      let isValidNames: boolean[] | undefined;
+      for (let i = 0; i < len; i++) {
+        const el = this[i];
+        if (!isTag(el)) continue;
+        const entries = Object.entries(name);
+        if (entries.length === 0) continue;
+        names ??= [];
+        isValidNames ??= [];
+        for (let k = 0; k < entries.length; k++) {
+          const [objName, objValue] = entries[k];
+          if (names[k] !== objName) {
+            names[k] = objName;
+            isValidNames[k] = isValidAttrName(objName);
+          }
+          setAttr(el, objName, objValue, isValidNames[k]);
+        }
+      }
+      return this;
+    }
+    // A removal needs no check: `setAttr()` removes before it reads the result.
+    const isValidName =
+      typeof name === 'string' && (value == null || isValidAttrName(name));
+    for (let i = 0; i < len; i++) {
+      const el = this[i];
+      if (!isTag(el)) continue;
+      if (typeof name !== 'string') {
+        throw new TypeError('Bad combination of arguments.');
+      }
+      setAttr(el, name, value ?? null, isValidName);
+    }
+    return this;
   }
 
   return arguments.length > 1
@@ -235,7 +298,7 @@ function getProp(
   name: string,
   xmlMode?: boolean,
 ): string | undefined | boolean | Element[keyof Element] {
-  return name in el
+  return name in el && name !== 'name' && name !== 'type'
     ? // @ts-expect-error TS doesn't like us accessing the value directly here.
       (el[name] as string | undefined)
     : !xmlMode && rboolean.test(name)
@@ -249,11 +312,19 @@ function getProp(
  * @private
  * @param el - The element to set the prop on.
  * @param name - The prop's name.
- * @param value - The prop's value.
+ * @param value - The new value.
  * @param xmlMode - Disable handling of special HTML attributes.
+ * @param isValidName - Whether `name` passed `isValidAttrName()`.
  */
-function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
-  if (name in el) {
+function setProp(
+  el: Element,
+  name: string,
+  value: unknown,
+  xmlMode: boolean | undefined,
+  isValidName: boolean,
+) {
+  if (name === 'tagName' || name === 'nodeName') return;
+  if (name in el && name !== 'name' && name !== 'type') {
     // @ts-expect-error Overriding value
     el[name] = value;
   } else {
@@ -265,6 +336,7 @@ function setProp(el: Element, name: string, value: unknown, xmlMode?: boolean) {
           ? ''
           : null
         : `${value as string}`,
+      isValidName,
     );
   }
 }
@@ -277,7 +349,9 @@ interface StyleProp {
 /**
  * Get a string representation of the element.
  *
- * @param name Name of the property.
+ * @param name - Name of the property.
+ * @returns The first node's text or HTML, `null` if it has no HTML, or
+ *   `undefined` for an empty selection.
  */
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
@@ -315,10 +389,9 @@ export function prop<T extends AnyNode>(
  *   value.
  * @see {@link https://api.jquery.com/prop/}
  */
-// biome-ignore lint/style/useUnifiedTypeSignatures: Separate overloads needed for accurate docs
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
-  name: 'tagName' | 'nodeName',
+  name: 'tagName' | 'nodeName' | 'name' | 'type',
 ): string | undefined;
 /**
  * Resolve `href` or `src` of supported elements. Requires the `baseURI` option
@@ -336,6 +409,7 @@ export function prop<T extends AnyNode>(
  */
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
+  // oxlint-disable-next-line typescript/unified-signatures -- TypeDoc documents URL resolution in a separate overload.
   name: 'href' | 'src',
 ): string | undefined;
 /**
@@ -360,7 +434,19 @@ export function prop<T extends AnyNode, K extends keyof Element>(
   name: K,
   value:
     | Element[K]
-    | ((this: Element, i: number, prop: K) => Element[keyof Element]),
+    | ((
+        this: Element,
+        i: number,
+        /*
+         * `name` and `type` are read from the attributes, not the element.
+         * A missing optional property also falls back to the attribute.
+         */
+        prop: K extends 'name' | 'type'
+          ? string | undefined
+          : Element extends Record<K, unknown>
+            ? Element[K]
+            : Element[K] | string,
+      ) => Element[keyof Element]),
 ): Cheerio<T>;
 /**
  * Set multiple properties of an element.
@@ -423,6 +509,7 @@ export function prop<T extends AnyNode>(
 
     switch (name) {
       case 'style': {
+        if (!isTag(el)) return;
         const property = this.css() as StyleProp;
         const keys = Object.keys(property);
         for (let i = 0; i < keys.length; i++) {
@@ -436,7 +523,16 @@ export function prop<T extends AnyNode>(
       case 'tagName':
       case 'nodeName': {
         if (!isTag(el)) return;
-        return el.name.toUpperCase();
+        /*
+         * Only HTML elements in an HTML document have upper-cased names.
+         * Elements from the default parser record whether they are HTML;
+         * others follow the selection's mode.
+         */
+        const isHtml =
+          el.namespace === undefined
+            ? !this.options.xmlMode
+            : el.namespace === htmlUri;
+        return isHtml ? el.name.toUpperCase() : el.name;
       }
 
       case 'href':
@@ -445,14 +541,7 @@ export function prop<T extends AnyNode>(
         const prop = el.attribs?.[name];
 
         if (
-          typeof URL !== 'undefined' &&
-          ((name === 'href' && (el.tagName === 'a' || el.tagName === 'link')) ||
-            (name === 'src' &&
-              (el.tagName === 'img' ||
-                el.tagName === 'iframe' ||
-                el.tagName === 'audio' ||
-                el.tagName === 'video' ||
-                el.tagName === 'source'))) &&
+          (name === 'href' ? hrefTags : srcTags).has(el.tagName) &&
           prop !== undefined &&
           this.options.baseURI
         ) {
@@ -471,7 +560,7 @@ export function prop<T extends AnyNode>(
       }
 
       case 'outerHTML': {
-        if (el.type === ElementType.Root) return this.html();
+        if (isDocument(el)) return this.html();
         return this.clone().wrap('<container />').parent().html();
       }
 
@@ -491,6 +580,7 @@ export function prop<T extends AnyNode>(
       if (typeof name === 'object') {
         throw new TypeError('Bad combination of arguments.');
       }
+      const isValidName = typeof name !== 'string' || isValidAttrName(name);
       return domEach(this, (el, i) => {
         if (isTag(el)) {
           setProp(
@@ -498,23 +588,54 @@ export function prop<T extends AnyNode>(
             name,
             value.call(el, i, getProp(el, name, this.options.xmlMode)),
             this.options.xmlMode,
+            isValidName,
           );
         }
       });
     }
 
-    return domEach(this, (el) => {
-      if (!isTag(el)) return;
-
-      if (typeof name === 'object') {
-        for (const key of Object.keys(name)) {
-          const val = name[key];
-          setProp(el, key, val, this.options.xmlMode);
+    const len = this.length;
+    if (len === 0) return this;
+    if (typeof name === 'object') {
+      if (len === 1) {
+        const el = this[0];
+        if (isTag(el)) {
+          for (const [key, val] of Object.entries(name)) {
+            setProp(el, key, val, this.options.xmlMode, isValidAttrName(key));
+          }
         }
-      } else {
-        setProp(el, name, value, this.options.xmlMode);
+        return this;
       }
-    });
+      // Names are checked once per call while they keep their position.
+      let names: string[] | undefined;
+      let isValidNames: boolean[] | undefined;
+      for (let i = 0; i < len; i++) {
+        const el = this[i];
+        if (!isTag(el)) continue;
+        const entries = Object.entries(name);
+        if (entries.length === 0) continue;
+        names ??= [];
+        isValidNames ??= [];
+        for (let k = 0; k < entries.length; k++) {
+          const [key, val] = entries[k];
+          if (names[k] !== key) {
+            names[k] = key;
+            isValidNames[k] = isValidAttrName(key);
+          }
+          setProp(el, key, val, this.options.xmlMode, isValidNames[k]);
+        }
+      }
+      return this;
+    }
+
+    const isValidName = typeof name !== 'string' || isValidAttrName(name);
+    for (let i = 0; i < len; i++) {
+      const el = this[i];
+      if (isTag(el)) {
+        setProp(el, name, value, this.options.xmlMode, isValidName);
+      }
+    }
+    return this;
   }
 
   return;
@@ -563,7 +684,7 @@ function setData(
 function readAllData(el: DataElement): unknown {
   const data = (el.data ??= {});
 
-  for (const domName of Object.keys(el.attribs)) {
+  for (const [domName, domValue] of Object.entries(el.attribs)) {
     if (!domName.startsWith(dataAttrPrefix)) {
       continue;
     }
@@ -571,7 +692,7 @@ function readAllData(el: DataElement): unknown {
     const jsName = camelCase(domName.slice(dataAttrPrefix.length));
 
     if (!Object.hasOwn(data, jsName)) {
-      data[jsName] = parseDataValue(el.attribs[domName]);
+      data[jsName] = parseDataValue(domValue);
     }
   }
 
@@ -666,8 +787,7 @@ export function data<T extends AnyNode>(
   this: Cheerio<T>,
 ): Record<string, unknown>;
 /**
- * Method for setting data attributes, for only the first element in the matched
- * set.
+ * Method for setting data attributes on every element in the matched set.
  *
  * @category Attributes
  * @example
@@ -690,8 +810,8 @@ export function data<T extends AnyNode>(
   value: unknown,
 ): Cheerio<T>;
 /**
- * Method for setting multiple data attributes at once, for only the first
- * element in the matched set.
+ * Method for setting multiple data attributes at once on every element in the
+ * matched set.
  *
  * @category Attributes
  * @example
@@ -716,6 +836,16 @@ export function data<T extends AnyNode>(
   name?: string | Record<string, unknown>,
   value?: unknown,
 ): unknown {
+  // Set the value (with attr map support)
+  if (name != null && (typeof name === 'object' || value !== undefined)) {
+    return domEach(this, (el) => {
+      if (isTag(el)) {
+        if (typeof name === 'object') setData(el, name);
+        else setData(el, name, value);
+      }
+    });
+  }
+
   const elem = this[0];
 
   if (!(elem && isTag(elem))) return;
@@ -728,23 +858,13 @@ export function data<T extends AnyNode>(
     return readAllData(dataEl);
   }
 
-  // Set the value (with attr map support)
-  if (typeof name === 'object' || value !== undefined) {
-    domEach(this, (el) => {
-      if (isTag(el)) {
-        if (typeof name === 'object') setData(el, name);
-        else setData(el, name, value);
-      }
-    });
-    return this;
-  }
-
   return readData(dataEl, name);
 }
 
 /**
- * Method for getting the value of input, select, and textarea. Note: Support
- * for `map`, and `function` has not been added yet.
+ * Method for getting the value of the first element in the matched set (input,
+ * select, or textarea). Note: Support for `map`, and `function` has not been
+ * added yet.
  *
  * @category Attributes
  * @example
@@ -791,27 +911,41 @@ export function val<T extends AnyNode>(
 
   switch (element.name) {
     case 'textarea': {
+      if (querying) return text(element.children);
       return this.text(value as string);
     }
     case 'select': {
-      const option = this.find('option:selected');
       if (!querying) {
         if (this.attr('multiple') == null && typeof value === 'object') {
           return this;
         }
 
-        this.find('option').removeAttr('selected');
+        const options = this.find('option');
+        options.removeAttr('selected');
 
-        const values = typeof value === 'object' ? value : [value];
-        for (const val of values) {
-          this.find(`option[value="${val}"]`).attr('selected', '');
+        // Coerce to strings, so numbers passed from JavaScript still match.
+        const values =
+          typeof value === 'object' ? value.map(String) : [String(value)];
+        for (const el of options) {
+          /*
+           * Resolve an option's value the same way the getter does: the
+           * `value` attribute, falling back to its text content. Compare
+           * directly instead of building a selector, so values containing
+           * characters such as `"` or `\` are matched literally.
+           */
+          const optionValue = el.attribs['value'] ?? text(el.children);
+          if (values.includes(optionValue)) {
+            el.attribs['selected'] = '';
+          }
         }
 
         return this;
       }
 
+      const option = this._make(element).find('option:selected');
+
       return this.attr('multiple')
-        ? option.toArray().map((el) => text(el.children))
+        ? option.toArray().map((el) => el.attribs['value'] ?? text(el.children))
         : (option.val() as string | undefined);
     }
     case 'button':
@@ -851,6 +985,19 @@ function removeAttribute(elem: Element, name: string) {
  */
 function splitNames(names?: string): string[] {
   return names ? names.trim().split(rspace) : [];
+}
+
+/**
+ * Splits class names given as a string or an array. Array entries that hold no
+ * name are skipped.
+ *
+ * @category Attributes
+ * @param names - Class names to split.
+ * @returns - Split names.
+ */
+function splitClassNames(names?: string | string[]): string[] {
+  if (Array.isArray(names)) return names.flatMap(splitNames).filter(Boolean);
+  return splitNames(names);
 }
 
 /**
@@ -912,7 +1059,7 @@ export function hasClass<T extends AnyNode>(
   this: Cheerio<T>,
   className: string,
 ): boolean {
-  return this.toArray().some((elem) => {
+  return Array.prototype.some.call(this, (elem: T) => {
     const clazz = isTag(elem) && elem.attribs['class'];
 
     if (clazz && className.length > 0) {
@@ -950,7 +1097,7 @@ export function hasClass<T extends AnyNode>(
  * //=> <li class="apple fruit red">Apple</li>
  * ```
  *
- * @param value - Name of new class.
+ * @param value - Name of new class, an array of class names, or a function returning either.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/addClass/}
  */
@@ -958,22 +1105,34 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
   this: R,
   value?:
     | string
-    | ((this: Element, i: number, className: string) => string | undefined),
+    | string[]
+    | ((
+        this: Element,
+        i: number,
+        className: string,
+      ) => string | string[] | undefined),
 ): R {
   // Support functions
   if (typeof value === 'function') {
     return domEach(this, (el, i) => {
-      if (isTag(el)) {
-        const className = el.attribs['class'] || '';
-        addClass.call([el], value.call(el, i, className));
+      if (!isTag(el)) {
+        return;
       }
+
+      const className = el.attribs['class'] || '';
+      addClass.call([el], value.call(el, i, className));
     });
   }
 
-  // Return if no value or not a string or function
-  if (!value || typeof value !== 'string') return this;
+  // Return if no value or not a string, array or function
+  if (!value || (typeof value !== 'string' && !Array.isArray(value))) {
+    return this;
+  }
 
-  const classNames = value.split(rspace);
+  const classNames = Array.isArray(value)
+    ? splitClassNames(value)
+    : value.split(rspace);
+  if (classNames.length === 0) return this;
   const numElements = this.length;
 
   for (let i = 0; i < numElements; i++) {
@@ -1018,7 +1177,7 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
  * //=> <li class="">Apple</li>
  * ```
  *
- * @param name - Name of the class. If not specified, removes all elements.
+ * @param name - Name of the class, an array of class names, or a function returning either. If not specified, removes all classes.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/removeClass/}
  */
@@ -1026,7 +1185,12 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
   this: R,
   name?:
     | string
-    | ((this: Element, i: number, className: string) => string | undefined),
+    | string[]
+    | ((
+        this: Element,
+        i: number,
+        className: string,
+      ) => string | string[] | undefined),
 ): R {
   // Handle if value is a function
   if (typeof name === 'function') {
@@ -1037,9 +1201,9 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  const classes = splitNames(name);
-  const numClasses = classes.length;
+  const classes = splitClassNames(name);
   const removeAll = arguments.length === 0;
+  if (!removeAll && classes.length === 0) return this;
 
   return domEach(this, (el) => {
     if (!isTag(el)) return;
@@ -1049,23 +1213,12 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
       el.attribs['class'] = '';
     } else {
       const elClasses = splitNames(el.attribs['class']);
-      let changed = false;
-
-      for (let j = 0; j < numClasses; j++) {
-        const index = elClasses.indexOf(classes[j]);
-
-        if (index !== -1) {
-          elClasses.splice(index, 1);
-          changed = true;
-
-          /*
-           * We have to do another pass to ensure that there are not duplicate
-           * classes listed
-           */
-          j--;
-        }
+      let kept = 0;
+      for (const className of elClasses) {
+        if (!classes.includes(className)) elClasses[kept++] = className;
       }
-      if (changed) {
+      if (kept !== elClasses.length) {
+        elClasses.length = kept;
         el.attribs['class'] = elClasses.join(' ');
       }
     }
@@ -1088,7 +1241,7 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
  * //=> <li class="apple green fruit red">Apple</li>
  * ```
  *
- * @param value - Name of the class. Can also be a function.
+ * @param value - Name of the class, an array of class names, or a function returning either.
  * @param stateVal - If specified the state of the class.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/toggleClass/}
@@ -1097,12 +1250,13 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
   this: R,
   value?:
     | string
+    | string[]
     | ((
         this: Element,
         i: number,
         className: string,
         stateVal?: boolean,
-      ) => string),
+      ) => string | string[] | undefined),
   stateVal?: boolean,
 ): R {
   // Support functions
@@ -1118,10 +1272,15 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  // Return if no value or not a string or function
-  if (!value || typeof value !== 'string') return this;
+  // Return if no value or not a string, array or function
+  if (!value || (typeof value !== 'string' && !Array.isArray(value))) {
+    return this;
+  }
 
-  const classNames = value.split(rspace);
+  const classNames = Array.isArray(value)
+    ? splitClassNames(value)
+    : value.split(rspace);
+  if (classNames.length === 0) return this;
   const numClasses = classNames.length;
   const state = typeof stateVal === 'boolean' ? (stateVal ? 1 : -1) : 0;
   const numElements = this.length;
@@ -1142,8 +1301,14 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
       if (state >= 0 && index === -1) {
         elementClasses.push(classNames[j]);
       } else if (state <= 0 && index !== -1) {
-        // Otherwise remove but only if the item exists
-        elementClasses.splice(index, 1);
+        // Otherwise remove every copy, keeping the other classes in order
+        let kept = index;
+        for (let k = index + 1; k < elementClasses.length; k++) {
+          if (elementClasses[k] !== classNames[j]) {
+            elementClasses[kept++] = elementClasses[k];
+          }
+        }
+        elementClasses.length = kept;
       }
     }
 

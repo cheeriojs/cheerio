@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { cheerio, forms } from '../__fixtures__/fixtures.js';
 import type { CheerioAPI } from '../index.js';
 
@@ -10,6 +11,96 @@ describe('$(...)', () => {
   });
 
   describe('.serializeArray', () => {
+    it('() : should leave template contents out of form controls', () => {
+      const html = `
+        <form id="owner"><input name="live" value="1">
+          <template><input name="draft" value="2"></template>
+        </form>
+      `;
+      const live = [{ name: 'live', value: '1' }];
+      $ = cheerio.load(html);
+
+      expect($('#owner').serializeArray()).toStrictEqual(live);
+
+      // In a fragment, the form's parent is not an element.
+      $ = cheerio.load(html, null, false);
+
+      expect($('#owner').serializeArray()).toStrictEqual(live);
+    });
+
+    it('() : should leave out controls that name another form', () => {
+      $ = cheerio.load(`
+        <input form="owner" name="before" value="1">
+        <form id="owner">
+          <input name="inside" value="2">
+          <input form="second" name="reassigned" value="3">
+          <input form="owner" name="named" value="4">
+        </form>
+        <textarea form="owner" name="after">5</textarea>
+        <form id="second"></form>
+      `);
+
+      // Controls outside the selected form are not looked up.
+      expect($('#owner').serializeArray()).toStrictEqual([
+        { name: 'inside', value: '2' },
+        { name: 'named', value: '4' },
+      ]);
+      expect($('#second').serializeArray()).toStrictEqual([]);
+    });
+
+    it('() : should not fall back to ancestry for unmatched form attributes', () => {
+      $ = cheerio.load(`
+        <div id="not-a-form"></div>
+        <form id="owner">
+          <input form="" name="empty" value="1">
+          <input form="missing" name="missing" value="2">
+          <input form="not-a-form" name="nonform" value="3">
+          <input form="OWNER" name="case" value="4">
+          <input name="own" value="5">
+        </form>
+      `);
+
+      expect($('#owner').serializeArray()).toStrictEqual([
+        { name: 'own', value: '5' },
+      ]);
+    });
+
+    it('() : should keep XML form serialization limited to descendants', () => {
+      $ = cheerio.load(
+        '<root><form id="owner"><input form="missing" name="inside" value="1"/></form><input form="owner" name="outside" value="2"/></root>',
+        { xmlMode: true },
+      );
+
+      expect($('form').serializeArray()).toStrictEqual([
+        { name: 'inside', value: '1' },
+      ]);
+    });
+
+    it('() : should not let forms outside the HTML namespace own controls', () => {
+      $ = cheerio.load('<form id="owner"><svg><form></form></svg></form>');
+      $('svg form').append('<input name="inside" value="1">');
+      const inside = [{ name: 'inside', value: '1' }];
+
+      expect($('#owner').serializeArray()).toStrictEqual(inside);
+      expect($('svg form').serializeArray()).toStrictEqual([]);
+    });
+
+    it('() : should find the nearest form after moving controls', () => {
+      $ = cheerio.load(
+        '<form id="outer"></form><form id="inner"><input name="nested" value="1"><input form="outer" name="named" value="2"></form><form id="deep"><input name="deep" value="4"></form>',
+      );
+      $('#inner').prepend($('#deep'));
+      $('#outer').append($('#inner'), '<input name="after" value="3">');
+
+      expect($('#outer').serializeArray()).toStrictEqual([
+        { name: 'named', value: '2' },
+        { name: 'after', value: '3' },
+      ]);
+      expect($('#inner').serializeArray()).toStrictEqual([
+        { name: 'nested', value: '1' },
+      ]);
+    });
+
     it('() : should get form controls', () => {
       expect($('form#simple').serializeArray()).toStrictEqual([
         {
@@ -22,7 +113,7 @@ describe('$(...)', () => {
     it('() : should get nested form controls', () => {
       expect($('form#nested').serializeArray()).toHaveLength(2);
       const data = $('form#nested').serializeArray();
-      data.sort((a, b) => (a.value > b.value ? 1 : -1));
+      data.sort((a, b) => a.value.localeCompare(b.value));
       expect(data).toStrictEqual([
         {
           name: 'fruit',
@@ -69,7 +160,7 @@ describe('$(...)', () => {
     it('() : should get multiple selected options', () => {
       expect($('form#multiple').serializeArray()).toHaveLength(2);
       const data = $('form#multiple').serializeArray();
-      data.sort((a, b) => (a.value > b.value ? 1 : -1));
+      data.sort((a, b) => a.value.localeCompare(b.value));
       expect(data).toStrictEqual([
         {
           name: 'fruit',
@@ -84,7 +175,7 @@ describe('$(...)', () => {
 
     it('() : should get individually selected elements', () => {
       const data = $('form#nested input').serializeArray();
-      data.sort((a, b) => (a.value > b.value ? 1 : -1));
+      data.sort((a, b) => a.value.localeCompare(b.value));
       expect(data).toStrictEqual([
         {
           name: 'fruit',
