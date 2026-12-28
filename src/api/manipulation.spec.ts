@@ -48,6 +48,14 @@ describe('$(...)', () => {
         });
         expect(doc('section').html()).toBe(expected);
         expect(doc('p').html()).toBe('');
+
+        const section = doc('section');
+        const children = section.contents().get();
+        for (const [index, node] of children.entries()) {
+          expect(node.parent).toBe(section[0]);
+          expect(node.prev).toBe(children[index - 1] ?? null);
+          expect(node.next).toBe(children[index + 1] ?? null);
+        }
       },
     );
 
