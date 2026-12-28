@@ -28,7 +28,8 @@
   "funding": "https://github.com/cheeriojs/cheerio?sponsor=1",
   "files": [
     "dist",
-    "!src"
+    "!src",
+    "!**/*.map"
   ],
   "type": "module",
   "sideEffects": false,
