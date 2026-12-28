@@ -151,9 +151,17 @@ function _getMatcher<P>(
 }
 
 /** Matcher that adds multiple elements for each entry in the input. */
-const _matcher = _getMatcher((fn: (elem: AnyNode) => Element[], elems) =>
-  elems.toArray().flatMap((elem) => fn(elem)),
-);
+const _matcher = _getMatcher((fn: (elem: AnyNode) => Element[], elems) => {
+  const matched: Element[] = [];
+  for (let i = 0; i < elems.length; i++) {
+    const elem = elems[i];
+    // Skip holes in the selection, as `flatMap` did.
+    if (elem === undefined && !(i in elems)) continue;
+    const elemMatches = fn(elem);
+    for (const match of elemMatches) matched.push(match);
+  }
+  return matched;
+});
 
 /** Matcher that adds at most one element for each entry in the input. */
 const _singleMatcher = _getMatcher(
