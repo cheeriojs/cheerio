@@ -1109,7 +1109,7 @@ export function index<T extends AnyNode>(
   selectorOrNeedle?: string | Cheerio<AnyNode> | AnyNode,
 ): number {
   if (selectorOrNeedle == null) {
-    const [first] = this;
+    const first = this[0];
     const parentNode = first?.parent;
 
     /*
