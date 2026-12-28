@@ -2,6 +2,7 @@ import { type AnyNode, type Element, isTag } from 'domhandler';
 
 import type { Cheerio } from '../cheerio.js';
 import { domEach } from '../utils.js';
+import { setOwnValue } from './own-property.js';
 
 /**
  * Get the value of a style property for the first element in the set of matched
@@ -188,19 +189,7 @@ function getCss(
     for (const item of prop) {
       // Callers without types may pass numbers.
       const value = styles[foldName(String(item))];
-      if (value != null) {
-        if (item === '__proto__') {
-          // A plain write to `__proto__` would set the prototype.
-          Object.defineProperty(newStyles, item, {
-            value,
-            enumerable: true,
-            writable: true,
-            configurable: true,
-          });
-        } else {
-          newStyles[item] = value;
-        }
-      }
+      if (value != null) setOwnValue(newStyles, item, value);
     }
     return newStyles;
   }

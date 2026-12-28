@@ -8,12 +8,16 @@ import { type AnyNode, type Element, isDocument, isTag } from 'domhandler';
 import { innerText, textContent } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
-import { htmlUri } from '../constants.js';
+import { asciiUppercase, htmlUri } from '../constants.js';
 import { text } from '../static.js';
-import { camelCase, cssCase, domEach } from '../utils.js';
+import { domEach } from '../utils.js';
+import { setOwnValue } from './own-property.js';
 
-const rspace = /\s+/;
+/** Class names are separated by ASCII whitespace only, as in HTML. */
+const rspace = /[\t\n\f\r ]+/;
 const dataAttrPrefix = 'data-';
+/** In `dataset` keys, a hyphen followed by an ASCII lowercase letter. */
+const rdashAlpha = /-([a-z])/g;
 
 // Attributes that are booleans
 const rboolean =
@@ -382,11 +386,12 @@ export function prop<T extends AnyNode>(
  * @example
  *
  * ```js
- * $('input[type="checkbox"]').prop('checked');
+ * const checkbox = $('<input type="checkbox">');
+ * checkbox.prop('checked');
  * //=> false
  *
- * $('input[type="checkbox"]').prop('checked', true).val();
- * //=> ok
+ * checkbox.prop('checked', true).val();
+ * //=> on
  * ```
  *
  * @param name - Name of the property.
@@ -671,9 +676,19 @@ function setData(
 ) {
   elem.data ??= {};
 
-  if (typeof name === 'object') Object.assign(elem.data, name);
-  else if (typeof name === 'string' && value !== undefined) {
-    elem.data[name] = value;
+  if (typeof name === 'object') {
+    if (Object.hasOwn(name, '__proto__')) {
+      // `Object.assign()` would replace the prototype.
+      for (const key of Reflect.ownKeys(name) as string[]) {
+        if (Object.prototype.propertyIsEnumerable.call(name, key)) {
+          setOwnValue(elem.data, key, name[key]);
+        }
+      }
+    } else {
+      Object.assign(elem.data, name);
+    }
+  } else if (typeof name === 'string' && value !== undefined) {
+    setOwnValue(elem.data, name, value);
   }
 }
 
@@ -694,10 +709,14 @@ function readAllData(el: DataElement): unknown {
       continue;
     }
 
-    const jsName = camelCase(domName.slice(dataAttrPrefix.length));
+    const jsName = domName
+      .slice(dataAttrPrefix.length)
+      .replace(rdashAlpha, (_, letter: string) => letter.toUpperCase());
 
     if (!Object.hasOwn(data, jsName)) {
-      data[jsName] = parseDataValue(domValue);
+      // `data-__proto__` gives the key `__proto__`, which a browser's `dataset`
+      // also has as an own enumerable property.
+      setOwnValue(data, jsName, parseDataValue(domValue));
     }
   }
 
@@ -714,7 +733,10 @@ function readAllData(el: DataElement): unknown {
  * @returns The data attribute's value.
  */
 function readData(el: DataElement, name: string): unknown {
-  const domName = dataAttrPrefix + cssCase(name);
+  // The reverse of `readAllData()`: only ASCII capitals stand for a hyphen.
+  const domName =
+    dataAttrPrefix +
+    name.replace(asciiUppercase, (letter) => `-${letter.toLowerCase()}`);
   const data = (el.data ??= {});
 
   if (Object.hasOwn(data, name)) {
@@ -722,8 +744,9 @@ function readData(el: DataElement, name: string): unknown {
   }
 
   if (Object.hasOwn(el.attribs, domName)) {
-    data[name] = parseDataValue(el.attribs[domName]);
-    return data[name];
+    const value = parseDataValue(el.attribs[domName]);
+    setOwnValue(data, name, value);
+    return value;
   }
 
   return;
@@ -845,8 +868,7 @@ export function data<T extends AnyNode>(
   if (name != null && (typeof name === 'object' || value !== undefined)) {
     return domEach(this, (el) => {
       if (isTag(el)) {
-        if (typeof name === 'object') setData(el, name);
-        else setData(el, name, value);
+        setData(el, name, value);
       }
     });
   }
@@ -867,6 +889,36 @@ export function data<T extends AnyNode>(
 }
 
 /**
+ * Checks whether `val()` can write to every node with a single setter call.
+ * Textareas share the text setter; inputs, buttons and options share the
+ * attribute setter.
+ *
+ * @param nodes - Nodes to check; the list may have holes.
+ * @returns Whether all nodes are controls with the same setter.
+ */
+function shareValueSetter(nodes: ArrayLike<AnyNode | undefined>): boolean {
+  const first = nodes[0];
+  const textareas = first && isTag(first) && first.name === 'textarea';
+
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    if (
+      !node ||
+      !isTag(node) ||
+      (textareas
+        ? node.name !== 'textarea'
+        : node.name !== 'input' &&
+          node.name !== 'button' &&
+          node.name !== 'option')
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
  * Method for getting the value of the first element in the matched set (input,
  * select, or textarea). Note: Support for `map`, and `function` has not been
  * added yet.
@@ -875,7 +927,7 @@ export function data<T extends AnyNode>(
  * @example
  *
  * ```js
- * $('input[type="text"]').val();
+ * $('<input type="text" value="input_text">').val();
  * //=> input_text
  * ```
  *
@@ -893,8 +945,8 @@ export function val<T extends AnyNode>(
  * @example
  *
  * ```js
- * $('input[type="text"]').val('test').prop('outerHTML');
- * //=> <input type="text" value="test"/>
+ * $('<input type="text">').val('test').prop('outerHTML');
+ * //=> <input type="text" value="test">
  * ```
  *
  * @param value - The new value.
@@ -910,6 +962,19 @@ export function val<T extends AnyNode>(
   value?: string | string[],
 ): string | string[] | Cheerio<T> | undefined {
   const querying = arguments.length === 0;
+  /*
+   * Strings and arrays get each control's own setter; other values, such as
+   * functions, go to the first node's setter as a whole.
+   */
+  if (
+    (typeof value === 'string' || Array.isArray(value)) &&
+    this.length > 1 &&
+    !shareValueSetter(this)
+  ) {
+    return domEach(this, (element) => {
+      if (element && isTag(element)) this._make(element).val(value);
+    });
+  }
   const element = this[0];
 
   if (!(element && isTag(element))) return querying ? undefined : this;
@@ -980,6 +1045,24 @@ function removeAttribute(elem: Element, name: string) {
 }
 
 /**
+ * Removes ASCII whitespace from both ends. Unlike `trim()`, this keeps a
+ * non-breaking space, which can be part of a class name.
+ *
+ * @param str - String to trim.
+ * @returns The trimmed string.
+ */
+function trimAscii(str: string): string {
+  // Most names need no trimming.
+  if (str.charCodeAt(0) > 32 && str.charCodeAt(str.length - 1) > 32) return str;
+
+  let start = 0;
+  let end = str.length;
+  while (start < end && rspace.test(str[start])) start++;
+  while (start < end && rspace.test(str[end - 1])) end--;
+  return str.slice(start, end);
+}
+
+/**
  * Splits a space-separated list of names to individual names.
  *
  * @category Attributes
@@ -987,7 +1070,7 @@ function removeAttribute(elem: Element, name: string) {
  * @returns - Split names.
  */
 function splitNames(names?: string): string[] {
-  return names ? names.trim().split(rspace) : [];
+  return names ? trimAscii(names).split(rspace) : [];
 }
 
 /**
@@ -1155,9 +1238,17 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
         if (!setClass.includes(` ${appendClass}`)) setClass += appendClass;
       }
 
-      setAttr(el, 'class', setClass.trim());
+      // If `trim()` removes only the padding, there is nothing left to trim.
+      const trimmed = setClass.trim();
+      setAttr(
+        el,
+        'class',
+        trimmed.length === setClass.length - 2
+          ? trimmed
+          : trimAscii(setClass.slice(1, -1)),
+      );
     } else {
-      setAttr(el, 'class', classNames.join(' ').trim());
+      setAttr(el, 'class', trimAscii(classNames.join(' ')));
     }
   }
 
@@ -1205,8 +1296,8 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
   }
 
   const classes = splitClassNames(name);
-  const numClasses = classes.length;
   const removeAll = arguments.length === 0;
+  if (!removeAll && classes.length === 0) return this;
 
   return domEach(this, (el) => {
     if (!isTag(el)) return;
@@ -1216,23 +1307,12 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
       el.attribs['class'] = '';
     } else {
       const elClasses = splitNames(el.attribs['class']);
-      let changed = false;
-
-      for (let j = 0; j < numClasses; j++) {
-        const index = elClasses.indexOf(classes[j]);
-
-        if (index !== -1) {
-          elClasses.splice(index, 1);
-          changed = true;
-
-          /*
-           * We have to do another pass to ensure that there are not duplicate
-           * classes listed
-           */
-          j--;
-        }
+      let kept = 0;
+      for (const className of elClasses) {
+        if (!classes.includes(className)) elClasses[kept++] = className;
       }
-      if (changed) {
+      if (kept !== elClasses.length) {
+        elClasses.length = kept;
         el.attribs['class'] = elClasses.join(' ');
       }
     }
@@ -1248,11 +1328,11 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
  * @example
  *
  * ```js
- * $('.apple.green').toggleClass('fruit green red').prop('outerHTML');
- * //=> <li class="apple fruit red">Apple</li>
+ * $('.apple').toggleClass('apple fruit').prop('outerHTML');
+ * //=> <li class="fruit">Apple</li>
  *
- * $('.apple.green').toggleClass('fruit green red', true).prop('outerHTML');
- * //=> <li class="apple green fruit red">Apple</li>
+ * $('.orange').toggleClass('orange fruit', true).prop('outerHTML');
+ * //=> <li class="orange fruit">Orange</li>
  * ```
  *
  * @param value - Name of the class, an array of class names, or a function returning either.
