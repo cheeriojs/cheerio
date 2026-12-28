@@ -1,5 +1,5 @@
-import type { Element } from 'domhandler';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Element } from 'domhandler';
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import {
   cheerio,
@@ -143,6 +143,18 @@ describe('$(...)', () => {
       });
       const attrs = $fruits.attr();
       expect(attrs).toHaveProperty('id', 'ninja');
+    });
+
+    it('(key, function) : should leave the attribute unchanged when the function returns undefined', () => {
+      const $links = load('<a href="/a"></a><a href="//b.c"></a><a></a>')('a');
+      $links.attr('href', (_, href) =>
+        href === '/a' ? `http://a.b${href}` : undefined,
+      );
+      expect($links.map((_, el) => $.html(el)).get()).toEqual([
+        '<a href="http://a.b/a"></a>',
+        '<a href="//b.c"></a>',
+        '<a></a>',
+      ]);
     });
 
     it('(key, function) : should ignore text nodes', () => {
@@ -357,6 +369,19 @@ describe('$(...)', () => {
       expect($pear.attr('autofocus')).toBeUndefined();
       expect($pear.attr('style')).toBe('color:blue');
     });
+
+    it.each([1, 2])(
+      '(map) : should leave attributes with undefined values unchanged on %i element(s)',
+      (count) => {
+        const $items = $('li').slice(0, count).attr('title', 'fruit');
+        $items.attr({ title: undefined, lang: undefined, id: 'set' });
+        for (const el of $items) {
+          expect($(el).attr('title')).toBe('fruit');
+          expect($(el).attr('lang')).toBeUndefined();
+          expect($(el).attr('id')).toBe('set');
+        }
+      },
+    );
 
     it('(chaining) setting value and calling attr returns result', () => {
       const pearAttr = $('.pear').attr('foo', 'bar').attr('foo');
@@ -614,6 +639,62 @@ describe('$(...)', () => {
         return false;
       });
       expect(checkbox.prop('checked')).toBe(false);
+    });
+
+    it('(key, function) : should pass the current value with the property type', () => {
+      const img = $('<img src="a.png">');
+      img.prop('attribs', (_, attribs) => {
+        expectTypeOf(attribs).toEqualTypeOf<Record<string, string>>();
+        return { ...attribs, alt: 'A' };
+      });
+      expect(img.attr('alt')).toBe('A');
+    });
+
+    it('(key, function) : should pass the attribute value for `name` and `type`', () => {
+      const input = $('<input type="checkbox">');
+      input.prop('name', (_, name) => {
+        expectTypeOf(name).toEqualTypeOf<string | undefined>();
+        return name ?? 'unnamed';
+      });
+      input.prop('type', (_, type) => {
+        expectTypeOf(type).toEqualTypeOf<string | undefined>();
+        return type === 'checkbox' ? 'radio' : 'text';
+      });
+      expect(input.attr('name')).toBe('unnamed');
+      expect(input.attr('type')).toBe('radio');
+    });
+
+    it('(key, function) : should pass an XML `sourceCodeLocation` attribute', () => {
+      const $xml = load('<item sourceCodeLocation="caption"/>', { xml: true });
+      $xml('item').prop('sourceCodeLocation', (_, value) => {
+        expectTypeOf(value).toEqualTypeOf<
+          Element['sourceCodeLocation'] | string
+        >();
+        expect(value).toBe('caption');
+        return value;
+      });
+    });
+
+    it('(key, function) : should pass XML attributes for missing fields on a supplied element', () => {
+      type CurrentValue = Record<string, string> | string | undefined;
+      const el = new Element('item', {
+        'x-attribsNamespace': 'a',
+        'x-attribsPrefix': 'b',
+      });
+      delete el['x-attribsNamespace'];
+      delete el['x-attribsPrefix'];
+      const item = load(el, { xml: true })('item');
+      expect.assertions(2);
+      item.prop('x-attribsNamespace', (_, value) => {
+        expectTypeOf(value).toEqualTypeOf<CurrentValue>();
+        expect(value).toBe('a');
+        return value;
+      });
+      item.prop('x-attribsPrefix', (_, value) => {
+        expectTypeOf(value).toEqualTypeOf<CurrentValue>();
+        expect(value).toBe('b');
+        return value;
+      });
     });
 
     it('(key, value) : should support chaining after setting props', () => {
@@ -1231,6 +1312,21 @@ describe('$(...)', () => {
     });
   });
 
+  describe('class separators', () => {
+    it.each(['\v', '\u{A0}'])('should not split a class name on %j', (ch) => {
+      expect(load(`<p class="a${ch}b"></p>`)('p').hasClass('b')).toBe(false);
+    });
+
+    it('should keep a non-breaking space at either end of a class name', () => {
+      const $p = load('<p class="\u{A0}a"></p><p></p>')('p');
+
+      $p.removeClass('a').addClass('b\u{A0}');
+
+      expect($p.eq(0).attr('class')).toBe('\u{A0}a b\u{A0}');
+      expect($p.eq(1).attr('class')).toBe('b\u{A0}');
+    });
+  });
+
   describe('.addClass', () => {
     let $: CheerioAPI;
 
@@ -1305,6 +1401,19 @@ describe('$(...)', () => {
       expect($fruits.eq(2).hasClass('orange')).toBe(true);
       expect($fruits.eq(3).hasClass('pear')).toBe(true);
     });
+
+    it('([class, class]) : should add classes from an array', () => {
+      $('.apple').addClass(['fruit', 'red tasty', 'fruit', '']);
+      expect($('.apple').attr('class')).toBe('apple fruit red tasty');
+
+      const $div = cheerio('<div>').addClass([' ']).addClass([]);
+      expect($div.attr('class')).toBeUndefined();
+    });
+
+    it('(fn) : should add classes from an array returned by the function', () => {
+      $('.apple').addClass(() => ['fruit', 'red']);
+      expect($('.apple').attr('class')).toBe('apple fruit red');
+    });
   });
 
   describe('.removeClass', () => {
@@ -1329,6 +1438,7 @@ describe('$(...)', () => {
     it('(invalid class) : should not remove anything', () => {
       $('.pear').removeClass('fruit');
       expect($('.pear').hasClass('pear')).toBe(true);
+      expect(withClass('a  b').removeClass('c').attr('class')).toBe('a  b');
     });
 
     it('(no class attribute) : should not throw an exception', () => {
@@ -1395,6 +1505,35 @@ describe('$(...)', () => {
       expect($div.removeClass('x').hasClass('x')).toBe(false);
     });
 
+    it('(class) : should remove many occurrences in linear time', () => {
+      const n = 2000;
+      const $div = cheerio(`<div class="${'a b '.repeat(n)}"></div>`);
+      const proto = Array.prototype as unknown as Record<
+        'filter' | 'includes' | 'indexOf' | 'splice',
+        (...args: unknown[]) => unknown
+      >;
+      // Elements that array scans and splices pass over.
+      let work = 0;
+      const keys = ['filter', 'includes', 'indexOf', 'splice'] as const;
+      const spies = keys.map((key) => {
+        const original = proto[key];
+        return vi.spyOn(proto, key).mockImplementation(function (
+          this: unknown[],
+          ...args
+        ) {
+          work += this.length;
+          return original.apply(this, args);
+        });
+      });
+      try {
+        $div.removeClass('b');
+      } finally {
+        for (const spy of spies) spy.mockRestore();
+      }
+      expect($div.attr('class')).toBe('a '.repeat(n).trim());
+      expect(work).toBeLessThan(n * 10);
+    });
+
     it('(fn) : should remove classes returned from the function', () => {
       const $fruits = $('#fruits').children();
       const args: [number, string][] = [];
@@ -1440,6 +1579,22 @@ describe('$(...)', () => {
       expect($text('body').html()).toBe(
         '<a class="">1</a>TEXT<b class="">2</b>',
       );
+    });
+
+    it('([class, class]) : should remove classes from an array', () => {
+      $('.apple').addClass('fruit red tasty');
+      $('.apple').removeClass(['apple', 'red tasty']);
+      expect($('.fruit').attr('class')).toBe('fruit');
+
+      // Empty array differs from no argument, which removes every class.
+      $('.fruit').removeClass([]);
+      expect($('.fruit').attr('class')).toBe('fruit');
+    });
+
+    it('(fn) : should remove classes from an array returned by the function', () => {
+      $('.apple').addClass('fruit red');
+      $('.apple').removeClass(() => ['apple', 'red']);
+      expect($('.fruit').attr('class')).toBe('fruit');
     });
   });
 
@@ -1558,6 +1713,23 @@ describe('$(...)', () => {
       );
     });
 
+    it('([class, class]) : should toggle classes from an array', () => {
+      $('.apple').addClass('fruit');
+      $('.apple').toggleClass(['apple', 'red']);
+      expect($('.fruit').attr('class')).toBe('fruit red');
+
+      $('.fruit').toggleClass(['fruit', 'tasty'], true);
+      expect($('.fruit').attr('class')).toBe('fruit red tasty');
+
+      const $div = cheerio('<div>').toggleClass([' ']).toggleClass([]);
+      expect($div.attr('class')).toBeUndefined();
+    });
+
+    it('(fn) : should toggle classes from an array returned by the function', () => {
+      $('.apple').toggleClass(() => ['apple', 'red']);
+      expect($('.red').attr('class')).toBe('red');
+    });
+
     it('(invalid) : should be a no-op for invalid inputs', () => {
       const original = $('.apple');
       const testAgainst = original.attr('class');
@@ -1568,6 +1740,14 @@ describe('$(...)', () => {
           original.toggleClass(value as never).attr('class'),
         ).toStrictEqual(testAgainst);
       }
+    });
+
+    it('(class) : should remove every occurrence of a duplicated class', () => {
+      const $p = load('<p class="a b a c"></p>')('p');
+
+      $p.toggleClass('a');
+
+      expect($p.attr('class')).toBe('b c');
     });
   });
 });

@@ -5,11 +5,12 @@ import { defineConfig, type OxlintConfig } from 'oxlint';
 /**
  * Rules turned off (each group says why they do not fit this code).
  *
- * @param rules The names of the rules.
+ * @param rules - The names of the rules.
  * @returns The rules, each turned off.
  */
-const off = (...rules: string[]): Record<string, 'off'> =>
-  Object.fromEntries(rules.map((rule) => [rule, 'off']));
+function off(...rules: string[]): Record<string, 'off'> {
+  return Object.fromEntries(rules.map((rule) => [rule, 'off']));
+}
 
 const { dependencies } = JSON.parse(
   readFileSync(new URL('package.json', import.meta.url), 'utf8'),
@@ -41,7 +42,13 @@ const config: OxlintConfig = defineConfig({
   rules: {
     eqeqeq: ['error', 'smart'],
     'one-var': ['error', 'never'],
-    'func-style': ['error', 'declaration', { allowArrowFunctions: true }],
+    'func-style': ['error', 'declaration', { allowTypeAnnotation: true }],
+    // In a module, a function declared in a block is scoped to that block.
+    'no-inner-declarations': [
+      'error',
+      'functions',
+      { blockScopedFunctions: 'allow' },
+    ],
     'prefer-arrow-callback': ['error', { allowNamedFunctions: true }],
     'prefer-destructuring': ['error', { object: true, array: false }],
     'capitalized-comments': [
@@ -208,6 +215,13 @@ const config: OxlintConfig = defineConfig({
       'vitest/prefer-expect-type-of',
       'vitest/prefer-lowercase-title',
       'vitest/padding-around-test-blocks',
+      'vitest/padding-around-all',
+      'vitest/padding-around-describe-blocks',
+      'vitest/padding-around-before-all-blocks',
+      'vitest/padding-around-after-all-blocks',
+      'vitest/padding-around-before-each-blocks',
+      'vitest/padding-around-after-each-blocks',
+      'vitest/padding-around-expect-groups',
       'vitest/no-hooks',
       'vitest/no-conditional-tests',
     ),
@@ -306,6 +320,11 @@ const config: OxlintConfig = defineConfig({
       // The class in cheerio.ts installs instance methods.
       // The loader in load.ts installs helpers on the querying function.
       rules: off('oxc/no-this-in-exported-function'),
+    },
+    {
+      files: ['src/api/traversing.ts', 'src/api/traversing.spec.ts'],
+      // Cheerio-select 2 types nodes with domhandler 5's classes. They match ours structurally.
+      rules: off('typescript/no-unsafe-class-instance-assignment'),
     },
     {
       files: ['website/**/*.mjs'],

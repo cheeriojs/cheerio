@@ -12,7 +12,8 @@ import { htmlUri } from '../constants.js';
 import { text } from '../static.js';
 import { camelCase, cssCase, domEach } from '../utils.js';
 
-const rspace = /\s+/;
+/** Class names are separated by ASCII whitespace only, as in HTML. */
+const rspace = /[\t\n\f\r ]+/;
 const dataAttrPrefix = 'data-';
 
 // Attributes that are booleans
@@ -44,7 +45,12 @@ type AttrMap = Record<
   string,
   | string
   | null
-  | ((this: Element, i: number, attrib: string | undefined) => string | null)
+  | undefined
+  | ((
+      this: Element,
+      i: number,
+      attrib: string | undefined,
+    ) => string | null | undefined)
 >;
 
 /**
@@ -125,9 +131,11 @@ function getAttr(
 function setAttr(
   el: Element,
   name: string,
-  value: string | null,
+  value: string | null | undefined,
   isValidName = true,
 ) {
+  // As in jQuery, `undefined` leaves the attribute unchanged.
+  if (value === undefined) return;
   if (value === null) {
     removeAttribute(el, name);
   } else if (isValidName) {
@@ -176,7 +184,8 @@ export function attr<T extends AnyNode>(
 /**
  * Method for setting attributes. Sets the attribute value for all elements in
  * the matched set. If you set an attribute's value to `null`, you remove that
- * attribute. You may also pass a `map` and `function`.
+ * attribute. You may also pass a `map` and `function`. If the function returns
+ * `undefined`, the attribute is left unchanged.
  *
  * @category Attributes
  * @example
@@ -197,7 +206,7 @@ export function attr<T extends AnyNode>(
   value?:
     | string
     | null
-    | ((this: Element, i: number, attrib: string) => string | null),
+    | ((this: Element, i: number, attrib: string) => string | null | undefined),
 ): Cheerio<T>;
 /**
  * Method for setting multiple attributes at once. Sets the attribute value for
@@ -226,7 +235,7 @@ export function attr<T extends AnyNode>(
   value?:
     | string
     | null
-    | ((this: Element, i: number, attrib: string) => string | null),
+    | ((this: Element, i: number, attrib: string) => string | null | undefined),
 ): string | Cheerio<T> | undefined | Record<string, string> {
   // Set the value (with attr map support)
   if (typeof name === 'object' || value !== undefined) {
@@ -380,7 +389,9 @@ interface StyleProp {
 /**
  * Get a string representation of the element.
  *
- * @param name Name of the property.
+ * @param name - Name of the property.
+ * @returns The first node's text or HTML, `null` if it has no HTML, or
+ *   `undefined` for an empty selection.
  */
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
@@ -463,7 +474,19 @@ export function prop<T extends AnyNode, K extends keyof Element>(
   name: K,
   value:
     | Element[K]
-    | ((this: Element, i: number, prop: K) => Element[keyof Element]),
+    | ((
+        this: Element,
+        i: number,
+        /*
+         * `name` and `type` are read from the attributes, not the element.
+         * A missing optional property also falls back to the attribute.
+         */
+        prop: K extends 'name' | 'type'
+          ? string | undefined
+          : Element extends Record<K, unknown>
+            ? Element[K]
+            : Element[K] | string,
+      ) => Element[keyof Element]),
 ): Cheerio<T>;
 /**
  * Set multiple properties of an element.
@@ -563,7 +586,6 @@ export function prop<T extends AnyNode>(
         const prop = el.attribs?.[name];
 
         if (
-          typeof URL !== 'undefined' &&
           (name === 'href' ? hrefTags : srcTags).has(el.tagName) &&
           prop !== undefined &&
           this.options.baseURI
@@ -1014,6 +1036,24 @@ function removeAttribute(elem: Element, name: string) {
 }
 
 /**
+ * Removes ASCII whitespace from both ends. Unlike `trim()`, this keeps a
+ * non-breaking space, which can be part of a class name.
+ *
+ * @param str - String to trim.
+ * @returns The trimmed string.
+ */
+function trimAscii(str: string): string {
+  // Most names need no trimming.
+  if (str.charCodeAt(0) > 32 && str.charCodeAt(str.length - 1) > 32) return str;
+
+  let start = 0;
+  let end = str.length;
+  while (start < end && rspace.test(str[start])) start++;
+  while (start < end && rspace.test(str[end - 1])) end--;
+  return str.slice(start, end);
+}
+
+/**
  * Splits a space-separated list of names to individual names.
  *
  * @category Attributes
@@ -1021,7 +1061,20 @@ function removeAttribute(elem: Element, name: string) {
  * @returns - Split names.
  */
 function splitNames(names?: string): string[] {
-  return names ? names.trim().split(rspace) : [];
+  return names ? trimAscii(names).split(rspace) : [];
+}
+
+/**
+ * Splits class names given as a string or an array. Array entries that hold no
+ * name are skipped.
+ *
+ * @category Attributes
+ * @param names - Class names to split.
+ * @returns - Split names.
+ */
+function splitClassNames(names?: string | string[]): string[] {
+  if (Array.isArray(names)) return names.flatMap(splitNames).filter(Boolean);
+  return splitNames(names);
 }
 
 /**
@@ -1121,7 +1174,7 @@ export function hasClass<T extends AnyNode>(
  * //=> <li class="apple fruit red">Apple</li>
  * ```
  *
- * @param value - Name of new class.
+ * @param value - Name of new class, an array of class names, or a function returning either.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/addClass/}
  */
@@ -1129,7 +1182,12 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
   this: R,
   value?:
     | string
-    | ((this: Element, i: number, className: string) => string | undefined),
+    | string[]
+    | ((
+        this: Element,
+        i: number,
+        className: string,
+      ) => string | string[] | undefined),
 ): R {
   // Support functions
   if (typeof value === 'function') {
@@ -1143,10 +1201,15 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  // Return if no value or not a string or function
-  if (!value || typeof value !== 'string') return this;
+  // Return if no value or not a string, array or function
+  if (!value || (typeof value !== 'string' && !Array.isArray(value))) {
+    return this;
+  }
 
-  const classNames = value.split(rspace);
+  const classNames = Array.isArray(value)
+    ? splitClassNames(value)
+    : value.split(rspace);
+  if (classNames.length === 0) return this;
   const numElements = this.length;
 
   for (let i = 0; i < numElements; i++) {
@@ -1166,9 +1229,17 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
         if (!setClass.includes(` ${appendClass}`)) setClass += appendClass;
       }
 
-      setAttr(el, 'class', setClass.trim());
+      // If `trim()` removes only the padding, there is nothing left to trim.
+      const trimmed = setClass.trim();
+      setAttr(
+        el,
+        'class',
+        trimmed.length === setClass.length - 2
+          ? trimmed
+          : trimAscii(setClass.slice(1, -1)),
+      );
     } else {
-      setAttr(el, 'class', classNames.join(' ').trim());
+      setAttr(el, 'class', trimAscii(classNames.join(' ')));
     }
   }
 
@@ -1191,7 +1262,7 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
  * //=> <li class="">Apple</li>
  * ```
  *
- * @param name - Name of the class. If not specified, removes all elements.
+ * @param name - Name of the class, an array of class names, or a function returning either. If not specified, removes all classes.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/removeClass/}
  */
@@ -1199,7 +1270,12 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
   this: R,
   name?:
     | string
-    | ((this: Element, i: number, className: string) => string | undefined),
+    | string[]
+    | ((
+        this: Element,
+        i: number,
+        className: string,
+      ) => string | string[] | undefined),
 ): R {
   // Handle if value is a function
   if (typeof name === 'function') {
@@ -1210,9 +1286,9 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  const classes = splitNames(name);
-  const numClasses = classes.length;
+  const classes = splitClassNames(name);
   const removeAll = arguments.length === 0;
+  if (!removeAll && classes.length === 0) return this;
 
   return domEach(this, (el) => {
     if (!isTag(el)) return;
@@ -1222,23 +1298,12 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
       el.attribs['class'] = '';
     } else {
       const elClasses = splitNames(el.attribs['class']);
-      let changed = false;
-
-      for (let j = 0; j < numClasses; j++) {
-        const index = elClasses.indexOf(classes[j]);
-
-        if (index !== -1) {
-          elClasses.splice(index, 1);
-          changed = true;
-
-          /*
-           * We have to do another pass to ensure that there are not duplicate
-           * classes listed
-           */
-          j--;
-        }
+      let kept = 0;
+      for (const className of elClasses) {
+        if (!classes.includes(className)) elClasses[kept++] = className;
       }
-      if (changed) {
+      if (kept !== elClasses.length) {
+        elClasses.length = kept;
         el.attribs['class'] = elClasses.join(' ');
       }
     }
@@ -1261,7 +1326,7 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
  * //=> <li class="apple green fruit red">Apple</li>
  * ```
  *
- * @param value - Name of the class. Can also be a function.
+ * @param value - Name of the class, an array of class names, or a function returning either.
  * @param stateVal - If specified the state of the class.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/toggleClass/}
@@ -1270,12 +1335,13 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
   this: R,
   value?:
     | string
+    | string[]
     | ((
         this: Element,
         i: number,
         className: string,
         stateVal?: boolean,
-      ) => string),
+      ) => string | string[] | undefined),
   stateVal?: boolean,
 ): R {
   // Support functions
@@ -1291,10 +1357,15 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
     });
   }
 
-  // Return if no value or not a string or function
-  if (!value || typeof value !== 'string') return this;
+  // Return if no value or not a string, array or function
+  if (!value || (typeof value !== 'string' && !Array.isArray(value))) {
+    return this;
+  }
 
-  const classNames = value.split(rspace);
+  const classNames = Array.isArray(value)
+    ? splitClassNames(value)
+    : value.split(rspace);
+  if (classNames.length === 0) return this;
   const numClasses = classNames.length;
   const state = typeof stateVal === 'boolean' ? (stateVal ? 1 : -1) : 0;
   const numElements = this.length;
@@ -1315,8 +1386,14 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
       if (state >= 0 && index === -1) {
         elementClasses.push(classNames[j]);
       } else if (state <= 0 && index !== -1) {
-        // Otherwise remove but only if the item exists
-        elementClasses.splice(index, 1);
+        // Otherwise remove every copy, keeping the other classes in order
+        let kept = index;
+        for (let k = index + 1; k < elementClasses.length; k++) {
+          if (elementClasses[k] !== classNames[j]) {
+            elementClasses[kept++] = elementClasses[k];
+          }
+        }
+        elementClasses.length = kept;
       }
     }
 

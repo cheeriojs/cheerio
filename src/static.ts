@@ -10,6 +10,7 @@ import {
   type InternalOptions,
 } from './options.js';
 import type { BasicAcceptedElems } from './types.js';
+import { isCheerio } from './utils.js';
 
 /**
  * Helper function to render a DOM.
@@ -83,6 +84,14 @@ export function html(
    */
   const toRender = isOptions(dom) ? ((options = dom), undefined) : dom;
 
+  // A selection keeps its own renderer; the options apply on top of its own.
+  if (this && options && isCheerio<AnyNode>(toRender)) {
+    return toRender._render(
+      toRender,
+      flattenOptions(options, toRender.options),
+    );
+  }
+
   /*
    * Sometimes `$.html()` is used without preloading html,
    * so fallback non-existing options to the default ones.
@@ -103,9 +112,11 @@ export function xml(
   this: CheerioAPI,
   dom?: BasicAcceptedElems<AnyNode>,
 ): string {
-  const options = { ...this._options, xmlMode: true };
+  if (this && isCheerio<AnyNode>(dom)) {
+    return dom._render(dom, flattenOptions({ xml: true }, dom.options));
+  }
 
-  return render(this, dom, options);
+  return render(this, dom, { ...this?._options, xmlMode: true });
 }
 
 /**

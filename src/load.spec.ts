@@ -107,4 +107,10 @@ describe('.load', () => {
     const $html = load(Buffer.from(html));
     expect($html.html()).toBe(html);
   });
+
+  it('should parse a string as HTML with `xml: false` after loading XML', () => {
+    const $ = load('', { xml: true });
+    const $a = $('<a><br/><B/></a>', null, undefined, { xml: false });
+    expect($a.toString()).toBe('<a><br><b></b></a>');
+  });
 });
