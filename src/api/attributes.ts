@@ -57,6 +57,20 @@ type AttrMap = Record<
 >;
 
 /**
+ * Get the stored value that a callback gets. A clone's record inherits
+ * `constructor`, which is no attribute.
+ *
+ * @private
+ * @param el - The element to read.
+ * @param name - The name of the attribute.
+ * @returns The value, if the element has the attribute.
+ */
+function getOldAttr(el: Element, name: string): string | undefined {
+  const value: unknown = el.attribs[name];
+  return typeof value === 'string' ? value : undefined;
+}
+
+/**
  * Gets a node's attribute. For boolean attributes, it will return the value's
  * name should it be set.
  *
@@ -249,7 +263,8 @@ export function attr<T extends AnyNode>(
       const isValidName = isValidAttrName(name);
       return domEach(this, (el, i) => {
         if (isTag(el)) {
-          setAttr(el, name, value.call(el, i, el.attribs[name]), isValidName);
+          const old = getOldAttr(el, name) as string;
+          setAttr(el, name, value.call(el, i, old), isValidName);
         }
       });
     }
@@ -264,7 +279,7 @@ export function attr<T extends AnyNode>(
               el,
               objName,
               typeof objValue === 'function'
-                ? objValue.call(el, 0, el.attribs[objName])
+                ? objValue.call(el, 0, getOldAttr(el, objName))
                 : objValue,
               isValidAttrName(objName),
             );
@@ -292,7 +307,7 @@ export function attr<T extends AnyNode>(
             el,
             objName,
             typeof objValue === 'function'
-              ? objValue.call(el, i, el.attribs[objName])
+              ? objValue.call(el, i, getOldAttr(el, objName))
               : objValue,
             isValidNames[k],
           );

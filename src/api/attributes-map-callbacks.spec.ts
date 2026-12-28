@@ -33,6 +33,20 @@ describe('.attr(map) with function values', () => {
     $items.eq(1).attr({ title: (index, value) => `${value}+${index}` });
     expect($items.eq(1).attr('title')).toBe('none-1+0');
   });
+
+  it.each([1, 2])(
+    '(map) : an inherited name should have no old value (%i elements)',
+    (count) => {
+      const $items = load('<p></p><p></p>')('p').slice(0, count).clone();
+      const values: unknown[] = [];
+      function record(_index: number, value?: string): undefined {
+        values.push(value);
+      }
+      $items.attr({ constructor: record });
+      $items.attr('constructor', record);
+      expect(values).toStrictEqual(Array.from({ length: count * 2 }));
+    },
+  );
 });
 
 describe('.prop(map) with function values', () => {
