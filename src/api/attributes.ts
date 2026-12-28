@@ -666,11 +666,15 @@ interface DataElement extends Element {
  * are the same key.
  *
  * @private
- * @param name - The name passed to `.data()`.
+ * @param name - The name passed to `.data()`, or an attribute name without
+ *   `data-`.
  * @returns The key in the node's internal data store.
  */
 function getDataKey(name: string): string {
-  return name.replace(rdashAlpha, (_, letter: string) => letter.toUpperCase());
+  // Most keys have no hyphen; they skip the regex.
+  return name.includes('-')
+    ? name.replace(rdashAlpha, (_, letter: string) => letter.toUpperCase())
+    : name;
 }
 
 /**
@@ -689,10 +693,10 @@ function setData(
   elem.data ??= {};
 
   if (typeof name === 'object') {
-    for (const [key, val] of Object.entries(name)) {
-      setOwnValue(elem.data, getDataKey(key), val);
+    for (const key of Object.keys(name)) {
+      setOwnValue(elem.data, getDataKey(key), name[key]);
     }
-    // `Object.entries()` leaves out symbols.
+    // `Object.keys()` leaves out symbols.
     for (const key of Object.getOwnPropertySymbols(name)) {
       if (Object.prototype.propertyIsEnumerable.call(name, key)) {
         elem.data[key] = name[key];
