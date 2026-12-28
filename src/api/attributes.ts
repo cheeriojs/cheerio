@@ -1205,8 +1205,8 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
   }
 
   const classes = splitClassNames(name);
-  const numClasses = classes.length;
   const removeAll = arguments.length === 0;
+  if (!removeAll && classes.length === 0) return this;
 
   return domEach(this, (el) => {
     if (!isTag(el)) return;
@@ -1216,23 +1216,12 @@ export function removeClass<T extends AnyNode, R extends ArrayLike<T>>(
       el.attribs['class'] = '';
     } else {
       const elClasses = splitNames(el.attribs['class']);
-      let changed = false;
-
-      for (let j = 0; j < numClasses; j++) {
-        const index = elClasses.indexOf(classes[j]);
-
-        if (index !== -1) {
-          elClasses.splice(index, 1);
-          changed = true;
-
-          /*
-           * We have to do another pass to ensure that there are not duplicate
-           * classes listed
-           */
-          j--;
-        }
+      let kept = 0;
+      for (const className of elClasses) {
+        if (!classes.includes(className)) elClasses[kept++] = className;
       }
-      if (changed) {
+      if (kept !== elClasses.length) {
+        elClasses.length = kept;
         el.attribs['class'] = elClasses.join(' ');
       }
     }
