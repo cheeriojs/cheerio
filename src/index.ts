@@ -245,9 +245,11 @@ export async function fromURL(
     origin: urlObject.origin,
   };
 
+  // One connection per origin, so a redirect within an origin reuses it.
+  const agent = new Agent({ connections: 1 });
+
   const promise = new Promise<CheerioAPI>((resolve, reject) => {
-    // One connection per origin, so a redirect within an origin reuses it.
-    undiciStream = new Agent({ connections: 1 })
+    undiciStream = agent
       .compose(interceptors.redirect({ maxRedirections: 5 }))
       .stream(streamOptions, (res) => {
         if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -299,8 +301,11 @@ export async function fromURL(
       });
   });
 
-  // Let's make sure the request is completed before returning the promise.
-  await undiciStream;
-
-  return promise;
+  try {
+    // Let's make sure the request is completed before returning the promise.
+    await undiciStream;
+    return await promise;
+  } finally {
+    await agent.close();
+  }
 }

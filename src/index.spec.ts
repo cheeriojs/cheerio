@@ -1,7 +1,8 @@
 import { createServer, type RequestListener } from 'node:http';
+import type { Socket } from 'node:net';
 import { Writable } from 'node:stream';
 
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import * as cheerio from './index.js';
 
@@ -236,6 +237,28 @@ describe('fromURL', () => {
     expect($('p').text()).toBe('target origin');
     expect($('a').prop('href')).toBe(
       `http://localhost:${targetPort}/final/page`,
+    );
+  });
+
+  it('should close its connections when it is done', async () => {
+    const sockets: Socket[] = [];
+    const targetPort = await createTestServer('text/html', '', (req, res) => {
+      sockets.push(req.socket);
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(TEST_HTML);
+    });
+    const originPort = await createTestServer('text/html', '', (req, res) => {
+      sockets.push(req.socket);
+      res.writeHead(302, { Location: `http://localhost:${targetPort}/` });
+      res.end();
+    });
+
+    await cheerio.fromURL(`http://localhost:${originPort}`);
+
+    expect(sockets).toHaveLength(2);
+    // An idle connection would stay open for several seconds.
+    await vi.waitFor(() =>
+      expect(sockets.every((socket) => socket.destroyed)).toBe(true),
     );
   });
 
