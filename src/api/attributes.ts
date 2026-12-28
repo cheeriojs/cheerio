@@ -117,9 +117,11 @@ function getAttr(
 function setAttr(
   el: Element,
   name: string,
-  value: string | null,
+  value: string | null | undefined,
   isValidName = true,
 ) {
+  // As in jQuery, `undefined` leaves the attribute unchanged.
+  if (value === undefined) return;
   if (value === null) {
     removeAttribute(el, name);
   } else if (isValidName) {
@@ -168,7 +170,8 @@ export function attr<T extends AnyNode>(
 /**
  * Method for setting attributes. Sets the attribute value for all elements in
  * the matched set. If you set an attribute's value to `null`, you remove that
- * attribute. You may also pass a `map` and `function`.
+ * attribute. You may also pass a `map` and `function`. If the function returns
+ * `undefined`, the attribute is left unchanged.
  *
  * @category Attributes
  * @example
@@ -189,7 +192,7 @@ export function attr<T extends AnyNode>(
   value?:
     | string
     | null
-    | ((this: Element, i: number, attrib: string) => string | null),
+    | ((this: Element, i: number, attrib: string) => string | null | undefined),
 ): Cheerio<T>;
 /**
  * Method for setting multiple attributes at once. Sets the attribute value for
@@ -210,15 +213,15 @@ export function attr<T extends AnyNode>(
  */
 export function attr<T extends AnyNode>(
   this: Cheerio<T>,
-  values: Record<string, string | null>,
+  values: Record<string, string | null | undefined>,
 ): Cheerio<T>;
 export function attr<T extends AnyNode>(
   this: Cheerio<T>,
-  name?: string | Record<string, string | null>,
+  name?: string | Record<string, string | null | undefined>,
   value?:
     | string
     | null
-    | ((this: Element, i: number, attrib: string) => string | null),
+    | ((this: Element, i: number, attrib: string) => string | null | undefined),
 ): string | Cheerio<T> | undefined | Record<string, string> {
   // Set the value (with attr map support)
   if (typeof name === 'object' || value !== undefined) {
