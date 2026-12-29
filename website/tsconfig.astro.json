@@ -1,0 +1,8 @@
+{
+  // Lets `tsc --runExternalCode` check `.astro` files. This is a config of its
+  // own because oxlint, which reads `tsconfig.json`, can't run content mappers.
+  "extends": "./tsconfig.json",
+  "contentMappers": [
+    { "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }
+  ]
+}
