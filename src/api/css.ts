@@ -92,9 +92,11 @@ export function css<T extends AnyNode>(
 
 /**
  * A camelCase name, which may start with a vendor prefix (`WebkitTransform`).
- * `cOLOR`, with two capitals in a row, is only `color` in another case.
+ * `coLOR`, with two capitals in a row, is only `color` in another case. So is
+ * `cOlor`: no property but `z-index` starts with a word of one letter.
  */
-const rCamelCase = /^(?:[a-z]+|Webkit|Moz|Ms)(?:[A-Z][a-z]+)*[A-Z][a-z]*$/;
+const rCamelCase =
+  /^(?:[a-z]{2,}|z(?=I)|Webkit|Moz|Ms)(?:[A-Z][a-z]+)*[A-Z][a-z]*$/;
 /** Where the hyphens go. `msTransform` gets one in front, `msoAscii` does not. */
 const rCamelWord = /^(?=(?:webkit|moz|ms)[A-Z])|[A-Z]/g;
 
@@ -103,8 +105,8 @@ const rCamelWord = /^(?=(?:webkit|moz|ms)[A-Z])|[A-Z]/g;
  * case. Custom properties (`--*`) are exact.
  *
  * @param name - The name of the property.
- * @param wanted - The names to find, for a name in a style: browsers read `rX`
- *   there as `rx`, so it is `r-x` only if nothing asks for `rx`.
+ * @param wanted - The names to find, for a name in a style: `backGround` there is
+ *   `background` if that is one of them.
  * @returns The name to compare.
  */
 function foldName(name: string, wanted?: string[]): string {
