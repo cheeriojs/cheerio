@@ -5,20 +5,16 @@ const title = 'cheerio';
 const tagline =
   'The fast, flexible & elegant library for parsing and manipulating HTML and XML.';
 
-// Fetch GitHub stars and npm downloads at build time
-function formatCount(n: number): string {
-  if (n >= 1_000_000) {
-    return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
-  }
-  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
-  return n.toString();
-}
+const compact = new Intl.NumberFormat('en', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
 
 /** A stalled request must not hold up the build. */
 const REQUEST_TIMEOUT_MS = 5000;
 
 /**
- * Fetch one count for the badges.
+ * Fetch one count for the badges at build time.
  *
  * @param url - The JSON endpoint.
  * @param key - The property that holds the count.
@@ -35,7 +31,7 @@ async function fetchCount(url: string, key: string): Promise<string | null> {
     });
     if (!res.ok) return null;
     const value = ((await res.json()) as Record<string, unknown>)[key];
-    return typeof value === 'number' ? formatCount(value) : null;
+    return typeof value === 'number' ? compact.format(value) : null;
   } catch {
     return null;
   }
