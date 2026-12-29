@@ -213,21 +213,15 @@ describe('$(...)', () => {
       },
       {
         name: 'replacing nested elements with an ancestor',
-        move: (doc: CheerioAPI) => {
-          doc('span').replaceWith(doc('div').first());
-        },
+        move: (doc: CheerioAPI) => doc('span').replaceWith(doc('div').first()),
       },
       {
         name: 'moving an ancestor after the elements',
-        move: (doc: CheerioAPI) => {
-          doc('div').first().insertAfter('div');
-        },
+        move: (doc: CheerioAPI) => doc('div').first().insertAfter('div'),
       },
       {
         name: 'moving the elements after themselves',
-        move: (doc: CheerioAPI) => {
-          doc('div').insertAfter('div');
-        },
+        move: (doc: CheerioAPI) => doc('div').insertAfter('div'),
       },
       {
         name: 'inserting nodes after the innermost element',
@@ -2607,8 +2601,9 @@ describe('$(...)', () => {
       );
 
       doc('div').html((i) => {
-        if (i === 2) return '<span>2</span>';
-        return i === 0 ? null : undefined;
+        if (i === 0) return null;
+        if (i === 1) return;
+        return '<span>2</span>';
       });
 
       expect(doc.html()).toBe(

@@ -279,7 +279,7 @@ export function merge<T>(
   arr2: ArrayLike<T>,
 ): ArrayLike<T> | undefined {
   if (!(isArrayLike(arr1) && isArrayLike(arr2))) {
-    return undefined;
+    return;
   }
   let newLength = arr1.length;
   const len = arr2.length;

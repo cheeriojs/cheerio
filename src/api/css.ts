@@ -84,7 +84,7 @@ export function css<T extends AnyNode>(
   }
 
   if (this.length === 0) {
-    return undefined;
+    return;
   }
 
   return getCss(this[0], prop as string);
@@ -178,7 +178,7 @@ function getCss(
   el: AnyNode,
   prop?: string | string[],
 ): Record<string, string> | string | undefined {
-  if (!(el && isTag(el))) return undefined;
+  if (!(el && isTag(el))) return;
 
   const styles = parse(el.attribs['style'], prop ? foldName : undefined);
   if (typeof prop === 'string') {
@@ -187,7 +187,7 @@ function getCss(
   if (Array.isArray(prop)) {
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
-      // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- Callers without types may pass numbers.
+      // Callers without types may pass numbers.
       const value = styles[foldName(String(item))];
       if (value != null) setOwnValue(newStyles, item, value);
     }

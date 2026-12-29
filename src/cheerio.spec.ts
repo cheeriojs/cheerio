@@ -7,11 +7,11 @@ import type { Cheerio } from './index.js';
 
 declare module './index.js' {
   interface Cheerio<T> {
-    myPlugin: (...args: unknown[]) => {
+    myPlugin(...args: unknown[]): {
       context: Cheerio<T>;
       args: unknown[];
     };
-    foo: (this: void) => void;
+    foo(this: void): void;
   }
 }
 
@@ -374,7 +374,7 @@ describe('cheerio', () => {
 
         const $div = $('div');
 
-        expect($div).toHaveProperty('myPlugin', expect.any(Function));
+        expect($div.myPlugin).toBeTypeOf('function');
         expect($div.myPlugin().context).toBe($div);
         expect($div.myPlugin(1, 2, 3).args).toStrictEqual([1, 2, 3]);
       });
@@ -390,7 +390,7 @@ describe('cheerio', () => {
 
         const $div = $('div');
 
-        expect($div).toHaveProperty('myPlugin', expect.any(Function));
+        expect($div.myPlugin).toBeTypeOf('function');
         expect($div.myPlugin().context).toBe($div);
         expect($div.myPlugin(1, 2, 3).args).toStrictEqual([1, 2, 3]);
       });

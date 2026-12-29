@@ -124,7 +124,7 @@ function getAttr(
   xmlMode?: boolean,
   lower?: string,
 ): Record<string, string> | string | undefined {
-  if (!(elem && isTag(elem))) return undefined;
+  if (!(elem && isTag(elem))) return;
 
   elem.attribs ??= {};
 
@@ -153,8 +153,8 @@ function getAttr(
   }
 
   // On HTML elements, a name not stored as given is read as its lowercase.
-  if (xmlMode || elem.namespace !== htmlUri) return undefined;
-  if ((lower ??= lowerName(name)) === name) return undefined;
+  if (xmlMode || elem.namespace !== htmlUri) return;
+  if ((lower ??= lowerName(name)) === name) return;
   return getAttr(elem, lower, false, lower);
 }
 
@@ -185,7 +185,6 @@ function setAttr(
   if (value === null) {
     removeAttribute(el, attrKey(el, name, xmlMode, lower));
   } else if (isValidName) {
-    // oxlint-disable-next-line typescript/no-unnecessary-template-expression -- JavaScript callers may pass other types.
     el.attribs[attrKey(el, name, xmlMode, lower)] = `${value}`;
   }
 }
@@ -420,8 +419,7 @@ function setProp(
         ? value
           ? ''
           : null
-        : // oxlint-disable-next-line typescript/no-unnecessary-template-expression -- JavaScript callers may pass other types.
-          `${value as string}`,
+        : `${value as string}`,
       isValidName,
       xmlMode,
       lower,
@@ -595,11 +593,11 @@ export function prop<T extends AnyNode>(
   if (typeof name === 'string' && value === undefined) {
     const el = this[0];
 
-    if (!el) return undefined;
+    if (!el) return;
 
     switch (name) {
       case 'style': {
-        if (!isTag(el)) return undefined;
+        if (!isTag(el)) return;
         const property = this.css() as StyleProp;
         const keys = Object.keys(property);
         for (let i = 0; i < keys.length; i++) {
@@ -612,7 +610,7 @@ export function prop<T extends AnyNode>(
       }
       case 'tagName':
       case 'nodeName': {
-        if (!isTag(el)) return undefined;
+        if (!isTag(el)) return;
         /*
          * Only HTML elements in an HTML document have upper-cased names.
          * Elements from the default parser record whether they are HTML;
@@ -627,7 +625,7 @@ export function prop<T extends AnyNode>(
 
       case 'href':
       case 'src': {
-        if (!isTag(el)) return undefined;
+        if (!isTag(el)) return;
         const prop = el.attribs?.[name];
 
         if (
@@ -659,7 +657,7 @@ export function prop<T extends AnyNode>(
       }
 
       default: {
-        if (!isTag(el)) return undefined;
+        if (!isTag(el)) return;
         return getProp(el, name, this.options.xmlMode);
       }
     }
@@ -735,7 +733,7 @@ export function prop<T extends AnyNode>(
     return this;
   }
 
-  return undefined;
+  return;
 }
 
 /**
@@ -789,7 +787,6 @@ function setData(
  * @returns A map with all of the data attributes.
  */
 function readAllData(el: DataElement): unknown {
-  // oxlint-disable-next-line no-multi-assign -- Reads `el.data` once.
   const data = (el.data ??= {});
 
   for (const [domName, domValue] of Object.entries(el.attribs)) {
@@ -825,7 +822,6 @@ function readData(el: DataElement, name: string): unknown {
   const domName =
     dataAttrPrefix +
     name.replace(asciiUppercase, (letter) => `-${letter.toLowerCase()}`);
-  // oxlint-disable-next-line no-multi-assign -- Reads `el.data` once.
   const data = (el.data ??= {});
 
   if (Object.hasOwn(data, name)) {
@@ -838,7 +834,7 @@ function readData(el: DataElement, name: string): unknown {
     return value;
   }
 
-  return undefined;
+  return;
 }
 
 /**
@@ -964,7 +960,7 @@ export function data<T extends AnyNode>(
 
   const elem = this[0];
 
-  if (!(elem && isTag(elem))) return undefined;
+  if (!(elem && isTag(elem))) return;
 
   const dataEl: DataElement = elem;
   dataEl.data ??= {};
@@ -1148,7 +1144,7 @@ export function val<T extends AnyNode>(
     }
   }
 
-  return undefined;
+  return;
 }
 
 /**
@@ -1172,7 +1168,6 @@ function removeAttribute(elem: Element, name: string) {
  */
 function trimAscii(str: string): string {
   // Most names need no trimming.
-  // oxlint-disable-next-line unicorn/prefer-code-point -- Compares one UTF-16 code unit with the space.
   if (str.charCodeAt(0) > 32 && str.charCodeAt(str.length - 1) > 32) return str;
 
   let start = 0;

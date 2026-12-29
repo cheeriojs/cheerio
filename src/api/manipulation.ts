@@ -1281,8 +1281,7 @@ export function html<T extends AnyNode>(
       ? i < lastIdx
         ? (copySource = this._makeDomArray(copySource, true))
         : str.toArray()
-      : // oxlint-disable-next-line typescript/no-unnecessary-template-expression -- JavaScript callers may pass other types.
-        this._parse(`${str}`, this.options, false, el).children;
+      : this._parse(`${str}`, this.options, false, el).children;
 
     // Unlink the old children only now: a copy that throws leaves `el` intact.
     for (const child of el.children) {
@@ -1355,9 +1354,9 @@ export function text<T extends AnyNode>(
   }
   if (typeof str === 'function') {
     // Function support
-    return domEach(this, (el, i) => {
-      this._make(el).text(str.call(el, i, staticText([el])));
-    });
+    return domEach(this, (el, i) =>
+      this._make(el).text(str.call(el, i, staticText([el]))),
+    );
   }
 
   // Append text node to each selected elements
@@ -1367,7 +1366,6 @@ export function text<T extends AnyNode>(
       child.next = child.prev = child.parent = null;
     }
 
-    // oxlint-disable-next-line typescript/no-unnecessary-template-expression -- JavaScript callers may pass other types.
     const textNode = new Text(`${str}`);
 
     updateDOM(textNode, el);

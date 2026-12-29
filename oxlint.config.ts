@@ -65,7 +65,6 @@ const config: OxlintConfig = defineConfig({
     ],
     'unicorn/catch-error-name': ['error', { name: 'error' }],
     // Tests pass `undefined` on purpose, and stubs return it.
-    // Functions that return a value and undefined declare their return type, so `return undefined;` passes this rule and typescript/consistent-return.
     'unicorn/no-useless-undefined': [
       'error',
       { checkArguments: false, checkArrowFunctionBody: false },
@@ -268,6 +267,16 @@ const config: OxlintConfig = defineConfig({
     ...off('no-underscore-dangle'),
     // On for published files below. Tests exercise the deprecated API on purpose.
     ...off('typescript/no-deprecated'),
+    // TypeScript's noImplicitReturns finds a missing return already; these would turn `return;` into `return undefined;`.
+    ...off('typescript/consistent-return', 'no-useless-return'),
+    // Method shorthand is the shorter way to write a function member.
+    ...off('typescript/method-signature-style'),
+    // Arrow functions without braces also return a value where the caller ignores it.
+    ...off('typescript/strict-void-return'),
+    // Fast paths compare one UTF-16 code unit with ASCII characters.
+    ...off('unicorn/prefer-code-point'),
+    // With a global regular expression, replaceAll does the same as replace, but slower: `.data(name)` by 9–25%, `serialize()` by about 4%.
+    ...off('unicorn/prefer-string-replace-all'),
     // Truthiness checks also guard against JavaScript callers' values.
     ...off('typescript/strict-boolean-expressions'),
     ...off(
@@ -276,14 +285,14 @@ const config: OxlintConfig = defineConfig({
       // Mostly Cheerio's `.find(selector)`, taken for Array#find; the rest pass type guards like isTag.
       'unicorn/no-array-callback-reference',
     ),
-    // Chained assignments link sibling nodes; declarations stay single.
-    'no-multi-assign': ['error', { ignoreNonDeclaration: true }],
+    // Chained assignments link sibling nodes, and `const data = (el.data ??= {})` reads the property once.
+    ...off('no-multi-assign'),
     // Replacements use group numbers: `$1` in the blog excerpt, the callback's arguments in camelCase.
     ...off('prefer-named-capture-group'),
     // Nested scopes reuse names like `$` and `$fruits`.
     ...off('no-shadow'),
-    // Callbacks that use `this` stay anonymous.
-    'func-names': ['error', 'never'],
+    // Some function expressions have a name, which stack traces show; callbacks that use `this` have none.
+    ...off('func-names'),
     // The streaming API takes Node-style callbacks.
     ...off('promise/prefer-await-to-callbacks'),
   },
@@ -344,8 +353,12 @@ const config: OxlintConfig = defineConfig({
         'import/no-default-export': 'error',
         // Node.js can't `require()` a module that waits at the top level.
         'node/no-top-level-await': 'error',
-        // With a regular expression, replaceAll is slower than replace: `.data(name)` by 9–25%, `serialize()` by about 4%.
-        'unicorn/prefer-string-replace-all': 'off',
+        // JavaScript callers pass values that the types rule out, so conversions that look unnecessary aren't.
+        ...off(
+          'no-implicit-coercion',
+          'typescript/no-unnecessary-template-expression',
+          'typescript/no-unnecessary-type-conversion',
+        ),
       },
     },
     {
@@ -394,6 +407,8 @@ const config: OxlintConfig = defineConfig({
       rules: {
         // A describe callback holds a whole suite.
         ...off('max-statements', 'max-lines-per-function', 'max-lines'),
+        // Assertions look at a method without calling it.
+        ...off('typescript/unbound-method'),
         'vitest/require-hook': 'error',
         'vitest/expect-expect': [
           'error',
@@ -439,6 +454,10 @@ const config: OxlintConfig = defineConfig({
           // Google's gtag snippet stays as Google ships it: gtag.js reads `arguments`.
           'logical-assignment-operators',
           'prefer-rest-params',
+          // For an object type over several lines, `Array<{` says at the start that it is a list.
+          'typescript/array-type',
+          // Comments at the end of a line show what a replacement does, such as `**bold** → bold`.
+          'capitalized-comments',
         ),
       },
     },

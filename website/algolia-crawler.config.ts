@@ -14,10 +14,10 @@
 
 /** The part of Cheerio's API that the extractor uses. */
 interface Selection {
-  children: (selector: string) => Selection;
-  closest: (selector: string) => Selection;
-  first: () => Selection;
-  text: () => string;
+  children(selector: string): Selection;
+  closest(selector: string): Selection;
+  first(): Selection;
+  text(): string;
 }
 
 /** A selector, or one with a value for pages where nothing matches. */
@@ -27,12 +27,12 @@ type RecordProp = string | { selectors: string; defaultValue: string };
 interface ExtractorContext {
   $: (selector: string) => Selection;
   helpers: {
-    docsearch: (options: {
+    docsearch(options: {
       recordProps: Record<string, RecordProp>;
       indexHeadings: boolean;
       aggregateContent: boolean;
       recordVersion: string;
-    }) => unknown[];
+    }): unknown[];
   };
   url: URL;
 }
@@ -43,7 +43,7 @@ interface CrawlerConfig {
     indexName: string;
     pathsToMatch: string[];
     /** Sent to Algolia as source text, so it can't use anything outside itself. */
-    recordExtractor: (context: ExtractorContext) => unknown[];
+    recordExtractor(context: ExtractorContext): unknown[];
   }[];
   [setting: string]: unknown;
 }

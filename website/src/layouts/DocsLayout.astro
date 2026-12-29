@@ -13,11 +13,11 @@ interface Props {
   description?: string;
   sourceFile?: string;
   wide?: boolean;
-  headings?: {
+  headings?: Array<{
     depth: number;
     slug: string;
     text: string;
-  }[];
+  }>;
 }
 
 const {
