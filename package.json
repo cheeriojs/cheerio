@@ -28,10 +28,8 @@
   "funding": "https://github.com/cheeriojs/cheerio?sponsor=1",
   "files": [
     "dist",
-    "src",
-    "!**/*.spec.{t,j}s",
-    "!**/__tests__/*",
-    "!**/__fixtures__/*"
+    "!src",
+    "!**/*.map"
   ],
   "type": "module",
   "sideEffects": false,
@@ -91,6 +89,7 @@
   "scripts": {
     "benchmark": "node --import=tsx benchmark/benchmark.ts",
     "build": "tshy",
+    "build:docs": "tshy && tsc -p .tshy/esm.json --emitDeclarationOnly --declarationMap --outDir dist/esm",
     "format": "oxfmt",
     "lint": "oxlint && oxfmt --check && npm run lint:ts",
     "lint:ts": "tsc --noEmit",
@@ -110,7 +109,7 @@
     "parse5": "^8.1.1",
     "parse5-htmlparser2-tree-adapter": "^8.0.2",
     "parse5-parser-stream": "^8.1.1",
-    "undici": "^8.14.0",
+    "undici": "^8.14.1",
     "whatwg-mimetype": "^5.0.0"
   },
   "devDependencies": {
