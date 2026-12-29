@@ -11,7 +11,7 @@
     "dev": "astro dev",
     "preview": "astro preview",
     "start": "astro dev",
-    "sync:crawler": "node scripts/sync-algolia-crawler.mjs"
+    "sync:crawler": "node scripts/sync-algolia-crawler.ts"
   },
   "dependencies": {
     "@astrojs/mdx": "^8.2.1",

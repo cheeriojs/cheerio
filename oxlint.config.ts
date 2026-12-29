@@ -231,7 +231,7 @@ const config: OxlintConfig = defineConfig({
     // Oxfmt writes hex digits in lowercase.
     ...off('unicorn/number-literal-case'),
     ...off(
-      // On for JavaScript files below. TypeScript has the types, and JSDoc copies of them would go stale.
+      // TypeScript has the types, and JSDoc copies of them would go stale.
       'jsdoc/require-param-type',
       'jsdoc/require-returns-type',
       'jsdoc/require-yields-type',
@@ -290,13 +290,7 @@ const config: OxlintConfig = defineConfig({
   overrides: [
     {
       files: ['**/*.{cjs,js,jsx,mjs}'],
-      rules: {
-        'no-undef': 'error',
-        // Plain JavaScript has no other place for its types.
-        'jsdoc/require-param-type': 'error',
-        'jsdoc/require-returns-type': 'error',
-        'jsdoc/require-yields-type': 'error',
-      },
+      rules: { 'no-undef': 'error' },
     },
     {
       files: ['src/**'],
@@ -383,27 +377,15 @@ const config: OxlintConfig = defineConfig({
       files: [
         'src/api/attributes.ts',
         'src/api/manipulation.ts',
-        'scripts/fetch-sponsors.mts',
+        'scripts/fetch-sponsors.ts',
       ],
       // These were over 500 lines before the limit.
       rules: off('max-lines'),
     },
     {
-      files: ['website/astro.config.mjs'],
+      files: ['website/astro.config.ts'],
       // Astro's configuration imports each integration and plugin.
       rules: off('import/max-dependencies'),
-    },
-    {
-      files: ['website/**/*.mjs'],
-      // These scripts consume dynamic crawler API payloads.
-      rules: off(
-        'typescript/no-unsafe-argument',
-        'typescript/no-unsafe-assignment',
-        'typescript/no-unsafe-call',
-        'typescript/no-unsafe-member-access',
-        'typescript/no-unsafe-return',
-        'typescript/prefer-nullish-coalescing',
-      ),
     },
     {
       files: ['website/src/env.d.ts'],

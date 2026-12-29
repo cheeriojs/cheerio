@@ -12,6 +12,42 @@
  * value already stored in the dashboard is left untouched.
  */
 
+/** The part of Cheerio's API that the extractor uses. */
+interface Selection {
+  children: (selector: string) => Selection;
+  closest: (selector: string) => Selection;
+  first: () => Selection;
+  text: () => string;
+}
+
+/** A selector, or one with a value for pages where nothing matches. */
+type RecordProp = string | { selectors: string; defaultValue: string };
+
+/** What the crawler passes to a record extractor. */
+interface ExtractorContext {
+  $: (selector: string) => Selection;
+  helpers: {
+    docsearch: (options: {
+      recordProps: Record<string, RecordProp>;
+      indexHeadings: boolean;
+      aggregateContent: boolean;
+      recordVersion: string;
+    }) => unknown[];
+  };
+  url: URL;
+}
+
+/** The settings with a type of their own; Algolia checks the others. */
+interface CrawlerConfig {
+  actions: {
+    indexName: string;
+    pathsToMatch: string[];
+    /** Sent to Algolia as source text, so it can't use anything outside itself. */
+    recordExtractor: (context: ExtractorContext) => unknown[];
+  }[];
+  [setting: string]: unknown;
+}
+
 export const crawlerId = 'e44e1737-35b7-4dbc-8d59-873d3fdc729c';
 
 /*
@@ -28,7 +64,7 @@ export const crawlerId = 'e44e1737-35b7-4dbc-8d59-873d3fdc729c';
  */
 const crawlScope = ['https://cheerio.js.org/**', 'http://cheerio.js.org/**'];
 
-export const config = {
+export const config: CrawlerConfig = {
   appId: 'NRR2XU4QSP',
   indexPrefix: 'crawler_',
   rateLimit: 8,
@@ -57,7 +93,7 @@ export const config = {
           active.closest('div').children('h3').first().text().trim() ||
           (url.pathname.startsWith('/blog') ? 'Blog' : 'Documentation');
 
-        const recordProps = {
+        const recordProps: Record<string, RecordProp> = {
           lvl0: { selectors: '', defaultValue: lvl0 },
           /*
            * Must stay a single selector: docsearch matches every entry in an

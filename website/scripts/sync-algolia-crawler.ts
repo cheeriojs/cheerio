@@ -1,5 +1,5 @@
 /**
- * Pushes algolia-crawler.config.mjs to the Algolia Crawler.
+ * Pushes algolia-crawler.config.ts to the Algolia Crawler.
  *
  * The crawler cannot pull its own configuration from a repo, so CI pushes it
  * instead — see the `sync-crawler` job in .github/workflows/site.yml.
@@ -7,12 +7,14 @@
  * dashboard -> Account settings); they are unrelated to the app's search or
  * write keys.
  *
+ * Node.js strips the types, so this needs no build and no packages.
+ *
  * Usage:
- *   node scripts/sync-algolia-crawler.mjs [--dry-run] [--reindex]
+ *   node scripts/sync-algolia-crawler.ts [--dry-run] [--reindex]
  */
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { config, crawlerId } from '../algolia-crawler.config.mjs';
+import { config, crawlerId } from '../algolia-crawler.config.ts';
 
 const endpoint = `https://crawler.algolia.com/api/1/crawlers/${crawlerId}`;
 const dryRun = process.argv.includes('--dry-run');
@@ -32,7 +34,7 @@ const timeoutMs = 30_000;
  */
 const body = JSON.stringify(
   config,
-  (_key, value) =>
+  (_key, value: unknown) =>
     typeof value === 'function'
       ? { __type: 'function', source: value.toString() }
       : value,
@@ -53,25 +55,35 @@ const retryDelaysMs = [1000, 4000];
  * Order keys by code unit rather than locale, so the canonical form does not
  * shift with the machine's locale.
  *
- * @param {string} a - The first key.
- * @param {string} b - The second key.
- * @returns {number} A negative number if `a` sorts first.
+ * @param a - The first key.
+ * @param b - The second key.
+ * @returns A negative number if `a` sorts first.
  */
-function compareKeys(a, b) {
+function compareKeys(a: string, b: string): number {
   if (a === b) return 0;
   return a < b ? -1 : 1;
 }
 
-/** @typedef {null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }} JsonValue */
+type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject;
+
+interface JsonObject {
+  [key: string]: JsonValue;
+}
+
+/** The response to reading a crawler. `config` may also be inside `data`, and may be JSON. */
+interface CrawlerResponse {
+  config?: JsonObject | string;
+  data?: { config?: JsonObject | string };
+}
 
 /**
  * Serialise with object keys sorted, so a response that merely orders its keys
  * differently from this file does not read as drift.
  *
- * @param {JsonValue | undefined} value - The value to serialise.
- * @returns {string | undefined} A key-order-independent JSON string, or undefined for a missing key.
+ * @param value - The value to serialise.
+ * @returns A key-order-independent JSON string, or undefined for a missing key.
  */
-function stableStringify(value) {
+function stableStringify(value: JsonValue | undefined): string | undefined {
   if (Array.isArray(value)) {
     return `[${value.map((item) => stableStringify(item)).join(',')}]`;
   }
@@ -92,15 +104,18 @@ function stableStringify(value) {
  * leave the job green with no verification, which is how the previous endpoint
  * stayed broken for three runs.
  *
- * @param {string} url - The crawler URL to read.
- * @param {string} authorization - The Basic auth header value.
- * @returns {Promise<Response>} The successful response.
+ * @param url - The crawler URL to read.
+ * @param authorization - The Basic auth header value.
+ * @returns The successful response.
  */
-async function readWithRetries(url, authorization) {
+async function readWithRetries(
+  url: string,
+  authorization: string,
+): Promise<Response> {
   // oxlint-disable no-await-in-loop -- Each attempt waits for the one before it.
   for (let attempt = 0; ; attempt++) {
     const retriable = attempt < retryDelaysMs.length;
-    let response;
+    let response: Response;
 
     try {
       response = await fetch(url, {
@@ -133,7 +148,7 @@ async function readWithRetries(url, authorization) {
   // oxlint-enable no-await-in-loop
 }
 
-async function sync() {
+async function sync(): Promise<void> {
   const userId = process.env.CRAWLER_USER_ID;
   const apiKey = process.env.CRAWLER_API_KEY;
 
@@ -151,7 +166,11 @@ async function sync() {
    */
   const authorization = `Basic ${Buffer.from(`${userId}:${apiKey}`).toString('base64')}`;
 
-  async function send(path, method, payload) {
+  async function send(
+    path: string,
+    method: 'PATCH' | 'POST',
+    payload?: string,
+  ): Promise<void> {
     const response = await fetch(`${endpoint}${path}`, {
       method,
       headers: { authorization, 'content-type': 'application/json' },
@@ -163,7 +182,6 @@ async function sync() {
         `${method} ${path} failed (${response.status}): ${await response.text()}`,
       );
     }
-    return response;
   }
 
   // PATCH is a partial update, so the write key held in the dashboard survives.
@@ -179,9 +197,9 @@ async function sync() {
   const readBackUrl = `${endpoint}?withConfig=true`;
   const readBack = await readWithRetries(readBackUrl, authorization);
 
-  let stored;
+  let stored: JsonObject;
   try {
-    const payload = await readBack.json();
+    const payload = (await readBack.json()) as CrawlerResponse;
     // Tolerate either envelope, but never silently diff against the wrong thing.
     const raw = payload.config ?? payload.data?.config;
     if (raw === undefined) {
@@ -189,7 +207,7 @@ async function sync() {
         `no "config" in the response (keys: ${Object.keys(payload).join(', ')})`,
       );
     }
-    stored = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    stored = typeof raw === 'string' ? (JSON.parse(raw) as JsonObject) : raw;
   } catch (error) {
     throw new Error(
       `Could not read the configuration back from ${readBackUrl}.`,
@@ -201,9 +219,9 @@ async function sync() {
    * Diff over the union of keys. Checking only what was sent would miss both a
    * stale setting left behind in the dashboard and a key deleted from this
    * file, which a partial update leaves in place — either would make the
-   * "source of truth" claim in algolia-crawler.config.mjs untrue.
+   * "source of truth" claim in algolia-crawler.config.ts untrue.
    */
-  const sent = JSON.parse(body);
+  const sent = JSON.parse(body) as JsonObject;
   const drifted = [...new Set([...Object.keys(sent), ...Object.keys(stored)])]
     .filter((key) => !serverOwnedKeys.has(key))
     .filter(
