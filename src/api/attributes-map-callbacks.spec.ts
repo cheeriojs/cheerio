@@ -108,6 +108,7 @@ describe('.prop(map) with function values', () => {
       });
       // As with `prop(name, fn)`, XML mode stores `false` as a string.
       expect($inputs.first().attr('checked')).toBe('false');
+      expect($inputs.last().attr('checked')).toBe('false');
     },
   );
 });
