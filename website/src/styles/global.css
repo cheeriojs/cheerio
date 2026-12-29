@@ -36,7 +36,6 @@
     "Rubik", system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell,
     "Noto Sans", sans-serif;
   --font-heading: "Inter", var(--font-sans);
-  --font-display: "DM Serif Display", Georgia, "Times New Roman", serif;
   --font-mono:
     "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
 }
