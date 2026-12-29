@@ -138,6 +138,28 @@ describe('$(...)', () => {
       expect(el.css()).toStrictEqual({ position: 'absolute' });
     });
 
+    it.each([
+      ['a blank value', 'color:red;background:;width:1px'],
+      ['a blank value at the end', 'color:red;width:1px;background:'],
+      ['a value of whitespace', 'color: red; background: ; width: 1px'],
+      ['a blank value of an earlier property', 'color:red;color: ;width:1px'],
+      ['a blank property', 'color:red; :blue;width:1px'],
+    ])('(prop): should ignore %s after another declaration', (_, style) => {
+      const el = cheerio('<li></li>').attr('style', style);
+      expect(el.css()).toStrictEqual({ color: 'red', width: '1px' });
+      expect(el.css('top', '0').attr('style')).toBe(
+        'color: red; width: 1px; top: 0;',
+      );
+    });
+
+    it('(prop): should keep custom properties with a blank value', () => {
+      const el = cheerio('<li style="--a:;color:red;--b:;">');
+      expect(el.css()).toStrictEqual({ '--a': '', color: 'red', '--b': '' });
+      expect(el.css('color', 'blue').attr('style')).toBe(
+        '--a: ; color: blue; --b: ;',
+      );
+    });
+
     it('(prop): should return undefined for unmatched elements', () => {
       const $ = load('<li style="color:;position:absolute;">');
       expect($('ul').css('background-image')).toBeUndefined();

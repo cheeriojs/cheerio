@@ -312,17 +312,25 @@ function parse(
 
   for (const str of splitDeclarations(styles)) {
     const n = str.indexOf(':');
-    // If there is no :, or if it is the first/last character, add to the previous item's value
-    if (n < 1 || n === str.length - 1) {
+    // If there is no :, add to the previous item's value
+    if (n === -1) {
       const trimmed = str.trimEnd();
       if (trimmed.length > 0 && key !== undefined) {
         obj[key] += `;${trimmed}`;
       }
-    } else {
-      key = str.slice(0, n).trim();
-      if (mapName) key = mapName(key);
-      obj[key] = str.slice(n + 1).trim();
+      continue;
     }
+
+    const name = str.slice(0, n).trim();
+    const value = str.slice(n + 1).trim();
+    // Only a custom property can have a blank value. Browsers ignore the rest.
+    if (name === '' || (value === '' && !name.startsWith('--'))) {
+      key = undefined;
+      continue;
+    }
+
+    key = mapName ? mapName(name) : name;
+    obj[key] = value;
   }
 
   return obj;
