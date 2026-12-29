@@ -17,7 +17,7 @@ import { setOwnValue } from './own-property.js';
 const rspace = /[\t\n\f\r ]+/u;
 const dataAttrPrefix = 'data-';
 /** In `dataset` keys, a hyphen followed by an ASCII lowercase letter. */
-const rdashAlpha = /-([a-z])/g;
+const rdashAlpha = /-([a-z])/gu;
 
 // Attributes that are booleans
 const rboolean =
@@ -44,7 +44,7 @@ function isValidAttrName(name: string): boolean {
 const hrefTags = new Set(['a', 'link']);
 const srcTags = new Set(['img', 'iframe', 'audio', 'video', 'source']);
 
-const rupperCase = /[A-Z]+/g;
+const rupperCase = /[A-Z]+/gu;
 const rnonAscii = /[^\0-\u{7F}]/u;
 
 /**
@@ -276,7 +276,7 @@ export function attr<T extends AnyNode>(
   this: Cheerio<T>,
   values: Record<string, string | null | undefined>,
 ): Cheerio<T>;
-// oxlint-disable-next-line max-statements -- Longer than the limits before they were set.
+// oxlint-disable-next-line max-statements, max-lines-per-function -- Each form of the setter has its own loop, which checks a name once for all elements.
 export function attr<T extends AnyNode>(
   this: Cheerio<T>,
   name?: string | Record<string, string | null | undefined>,
@@ -300,7 +300,7 @@ export function attr<T extends AnyNode>(
           const old: unknown = el.attribs[key];
           // A clone's record inherits `constructor`, which is no attribute.
           const attrib = typeof old === 'string' ? old : undefined;
-          const next = value.call(el, i, attrib as string);
+          const next = value.call(el, i, attrib!);
           setAttr(el, name, next, isValidName, this.options.xmlMode, lower);
         }
       });
@@ -579,7 +579,7 @@ export function prop<T extends AnyNode>(
  * @returns The property's value.
  */
 export function prop<T extends AnyNode>(this: Cheerio<T>, name: string): string;
-// oxlint-disable-next-line max-statements, max-lines-per-function -- Longer than the limits before they were set.
+// oxlint-disable-next-line max-statements, max-lines-per-function -- One case per computed property, then a loop for each form of the setter, which checks a name once for all elements.
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
   name: string | Record<string, string | Element[keyof Element] | boolean>,
@@ -1046,6 +1046,7 @@ export function val<T extends AnyNode>(
   this: Cheerio<T>,
   value: string | string[],
 ): Cheerio<T>;
+// oxlint-disable-next-line max-statements -- Each case holds the getter and the setter of one kind of control.
 export function val<T extends AnyNode>(
   this: Cheerio<T>,
   value?: string | string[],
@@ -1171,6 +1172,7 @@ function removeAttribute(elem: Element, name: string) {
  */
 function trimAscii(str: string): string {
   // Most names need no trimming.
+  // oxlint-disable-next-line unicorn/prefer-code-point -- Compares one UTF-16 code unit with the space.
   if (str.charCodeAt(0) > 32 && str.charCodeAt(str.length - 1) > 32) return str;
 
   let start = 0;
