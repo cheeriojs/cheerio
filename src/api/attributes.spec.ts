@@ -188,11 +188,12 @@ describe('$(...)', () => {
         'x-on:click.prevent': 'd',
         '*ngIf': 'e',
       });
+      // HTML elements store new names lowercased, as `setAttribute()` does.
       expect($div.attr()).toEqual({
         '@click': 'a',
         ':class': 'c',
         'x-on:click.prevent': 'd',
-        '*ngIf': 'e',
+        '*ngif': 'e',
       });
     });
 
@@ -659,6 +660,78 @@ describe('$(...)', () => {
       );
 
       expect($(undefined).prop('src')).toBeUndefined();
+    });
+
+    it('("href") : should resolve all elements that reflect `href`', () => {
+      const $ = load(
+        `
+          <a id="1" href="a.html">link</a>
+          <area id="2" href="area.html">
+          <link id="3" href="style.css">
+          <base id="4" href="base.html">
+        `,
+        { baseURI: 'http://example.com/page/1' },
+      );
+
+      expect($('#1').prop('href')).toBe('http://example.com/page/a.html');
+      expect($('#2').prop('href')).toBe('http://example.com/page/area.html');
+      expect($('#3').prop('href')).toBe('http://example.com/page/style.css');
+      expect($('#4').prop('href')).toBe('http://example.com/page/base.html');
+
+      // XML elements reflect no URLs; `a` and `link` resolve all the same.
+      const $xml = load('<area href="area.html"/><a href="a.html"/>', {
+        baseURI: 'http://example.com/page/1',
+        xml: true,
+      });
+
+      expect($xml('area').prop('href')).toBe('area.html');
+      expect($xml('a').prop('href')).toBe('http://example.com/page/a.html');
+    });
+
+    it('("src") : should resolve all elements that reflect `src`', () => {
+      const $ = load(
+        `
+          <script id="1" src="app.js"></script>
+          <embed id="2" src="movie.swf">
+          <track id="3" src="subs.vtt">
+          <input id="4" type="image" src="button.png">
+          <video id="5" src="movie.mp4"></video>
+          <svg><script id="6" src="icon.js"></script></svg>
+          <script id="7" src="http://"></script>
+        `,
+        { baseURI: 'http://example.com/page/1' },
+      );
+
+      expect($('#1').prop('src')).toBe('http://example.com/page/app.js');
+      expect($('#2').prop('src')).toBe('http://example.com/page/movie.swf');
+      expect($('#3').prop('src')).toBe('http://example.com/page/subs.vtt');
+      expect($('#4').prop('src')).toBe('http://example.com/page/button.png');
+      expect($('#5').prop('src')).toBe('http://example.com/page/movie.mp4');
+      // An SVG `<script>` has no URL property.
+      expect($('#6').prop('src')).toBe('icon.js');
+      expect($('#7').prop('src')).toBe('http://');
+
+      // In HTML mode, every element htmlparser2 builds counts as HTML.
+      const $htmlparser2 = load('<script src="app.js"></script>', {
+        baseURI: 'http://example.com/page/1',
+        xml: { xmlMode: false },
+      });
+
+      expect($htmlparser2('script').prop('src')).toBe(
+        'http://example.com/page/app.js',
+      );
+
+      // XML elements reflect no URLs; `img` resolves all the same.
+      const $xml = load('<script src="app.js"/><img src="image.png"/>', {
+        baseURI: 'http://example.com/page/1',
+        xml: true,
+      });
+
+      expect($xml('script').prop('src')).toBe('app.js');
+      expect($xml('img').prop('src')).toBe('http://example.com/page/image.png');
+
+      $('#1').prop('namespace', null);
+      expect($('#1').prop('src')).toBe('app.js');
     });
 
     it('("outerHTML") : should render properly', () => {
@@ -1160,6 +1233,50 @@ describe('$(...)', () => {
     it('(values): on multiple select should set multiple values', () => {
       const element = $('select#multi').val(['1', '3', '4']);
       expect(element.val()).toHaveLength(3);
+    });
+    it('(values): on checkboxes should check the matching values', () => {
+      const $boxes = load(
+        '<input type="checkbox" value="1" checked>' +
+          '<input type="checkbox" value="2">' +
+          '<input type="checkbox" value="3">',
+      )('input');
+      $boxes.val(['2', '3']);
+      expect(
+        $boxes.map((_, el) => el.attribs['checked'] !== undefined).get(),
+      ).toStrictEqual([false, true, true]);
+      // The value attributes themselves are left alone.
+      expect($boxes.map((_, el) => el.attribs['value']).get()).toStrictEqual([
+        '1',
+        '2',
+        '3',
+      ]);
+    });
+    it('(values): on radios should check the matching value', () => {
+      const $radios = load(
+        '<input type="radio" name="r" value="a">' +
+          '<input type="radio" name="r" value="b" checked>',
+      )('input');
+      $radios.val(['a']);
+      expect(
+        $radios.map((_, el) => el.attribs['checked'] !== undefined).get(),
+      ).toStrictEqual([true, false]);
+    });
+    it('(values): on a valueless checkbox should match "on"', () => {
+      const $box = load('<input type="checkbox">')('input');
+      $box.val(['on']);
+      expect($box.attr('checked')).toBeDefined();
+      $box.val([]);
+      expect($box.attr('checked')).toBeUndefined();
+    });
+    it('(undefined): on an input should keep the value attribute', () => {
+      const $input = load('<input value="a">')('input');
+      $input.val(undefined as unknown as string);
+      expect($input.attr('value')).toBe('a');
+    });
+    it('(values): should treat an uppercase CHECKBOX type as the getter does', () => {
+      const $ = load('<form><input type="CHECKBOX" name="c" checked></form>');
+      $('input').val(['on']);
+      expect($('form').serialize()).toBe('c=on');
     });
     it('(value): on select should match numbers against option values', () => {
       const $select = load(
