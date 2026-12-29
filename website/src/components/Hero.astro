@@ -1,4 +1,6 @@
 ---
+import { Code } from 'astro:components';
+
 const title = 'cheerio';
 const tagline =
   'The fast, flexible & elegant library for parsing and manipulating HTML and XML.';
@@ -49,6 +51,18 @@ const [stars, downloads] = await Promise.all([
     'downloads',
   ),
 ]);
+
+const example = `import * as cheerio from 'cheerio';
+
+const $ = cheerio.load(
+  '<h2 class="title">Hello world</h2>',
+);
+
+$('h2.title').text('Hello there!');
+$('h2').addClass('welcome');
+
+$.html('h2');
+//=> <h2 class="title welcome">Hello there!</h2>`;
 ---
 
 <header class="relative overflow-hidden bg-slate-950 py-24 md:py-32 lg:py-40">
@@ -188,16 +202,19 @@ const [stars, downloads] = await Promise.all([
                 example.js
               </span>
             </div>
-            <!-- Code content -->
-            <pre class="overflow-x-auto p-6 text-sm leading-relaxed"><code class="font-mono"><span class="text-purple-400">import</span> <span class="text-slate-300">*</span> <span class="text-purple-400">as</span> <span class="text-amber-300">cheerio</span> <span class="text-purple-400">from</span> <span class="text-green-400">'cheerio'</span><span class="text-slate-400">;</span>
-
-<span class="text-purple-400">const</span> <span class="text-amber-300">$</span> <span class="text-slate-400">=</span> <span class="text-slate-300">cheerio.</span><span class="text-blue-400">load</span><span class="text-slate-400">(</span><span class="text-green-400">'&lt;h2 class="title"&gt;Hello world&lt;/h2&gt;'</span><span class="text-slate-400">);</span>
-
-<span class="text-amber-300">$</span><span class="text-slate-400">(</span><span class="text-green-400">'h2.title'</span><span class="text-slate-400">).</span><span class="text-blue-400">text</span><span class="text-slate-400">(</span><span class="text-green-400">'Hello there!'</span><span class="text-slate-400">);</span>
-<span class="text-amber-300">$</span><span class="text-slate-400">(</span><span class="text-green-400">'h2'</span><span class="text-slate-400">).</span><span class="text-blue-400">addClass</span><span class="text-slate-400">(</span><span class="text-green-400">'welcome'</span><span class="text-slate-400">);</span>
-
-<span class="text-amber-300">$</span><span class="text-slate-400">.</span><span class="text-blue-400">html</span><span class="text-slate-400">(</span><span class="text-green-400">'h2'</span><span class="text-slate-400">);</span>
-<span class="text-slate-400">{'//=> <h2 class="title welcome">Hello there!</h2>'}</span></code></pre>
+            <!--
+              The card has the background. The lines wrap, so nothing scrolls and
+              the block needs no tab stop, which Shiki adds by default.
+            -->
+            <Code
+              code={example}
+              lang="js"
+              theme="github-dark-default"
+              wrap
+              class="p-6 text-sm leading-relaxed [font-variant-ligatures:none]"
+              style="background-color: transparent"
+              tabindex={undefined}
+            />
           </div>
         </div>
       </div>
