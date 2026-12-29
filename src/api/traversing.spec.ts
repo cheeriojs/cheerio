@@ -1356,9 +1356,14 @@ describe('$(...)', () => {
     it('(selector) : should not allow unbalanced parentheses to break out of :has()', () => {
       const $doc = load('<div id="a"></div>');
 
-      expect(() => $doc('div').has('x), div:is(div')).toThrow(
-        'Unmatched selector',
-      );
+      for (const selector of [
+        'x), div:is(div',
+        'a), *, a\\',
+        'a), *, \\',
+        'a), \\*, *, a\\',
+      ]) {
+        expect(() => $doc('div').has(selector)).toThrow('Unmatched selector');
+      }
     });
   });
 

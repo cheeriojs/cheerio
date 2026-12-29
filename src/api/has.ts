@@ -12,10 +12,10 @@ import type { Cheerio } from '../cheerio.js';
 
 /**
  * Selectors that may mean something else as the argument of `:has()`: blank ones,
- * those with a sibling combinator, and those where a `)` comes before a `(`, as
- * the first one could end the argument.
+ * those with a sibling combinator, and those where a `)` comes before a `(` or a
+ * `\`, as it could end the argument.
  */
-const reNeedsParse = /^\s*$|[+~]|\)[^()]*\(/;
+const reNeedsParse = /^\s*$|[+~]|\)[^()]*[(\\]/;
 
 /**
  * Creates a filter for the elements that have a descendant matching a selector.
@@ -61,6 +61,9 @@ function findContaining(
 ): Set<AnyNode> {
   const context = selection.toArray();
   const scope = new Set(context);
+  // Every element of the selection is a `:scope`, except inside a nested `:has()`.
+  context.includes = (node) => scope.has(node);
+
   const above = new Set<AnyNode>();
   for (const node of scope) addAncestors(node, above);
   const roots = [...scope, ...above].filter((node) => !node.parent);
@@ -68,8 +71,6 @@ function findContaining(
   const matches = select.select(selector, roots, {
     ...selection.options,
     context,
-    // Every element of the selection is a `:scope`.
-    pseudos: { ...selection.options.pseudos, scope: (el) => scope.has(el) },
   });
 
   const containing = new Set<AnyNode>();

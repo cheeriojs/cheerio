@@ -39,4 +39,14 @@ describe('.has with a selector', () => {
 
     expect($all.has('+ span').get()).toStrictEqual([$('.a')[0], $detached[0]]);
   });
+
+  it('should support a nested :has() after a sibling combinator', () => {
+    const $ = load(
+      '<div id="outer"><div id="inner"></div><span><b></b></span></div>',
+    );
+    const $divs = $('div');
+
+    expect($divs.has('+ span:has(> b)').get()).toStrictEqual([$('#outer')[0]]);
+    expect($divs.has('~ span:not(:has(> b))')).toHaveLength(0);
+  });
 });
