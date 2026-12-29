@@ -36,7 +36,7 @@ jobs:
         working-directory: website
 
       - name: Build Cheerio
-        run: npm run build
+        run: npm run build:docs
 
       - name: Undo changes to package.json
         run: git restore package.json
