@@ -7,7 +7,7 @@
   "scripts": {
     "astro": "astro",
     "build": "astro build",
-    "check": "astro check",
+    "check": "astro sync && tsc -p tsconfig.astro.json --noEmit --runExternalCode",
     "dev": "astro dev",
     "preview": "astro preview",
     "start": "astro dev",
@@ -32,8 +32,8 @@
     "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.12",
     "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/ts-content-mapper": "^0.2.1",
     "@types/hast": "^3.0.5",
     "@types/mdast": "^4.0.4",
     "@types/react": "^19.3.4",
