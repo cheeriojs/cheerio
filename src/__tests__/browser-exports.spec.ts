@@ -41,9 +41,9 @@ describe.each(['import', 'require'])('%s of the main entry', (mode) => {
   it.each(['browser', 'react-native'])(
     'resolves to the browser entry and its types with the %s condition',
     (platform) => {
-      expect(resolve(value, [platform, mode])).toBe('./dist/index-browser.mjs');
+      expect(resolve(value, [platform, mode])).toBe('./dist/index-browser.js');
       expect(resolve(value, [platform, mode, 'types'])).toBe(
-        './dist/index-browser.d.mts',
+        './dist/index-browser.d.ts',
       );
     },
   );

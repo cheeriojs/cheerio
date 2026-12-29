@@ -36,12 +36,12 @@
   "exports": {
     ".": {
       "browser": {
-        "types": "./dist/index-browser.d.mts",
-        "default": "./dist/index-browser.mjs"
+        "types": "./dist/index-browser.d.ts",
+        "default": "./dist/index-browser.js"
       },
       "react-native": {
-        "types": "./dist/index-browser.d.mts",
-        "default": "./dist/index-browser.mjs"
+        "types": "./dist/index-browser.d.ts",
+        "default": "./dist/index-browser.js"
       },
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
