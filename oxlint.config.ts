@@ -374,11 +374,7 @@ const config: OxlintConfig = defineConfig({
       ),
     },
     {
-      files: [
-        'src/api/attributes.ts',
-        'src/api/manipulation.ts',
-        'scripts/fetch-sponsors.ts',
-      ],
+      files: ['src/api/attributes.ts', 'src/api/manipulation.ts'],
       // These were over 500 lines before the limit.
       rules: off('max-lines'),
     },
