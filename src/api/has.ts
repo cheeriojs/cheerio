@@ -6,7 +6,7 @@
 
 import * as select from 'cheerio-select';
 import { parse, SelectorType } from 'css-what';
-import type { AnyNode } from 'domhandler';
+import { type AnyNode, Document } from 'domhandler';
 
 import type { Cheerio } from '../cheerio.js';
 
@@ -53,7 +53,7 @@ export function hasFilter(
  *
  * @param selection - Selection the selector is relative to.
  * @param selector - Selector to match.
- * @returns All nodes above the matches.
+ * @returns The nodes above the matches inside the selection.
  */
 function findContaining(
   selection: Cheerio<AnyNode>,
@@ -65,31 +65,28 @@ function findContaining(
   // element of the selection is one. A nested `:has()` has its own.
   context.includes = (node) => scope.has(node);
 
-  const above = new Set<AnyNode>();
-  for (const node of scope) addAncestors(node, above);
-  const roots = [...scope, ...above].filter((node) => !node.parent);
+  // A match counts only inside a selected element, so the search starts at the
+  // selected elements that no other one contains. They go into a document, as
+  // cheerio-select compares all roots of a list with each other.
+  const outermost = context.filter((node) => {
+    let { parent } = node;
+    while (parent && !scope.has(parent)) ({ parent } = parent);
+    return !parent;
+  });
 
-  const matches = select.select(selector, roots, {
+  const matches = select.select(selector, [new Document(outermost)], {
     ...selection.options,
     context,
   });
 
   const containing = new Set<AnyNode>();
-  for (const match of matches) addAncestors(match, containing);
-  return containing;
-}
-
-/**
- * Adds the ancestors of a node to a set. Stops at one that is in the set, as
- * those above it are too.
- *
- * @param node - Node to start above.
- * @param ancestors - Set to add to.
- */
-function addAncestors(node: AnyNode, ancestors: Set<AnyNode>): void {
-  let { parent } = node;
-  while (parent && !ancestors.has(parent)) {
-    ancestors.add(parent);
-    ({ parent } = parent);
+  for (const match of matches) {
+    let { parent } = match;
+    // Those above a parent in the set are in it too.
+    while (parent && !containing.has(parent)) {
+      containing.add(parent);
+      ({ parent } = parent);
+    }
   }
+  return containing;
 }

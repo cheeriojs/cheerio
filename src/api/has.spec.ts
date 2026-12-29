@@ -31,6 +31,25 @@ describe('.has with a selector', () => {
     expect(tested).toBeLessThan(110);
   });
 
+  it('should search only the selected elements for siblings, each once', () => {
+    let tested = 0;
+    const $ = load(`<div><div></div><b></b></div>${'<p></p>'.repeat(100)}`, {
+      pseudos: { counted: () => ++tested > 0 },
+    });
+
+    expect($('div').has('+ :counted').get()).toStrictEqual([$('div')[0]]);
+    expect(tested).toBe(3);
+  });
+
+  it('should skip a hole in the selection', () => {
+    const $ = load('<div></div><div><b></b><span></span></div>');
+    const $all = $('div, b');
+    const [, div] = $all;
+    delete $all[0];
+
+    expect($all.has('+ span').get()).toStrictEqual([div]);
+  });
+
   it('should match siblings in detached trees and across documents', () => {
     const html = '<div class="a"><div></div><span></span></div>';
     const $ = load(html);
