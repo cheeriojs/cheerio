@@ -293,7 +293,7 @@ export async function fromURL(
         const opts: DecodeStreamOptions = {
           encoding,
           // Set XML mode based on the MIME type.
-          // oxlint-disable-next-line typescript/no-deprecated -- Moving to `xml` is a change of its own.
+          // oxlint-disable-next-line typescript/no-deprecated -- The caller's `xmlMode` below overrides this one, but not `xml`.
           xmlMode: mimeType.isXML(),
           baseURI,
           ...cheerioOptions,

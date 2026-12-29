@@ -194,10 +194,10 @@ const config: OxlintConfig = defineConfig({
       'error',
       { ignoreDeclarationSort: true, ignoreCase: true },
     ],
-    // Today's deepest nesting and longest parameter list.
+    // The deepest nesting and the longest parameter list in this code.
     'max-depth': ['error', 5],
     'max-params': ['error', 6],
-    // The functions that were longer before the limits say so.
+    // A function that needs more says why in a comment.
     'max-statements': ['error', 26],
     'max-lines-per-function': [
       'error',
@@ -342,7 +342,7 @@ const config: OxlintConfig = defineConfig({
         ],
         // The public API is named exports.
         'import/no-default-export': 'error',
-        // The CommonJS build can't wait at the top level.
+        // Node.js can't `require()` a module that waits at the top level.
         'node/no-top-level-await': 'error',
         // With a regular expression, replaceAll is slower than replace: `.data(name)` by 9–25%, `serialize()` by about 4%.
         'unicorn/prefer-string-replace-all': 'off',
@@ -375,7 +375,7 @@ const config: OxlintConfig = defineConfig({
     },
     {
       files: ['src/api/attributes.ts', 'src/api/manipulation.ts'],
-      // These were over 500 lines before the limit.
+      // Each file holds one category of the API, whose methods share helpers.
       rules: off('max-lines'),
     },
     {
