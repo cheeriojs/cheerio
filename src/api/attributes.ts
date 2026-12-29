@@ -397,7 +397,8 @@ function getProp(
   xmlMode?: boolean,
   lower?: string,
 ): string | undefined | boolean | Element[keyof Element] {
-  return name in el && name !== 'name' && name !== 'type'
+  // `data` on an element holds the values of `.data()`, not the attribute.
+  return name in el && name !== 'name' && name !== 'type' && name !== 'data'
     ? // @ts-expect-error TS doesn't like us accessing the value directly here.
       (el[name] as string | undefined)
     : !xmlMode && rboolean.test(name)
@@ -425,7 +426,7 @@ function setProp(
   lower?: string,
 ) {
   if (name === 'tagName' || name === 'nodeName') return;
-  if (name in el && name !== 'name' && name !== 'type') {
+  if (name in el && name !== 'name' && name !== 'type' && name !== 'data') {
     // @ts-expect-error Overriding value
     el[name] = value;
   } else {
