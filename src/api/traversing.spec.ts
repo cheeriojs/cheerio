@@ -1162,7 +1162,8 @@ describe('$(...)', () => {
       expect(result[0]).toBe(rows[511]);
       expect(result[1]).toBe(first);
       expect(result.get(-1)).toBe(first);
-      expect(reads).toBe(1);
+      // Four scans, then once for the index.
+      expect(reads).toBe(5);
     });
 
     it('(element) : should reduce the set of matched elements to those that specified directly', () => {

@@ -721,10 +721,16 @@ function getFilterFn<T>(
     return (el, i) => (match as FilterFunction<T>).call(el, i, el);
   }
   if (isCheerio<T>(match)) {
-    // Index each item only once, stopping early for short searches like .is().
-    const seen = new Set<T>();
+    // A few scans are cheaper than an index, and `.is()` often needs only one. After that, index each item only once.
+    let scans = 0;
+    let seen: Set<T> | undefined;
     let next = 0;
     return (el) => {
+      if (scans < 4) {
+        scans++;
+        return Array.prototype.includes.call(match, el);
+      }
+      seen ??= new Set<T>();
       while (!seen.has(el)) {
         if (next >= match.length) return false;
         seen.add(match[next++]);
