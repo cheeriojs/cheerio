@@ -61,7 +61,8 @@ function findContaining(
 ): Set<AnyNode> {
   const context = selection.toArray();
   const scope = new Set(context);
-  // Every element of the selection is a `:scope`, except inside a nested `:has()`.
+  // `includes` is how css-select asks whether an element is a `:scope`: every
+  // element of the selection is one. A nested `:has()` has its own.
   context.includes = (node) => scope.has(node);
 
   const above = new Set<AnyNode>();
