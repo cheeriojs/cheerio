@@ -1,7 +1,6 @@
 ---
 import { Code } from 'astro:components';
 
-const title = 'cheerio';
 const tagline =
   'The fast, flexible & elegant library for parsing and manipulating HTML and XML.';
 
@@ -113,8 +112,17 @@ $.html('h2');
           </a>
         </div>
 
-        <h1 class="animate-fade-up animation-delay-100 mb-6 text-6xl tracking-tight text-white md:text-7xl lg:text-8xl">
-          {title}
+        <!--
+          One heading: the name, then what the library does. The build drops
+          whitespace between tags, so `{' '}` keeps the two apart in the text.
+        -->
+        <h1 class="animate-fade-up animation-delay-100 mb-5">
+          <span class="block text-5xl tracking-tight text-white sm:text-6xl md:text-7xl">
+            cheerio
+          </span>{' '}
+          <span class="mt-4 block text-xl leading-snug text-balance text-slate-200 md:text-2xl">
+            Parse, query and change HTML in JavaScript
+          </span>
         </h1>
 
         <p class="animate-fade-up animation-delay-200 mb-10 max-w-xl text-lg leading-relaxed text-slate-400 md:text-xl lg:mx-0 mx-auto">
