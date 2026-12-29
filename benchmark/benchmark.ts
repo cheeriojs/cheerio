@@ -20,11 +20,15 @@ const benchmarkFilter = filterIndex > 0 ? process.argv[filterIndex] : '';
 
 const cheerioOnly = process.argv.includes('--cheerio-only');
 
-interface SuiteOptions<T> {
-  /** Runs before the measurement. `test` gets its result. */
-  setup?($: CheerioAPI): T;
-  test($: CheerioAPI, data: T): void;
-}
+type SuiteOptions<T> = T extends void
+  ? {
+      test(this: void, $: CheerioAPI): void;
+      setup?: (this: void, $: CheerioAPI) => T;
+    }
+  : {
+      test(this: void, $: CheerioAPI, data: T): void;
+      setup(this: void, $: CheerioAPI): T;
+    };
 
 async function benchmark<T = void>(
   name: string,
@@ -39,13 +43,14 @@ async function benchmark<T = void>(
   console.log(`Test: ${name} (file: ${fileName})`);
 
   const bench = new Bench();
+  const { test, setup } = options;
 
   // Add Cheerio test
   const $ = load(markup);
-  const setupData = options.setup?.($) as T;
+  const setupData = setup?.($) as T;
 
   bench.add('cheerio', () => {
-    options.test($, setupData);
+    test($, setupData);
   });
 
   // Add JSDOM test
@@ -54,11 +59,9 @@ async function benchmark<T = void>(
 
     jQueryScript.runInContext(dom.getInternalVMContext());
 
-    const setupData = options.setup?.(dom.window['$'] as CheerioAPI) as T;
+    const setupData = setup?.(dom.window['$'] as CheerioAPI) as T;
 
-    bench.add('jsdom', () =>
-      options.test(dom.window['$'] as CheerioAPI, setupData),
-    );
+    bench.add('jsdom', () => test(dom.window['$'] as CheerioAPI, setupData));
   }
 
   await bench.run();

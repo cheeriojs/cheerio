@@ -275,7 +275,7 @@ const config: OxlintConfig = defineConfig({
     ...off('typescript/strict-void-return'),
     // Fast paths compare one UTF-16 code unit with ASCII characters.
     ...off('unicorn/prefer-code-point'),
-    // With a global regular expression, replaceAll does the same as replace, but slower: `.data(name)` by 9–25%, `serialize()` by about 4%.
+    // With a global regular expression, replaceAll does the same as replace, but makes `.data(name)` slower.
     ...off('unicorn/prefer-string-replace-all'),
     // Truthiness checks also guard against JavaScript callers' values.
     ...off('typescript/strict-boolean-expressions'),
