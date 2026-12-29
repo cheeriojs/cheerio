@@ -1934,14 +1934,21 @@ describe('$(...)', () => {
   });
 
   describe('.is', () => {
-    it('should stop reading the selection at the first match', () => {
-      const matches = $('li');
+    it('should stop indexing the selection at the first match', () => {
+      const rows = load('<li></li>'.repeat(6))('li');
+      const matches = rows.slice(4);
+      const last = matches[1];
+      let reads = 0;
       Object.defineProperty(matches, 1, {
         get() {
-          throw new Error('Read past the first match');
+          reads++;
+          return last;
         },
       });
-      expect($('.apple').is(matches)).toBe(true);
+
+      expect(rows.slice(0, 5).is(matches)).toBe(true);
+      // The four misses read the last item. The fifth lookup matches the first.
+      expect(reads).toBe(4);
     });
 
     it('() : should return false', () => {
