@@ -61,6 +61,9 @@ h6 {
 
 /* ─── Landing page animations ─── */
 
+/* Animations run only without a reduced-motion preference; the keyframes hold the
+ * start states, so without them every element shows in its final state. */
+
 @keyframes fade-up {
   from {
     opacity: 0;
@@ -135,19 +138,27 @@ h6 {
 }
 
 .animate-fade-up {
-  animation: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }
 
 .animate-fade-in {
-  animation: fade-in 0.6s ease both;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: fade-in 0.6s ease both;
+  }
 }
 
 .animate-slide-in-right {
-  animation: slide-in-right 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: slide-in-right 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }
 
 .animate-float {
-  animation: float 6s ease-in-out infinite;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: float 6s ease-in-out infinite;
+  }
 }
 
 .animation-delay-100 {
@@ -185,8 +196,11 @@ h6 {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
   background-size: 128px 128px;
   pointer-events: none;
-  animation: grain 8s steps(10) infinite;
   z-index: 1;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: grain 8s steps(10) infinite;
+  }
 }
 
 /* ─── Prose styles for documentation ─── */

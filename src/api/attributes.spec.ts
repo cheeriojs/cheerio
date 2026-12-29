@@ -188,11 +188,12 @@ describe('$(...)', () => {
         'x-on:click.prevent': 'd',
         '*ngIf': 'e',
       });
+      // HTML elements store new names lowercased, as `setAttribute()` does.
       expect($div.attr()).toEqual({
         '@click': 'a',
         ':class': 'c',
         'x-on:click.prevent': 'd',
-        '*ngIf': 'e',
+        '*ngif': 'e',
       });
     });
 
