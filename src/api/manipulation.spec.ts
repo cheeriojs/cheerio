@@ -582,6 +582,30 @@ describe('$(...)', () => {
       expect($('b>.apple')).toHaveLength(1);
     });
 
+    it('(html) : should keep the text and comments of the innermost element', () => {
+      const $test = load('<p>1</p><p>2</p>', null, false);
+      $test('p').wrap('<div>a<b>b<!--c--></b>d</div>');
+
+      expect($test.html()).toBe(
+        '<div>a<b>b<!--c--><p>1</p></b>d</div><div>a<b>b<!--c--><p>2</p></b>d</div>',
+      );
+
+      const p = $test('p')[0];
+      const comment = $test('b')[0].children[1];
+      expect(p.prev).toBe(comment);
+      expect(comment.next).toBe(p);
+      expect(p.next).toBeNull();
+    });
+
+    it('(html) : should not keep the content fragment of a template', () => {
+      const $test = load('<p>1</p>', null, false);
+      $test('p').wrap('<template></template>');
+
+      expect($test('template').contents().toArray()).toStrictEqual(
+        $test('p').toArray(),
+      );
+    });
+
     it('(selector) : wraps the content with a copy of the first matched element', () => {
       $('.apple').wrap('.orange, .pear');
 
@@ -593,6 +617,62 @@ describe('$(...)', () => {
       expect($oranges.eq(0).children()[0]).toBe($('.apple')[0]);
       expect($('.apple').parent()[0]).toBe($oranges[0]);
       expect($oranges.eq(1).children()).toHaveLength(0);
+    });
+
+    it('(selector) : should search for the wrapper once', () => {
+      const n = 200;
+      let calls = 0;
+      /*
+       * The template follows the targets, so searching again would find the
+       * copy wrapped around an earlier target.
+       */
+      const $doc = load(`${'<div><b></b></div>'.repeat(n)}<i class="t"></i>`, {
+        pseudos: {
+          counted: (el) => {
+            calls++;
+            return el.attribs['class'] === 't';
+          },
+        },
+      });
+      $doc('b').wrap(':counted');
+      expect($doc('i.t > b')).toHaveLength(n);
+      // No copy carries an earlier target along.
+      expect($doc('b b')).toHaveLength(0);
+      // One search visits each of the 2n + 3 elements below `html` once.
+      expect(calls).toBeLessThan(n * 3);
+    });
+
+    it('(selector) : should copy the wrapper as it was before the call', () => {
+      const $doc = load(
+        '<div class="x">A</div><section id="t"><b class="x">A</b></section><div class="x">A</div>',
+      );
+      $doc('.x').wrapInner('#t');
+      expect($doc('div.x').last().find('section#t')).toHaveLength(1);
+    });
+
+    it('(selector) : should skip the empty wrapper lookup and share it for added targets', () => {
+      let matches = 0;
+      const doc = load('<i></i><b>one</b><b>two</b>', {
+        pseudos: {
+          template: (el) => {
+            if (el.name !== 'i') return false;
+            matches++;
+            return true;
+          },
+        },
+      });
+      const removed = doc('b').remove();
+      const root = doc.root();
+      const html = root.html();
+
+      doc([])
+        .wrapInner('[')
+        .add([root[0], ...removed])
+        .wrapInner(':template');
+
+      expect(matches).toBe(1);
+      expect(root.html()).toBe(html);
+      expect(removed.children('i').text()).toBe('onetwo');
     });
 
     it('(fn) : should invoke the provided function with the correct arguments and context', () => {
@@ -747,13 +827,35 @@ describe('$(...)', () => {
       expect($('.container').children()).toHaveLength(3);
     });
 
+    it('(html) : should keep the text and comments of the innermost element', () => {
+      const $test = load('<p>1<i>2</i></p><p></p>', null, false);
+      $test('p').wrapInner('<div>a<b>b<!--c--></b>d</div>');
+
+      expect($test.html()).toBe(
+        '<p><div>a<b>b<!--c-->1<i>2</i></b>d</div></p><p><div>a<b>b<!--c--></b>d</div></p>',
+      );
+
+      const [, comment, text, i] = $test('b')[0].children;
+      expect(comment.next).toBe(text);
+      expect(text.prev).toBe(comment);
+      expect(text.parent).toBe($test('b')[0]);
+      expect(i.next).toBeNull();
+    });
+
+    it('(Cheerio object) : should keep the text of a wrapper inside the element', () => {
+      const $test = load('<p>1<i>2</i>3</p>', null, false);
+      $test('p').wrapInner($test('i'));
+
+      expect($test.html()).toBe('<p><i>213</i></p>');
+    });
+
     it("(selector) : should wrap the html of the element with the selector's first match", () => {
       $('.apple').wrapInner('.orange, .pear');
       const $oranges = $('.orange');
       expect($('.pear')).toHaveLength(1);
       expect($oranges).toHaveLength(2);
       expect($oranges.eq(0).parent()[0]).toBe($('.apple')[0]);
-      expect($oranges.eq(0).text()).toBe('Apple');
+      expect($oranges.eq(0).text()).toBe('OrangeApple');
       expect($('.apple').eq(0).children()[0]).toBe($oranges[0]);
       expect($oranges.eq(1).parent()[0]).toBe($fruits[0]);
       expect($oranges.eq(1).text()).toBe('Orange');

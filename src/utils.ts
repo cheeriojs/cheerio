@@ -1,6 +1,7 @@
 import type { AnyNode } from 'domhandler';
 
 import type { Cheerio } from './cheerio.js';
+import { asciiUppercase } from './constants.js';
 
 export {
   hasChildren,
@@ -50,7 +51,7 @@ export function camelCase(str: string): string {
  * @returns String in "CSS case".
  */
 export function cssCase(str: string): string {
-  return str.replace(/[A-Z]/gu, '-$&').toLowerCase();
+  return str.replace(asciiUppercase, '-$&').toLowerCase();
 }
 
 /**

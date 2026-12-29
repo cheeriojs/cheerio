@@ -64,4 +64,17 @@ describe.each([
     expect(resolve(value, ['browser', 'require'])).toBe(pkg.browser);
     expect(resolve(value, ['import'])).not.toBe(pkg.browser);
   });
+
+  it.each(['import', 'require'])(
+    'resolves React Native %s of . to the browser build and its types',
+    (mode) => {
+      const value = exportsMap['.'];
+
+      for (const field of ['default', 'types']) {
+        expect(resolve(value, ['react-native', mode, field])).toBe(
+          resolve(value, ['browser', mode, field]),
+        );
+      }
+    },
+  );
 });

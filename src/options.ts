@@ -118,23 +118,27 @@ export function flattenOptions(
     return baseOptions ?? defaultOpts;
   }
 
+  const { xml, ...rest } = options;
+
   const opts: InternalOptions = {
     // oxlint-disable-next-line typescript/no-deprecated -- The deprecated option still works.
-    _useHtmlParser2: Boolean(options.xmlMode),
+    _useHtmlParser2: Boolean(rest.xmlMode),
     ...baseOptions,
-    ...options,
+    ...rest,
   };
 
-  if (options.xml) {
+  if (xml) {
     opts._useHtmlParser2 = true;
     opts.xmlMode = true;
 
-    if (options.xml !== true) {
-      Object.assign(opts, options.xml);
+    if (xml !== true) {
+      Object.assign(opts, xml);
     }
     // oxlint-disable-next-line typescript/no-deprecated -- The deprecated option still works.
-  } else if (options.xmlMode) {
+  } else if (rest.xmlMode) {
     opts._useHtmlParser2 = true;
+  } else if (xml === false) {
+    opts.xmlMode = false;
   }
 
   return opts;

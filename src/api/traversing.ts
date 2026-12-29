@@ -260,7 +260,7 @@ export const parent: <T extends AnyNode>(
  *
  * ```js
  * $('.orange').parents().length;
- * //=> 2
+ * //=> 3
  * $('.orange').parents('#fruits').length;
  * //=> 1
  * ```
@@ -295,7 +295,7 @@ export const parents: <T extends AnyNode>(
  * @example
  *
  * ```js
- * $('.orange').parentsUntil('#food').length;
+ * $('.orange').parentsUntil('body').length;
  * //=> 1
  * ```
  *
@@ -612,7 +612,7 @@ export const children: <T extends AnyNode>(
  *
  * ```js
  * $('#fruits').contents().length;
- * //=> 3
+ * //=> 7
  * ```
  *
  * @returns The children.
@@ -678,7 +678,7 @@ export function each<T>(
  *   })
  *   .toArray()
  *   .join(' ');
- * //=> "apple orange pear"
+ * //=> "Apple Orange Pear"
  * ```
  *
  * @param fn - Function to execute.
@@ -1092,9 +1092,12 @@ export function toArray<T>(this: Cheerio<T>): T[] {
  *
  * ```js
  * $('.pear').index();
- * //=> 2 $('.orange').index('li');
+ * //=> 2
+ *
+ * $('.orange').index('li');
  * //=> 1
- * $('.apple').index($('#fruit, li'));
+ *
+ * $('#fruits, li').index($('.apple'));
  * //=> 1
  * ```
  *
