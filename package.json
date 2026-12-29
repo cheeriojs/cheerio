@@ -28,73 +28,43 @@
   "funding": "https://github.com/cheeriojs/cheerio?sponsor=1",
   "files": [
     "dist",
-    "!src",
     "!**/*.map"
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "./dist/commonjs/index.js",
-  "module": "./dist/esm/index.js",
-  "browser": "./dist/esm/index-browser.mjs",
-  "types": "./dist/commonjs/index.d.ts",
+  "main": "./dist/index.js",
   "exports": {
     ".": {
       "browser": {
-        "types": "./dist/esm/index-browser.d.mts",
-        "default": "./dist/esm/index-browser.mjs"
+        "types": "./dist/index-browser.d.mts",
+        "default": "./dist/index-browser.mjs"
       },
       "react-native": {
-        "types": "./dist/esm/index-browser.d.mts",
-        "default": "./dist/esm/index-browser.mjs"
+        "types": "./dist/index-browser.d.mts",
+        "default": "./dist/index-browser.mjs"
       },
-      "import": {
-        "types": "./dist/esm/index.d.ts",
-        "default": "./dist/esm/index.js"
-      },
-      "require": {
-        "types": "./dist/commonjs/index.d.ts",
-        "default": "./dist/commonjs/index.js"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./package.json": "./package.json",
     "./slim": {
-      "browser": {
-        "types": "./dist/esm/slim.d.ts",
-        "default": "./dist/esm/slim.js"
-      },
-      "import": {
-        "types": "./dist/esm/slim.d.ts",
-        "default": "./dist/esm/slim.js"
-      },
-      "require": {
-        "types": "./dist/commonjs/slim.d.ts",
-        "default": "./dist/commonjs/slim.js"
-      }
+      "types": "./dist/slim.d.ts",
+      "default": "./dist/slim.js"
     },
     "./utils": {
-      "browser": {
-        "types": "./dist/esm/utils.d.ts",
-        "default": "./dist/esm/utils.js"
-      },
-      "import": {
-        "types": "./dist/esm/utils.d.ts",
-        "default": "./dist/esm/utils.js"
-      },
-      "require": {
-        "types": "./dist/commonjs/utils.d.ts",
-        "default": "./dist/commonjs/utils.js"
-      }
+      "types": "./dist/utils.d.ts",
+      "default": "./dist/utils.js"
     }
   },
   "scripts": {
     "benchmark": "node --import=tsx benchmark/benchmark.ts",
-    "build": "tshy",
-    "build:docs": "tshy && tsc -p .tshy/esm.json --emitDeclarationOnly --declarationMap --outDir dist/esm",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "build:docs": "npm run build -- --declarationMap",
     "format": "oxfmt",
     "lint": "oxlint && oxfmt --check && npm run lint:ts",
     "lint:ts": "tsc --noEmit",
     "prepare": "husky",
-    "prepublishOnly": "npm run build",
+    "prepack": "npm run build",
     "test": "npm run lint && npm run test:vi",
     "test:vi": "vitest run",
     "update-sponsors": "tsx scripts/fetch-sponsors.mts"
@@ -128,7 +98,6 @@
     "oxlint": "^1.99.0",
     "oxlint-tsgolint": "^7.1.2000",
     "tinybench": "^6.2.5",
-    "tshy": "^5.1.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.0.3"
@@ -139,62 +108,6 @@
       "oxfmt"
     ],
     "*.{astro,css,json,md,mdx,svg,yaml,yml}": "oxfmt --no-error-on-unmatched-pattern"
-  },
-  "tshy": {
-    "exclude": [
-      "**/*.spec.ts",
-      "**/__fixtures__/*",
-      "**/__tests__/*"
-    ],
-    "exports": {
-      ".": {
-        "browser": {
-          "types": "./dist/esm/index-browser.d.mts",
-          "default": "./dist/esm/index-browser.mjs"
-        },
-        "react-native": {
-          "types": "./dist/esm/index-browser.d.mts",
-          "default": "./dist/esm/index-browser.mjs"
-        },
-        "import": {
-          "types": "./dist/esm/index.d.ts",
-          "default": "./dist/esm/index.js"
-        },
-        "require": {
-          "types": "./dist/commonjs/index.d.ts",
-          "default": "./dist/commonjs/index.js"
-        }
-      },
-      "./package.json": "./package.json",
-      "./slim": {
-        "browser": {
-          "types": "./dist/esm/slim.d.ts",
-          "default": "./dist/esm/slim.js"
-        },
-        "import": {
-          "types": "./dist/esm/slim.d.ts",
-          "default": "./dist/esm/slim.js"
-        },
-        "require": {
-          "types": "./dist/commonjs/slim.d.ts",
-          "default": "./dist/commonjs/slim.js"
-        }
-      },
-      "./utils": {
-        "browser": {
-          "types": "./dist/esm/utils.d.ts",
-          "default": "./dist/esm/utils.js"
-        },
-        "import": {
-          "types": "./dist/esm/utils.d.ts",
-          "default": "./dist/esm/utils.js"
-        },
-        "require": {
-          "types": "./dist/commonjs/utils.d.ts",
-          "default": "./dist/commonjs/utils.js"
-        }
-      }
-    }
   },
   "engines": {
     "node": ">=22.19.0"
