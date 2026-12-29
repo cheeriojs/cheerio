@@ -1413,8 +1413,10 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
     // If selected element isn't a tag, move on
     if (!isTag(el)) continue;
 
+    // Without a class attribute, there is nothing to remove
+    if (state < 0 && !Object.hasOwn(el.attribs, 'class')) continue;
+
     const elementClasses = splitNames(el.attribs['class']);
-    let hasAttribute = Object.hasOwn(el.attribs, 'class');
 
     // Check if class already exists
     for (let j = 0; j < numClasses; j++) {
@@ -1424,7 +1426,6 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
       // Add if stateValue === true or we are toggling and there is no value
       if (state >= 0 && index === -1) {
         elementClasses.push(classNames[j]);
-        hasAttribute = true;
       } else if (state <= 0 && index !== -1) {
         // Otherwise remove every copy, keeping the other classes in order
         let kept = index;
@@ -1437,10 +1438,7 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
       }
     }
 
-    // Don't add an empty attribute if there was no class to remove
-    if (hasAttribute) {
-      el.attribs['class'] = elementClasses.join(' ');
-    }
+    el.attribs['class'] = elementClasses.join(' ');
   }
 
   return this;
