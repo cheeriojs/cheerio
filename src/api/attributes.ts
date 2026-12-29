@@ -56,6 +56,51 @@ type AttrMap = Record<
     ) => string | null | undefined)
 >;
 
+const rupperCase = /[A-Z]+/g;
+const rnonAscii = /[^\0-\u{7F}]/u;
+
+/**
+ * Lowercases A–Z, as HTML parsers store attribute names. `toLowerCase()` alone
+ * would also fold letters such as the Kelvin sign.
+ *
+ * @private
+ * @param name - Name of the attribute. JavaScript callers may pass numbers,
+ *   which are returned as given.
+ * @param xmlMode - Names are exact in XML mode, so they are returned as given.
+ * @returns The name with A–Z lowercased.
+ */
+function lowerName<T>(name: T, xmlMode?: boolean): T | string {
+  if (xmlMode || typeof name !== 'string') return name;
+  const lower = name.toLowerCase();
+  if (lower === name) return name;
+  if (!rnonAscii.test(name)) return lower;
+  return name.replace(rupperCase, (letters) => letters.toLowerCase());
+}
+
+/**
+ * Gets the key an attribute is stored under. Names on HTML elements are ASCII
+ * case-insensitive: a name not stored as given is stored lowercased, as
+ * `setAttribute()` stores it. htmlparser2 doesn't record which elements are
+ * HTML, so their names stay exact, as do names in XML mode.
+ *
+ * @private
+ * @param el - Element the attribute belongs to.
+ * @param name - Name of the attribute.
+ * @param xmlMode - Whether names are exact.
+ * @param lower - `lowerName(name)`, for callers that resolve it on many
+ *   elements; otherwise it is computed when needed.
+ * @returns The key to read, write or remove.
+ */
+function attrKey(el: Element, name: string, xmlMode?: boolean, lower?: string) {
+  if (xmlMode || lower === name || el.namespace !== htmlUri) return name;
+  if (!el.attribs || Object.hasOwn(el.attribs, name)) return name;
+  lower ??= lowerName(name);
+  if (lower !== '__proto__' || Object.hasOwn(el.attribs, lower)) return lower;
+  // A clone's record is a plain object, where a string assigned to the
+  // inherited `__proto__` is discarded.
+  return lower in el.attribs ? name : lower;
+}
+
 /**
  * Get the stored value that a callback gets. A clone's record inherits
  * `constructor`, which is no attribute.
@@ -63,10 +108,17 @@ type AttrMap = Record<
  * @private
  * @param el - The element to read.
  * @param name - The name of the attribute.
+ * @param xmlMode - Whether names are exact; see `attrKey()`.
+ * @param lower - `lowerName(name)`, if already computed.
  * @returns The value, if the element has the attribute.
  */
-function getOldAttr(el: Element, name: string): string | undefined {
-  const value: unknown = el.attribs[name];
+function getOldAttr(
+  el: Element,
+  name: string,
+  xmlMode?: boolean,
+  lower?: string,
+): string | undefined {
+  const value: unknown = el.attribs[attrKey(el, name, xmlMode, lower)];
   return typeof value === 'string' ? value : undefined;
 }
 
@@ -80,6 +132,7 @@ function getOldAttr(el: Element, name: string): string | undefined {
  * @param elem - Element to get the attribute of.
  * @param name - Name of the attribute.
  * @param xmlMode - Disable handling of special HTML attributes.
+ * @param lower - `lowerName(name)`, if already computed.
  * @returns The attribute's value.
  */
 function getAttr(
@@ -91,6 +144,7 @@ function getAttr(
   elem: AnyNode,
   name: string,
   xmlMode?: boolean,
+  lower?: string,
 ): string | undefined;
 function getAttr(
   elem: AnyNode,
@@ -101,6 +155,7 @@ function getAttr(
   elem: AnyNode,
   name: string | undefined,
   xmlMode?: boolean,
+  lower?: string,
 ): Record<string, string> | string | undefined {
   if (!(elem && isTag(elem))) return;
 
@@ -130,7 +185,10 @@ function getAttr(
     return 'on';
   }
 
-  return;
+  // On HTML elements, a name not stored as given is read as its lowercase.
+  if (xmlMode || elem.namespace !== htmlUri) return;
+  if ((lower ??= lowerName(name)) === name) return;
+  return getAttr(elem, lower, false, lower);
 }
 
 /**
@@ -144,19 +202,23 @@ function getAttr(
  * @param value - The attribute's value.
  * @param isValidName - Whether `name` passed `isValidAttrName()`; callers check
  *   it once per call.
+ * @param xmlMode - Whether names are exact; see `attrKey()`.
+ * @param lower - `lowerName(name)`, if already computed.
  */
 function setAttr(
   el: Element,
   name: string,
   value: string | null | undefined,
   isValidName = true,
+  xmlMode?: boolean,
+  lower?: string,
 ) {
   // As in jQuery, `undefined` leaves the attribute unchanged.
   if (value === undefined) return;
   if (value === null) {
-    removeAttribute(el, name);
+    removeAttribute(el, attrKey(el, name, xmlMode, lower));
   } else if (isValidName) {
-    el.attribs[name] = `${value}`;
+    el.attribs[attrKey(el, name, xmlMode, lower)] = `${value}`;
   }
 }
 
@@ -261,10 +323,13 @@ export function attr<T extends AnyNode>(
         throw new TypeError('Bad combination of arguments.');
       }
       const isValidName = isValidAttrName(name);
+      const lower = lowerName(name);
       return domEach(this, (el, i) => {
         if (isTag(el)) {
-          const old = getOldAttr(el, name) as string;
-          setAttr(el, name, value.call(el, i, old), isValidName);
+          // The callback may add a spelling or switch the mode: resolve again.
+          const old = getOldAttr(el, name, this.options.xmlMode, lower);
+          const next = value.call(el, i, old as string);
+          setAttr(el, name, next, isValidName, this.options.xmlMode, lower);
         }
       });
     }
@@ -279,17 +344,23 @@ export function attr<T extends AnyNode>(
               el,
               objName,
               typeof objValue === 'function'
-                ? objValue.call(el, 0, getOldAttr(el, objName))
+                ? objValue.call(
+                    el,
+                    0,
+                    getOldAttr(el, objName, this.options.xmlMode),
+                  )
                 : objValue,
               isValidAttrName(objName),
+              this.options.xmlMode,
             );
           }
         }
         return this;
       }
-      // Names are checked once per call while they keep their position.
+      // Names are checked and lowercased once while they keep their position.
       let names: string[] | undefined;
       let isValidNames: boolean[] | undefined;
+      let lowers: string[] | undefined;
       for (let i = 0; i < len; i++) {
         const el = this[i];
         if (!isTag(el)) continue;
@@ -297,19 +368,27 @@ export function attr<T extends AnyNode>(
         if (entries.length === 0) continue;
         names ??= [];
         isValidNames ??= [];
+        lowers ??= [];
         for (let k = 0; k < entries.length; k++) {
           const [objName, objValue] = entries[k];
           if (names[k] !== objName) {
             names[k] = objName;
             isValidNames[k] = isValidAttrName(objName);
+            lowers[k] = lowerName(objName);
           }
           setAttr(
             el,
             objName,
             typeof objValue === 'function'
-              ? objValue.call(el, i, getOldAttr(el, objName))
+              ? objValue.call(
+                  el,
+                  i,
+                  getOldAttr(el, objName, this.options.xmlMode, lowers[k]),
+                )
               : objValue,
             isValidNames[k],
+            this.options.xmlMode,
+            lowers[k],
           );
         }
       }
@@ -318,13 +397,15 @@ export function attr<T extends AnyNode>(
     // A removal needs no check: `setAttr()` removes before it reads the result.
     const isValidName =
       typeof name === 'string' && (value == null || isValidAttrName(name));
+    const { xmlMode } = this.options;
+    const lower = typeof name === 'string' ? lowerName(name, xmlMode) : '';
     for (let i = 0; i < len; i++) {
       const el = this[i];
       if (!isTag(el)) continue;
       if (typeof name !== 'string') {
         throw new TypeError('Bad combination of arguments.');
       }
-      setAttr(el, name, value ?? null, isValidName);
+      setAttr(el, name, value ?? null, isValidName, xmlMode, lower);
     }
     return this;
   }
@@ -342,19 +423,21 @@ export function attr<T extends AnyNode>(
  * @param el - Element to get the prop of.
  * @param name - Name of the prop.
  * @param xmlMode - Disable handling of special HTML attributes.
+ * @param lower - `lowerName(name)`, if already computed.
  * @returns The prop's value.
  */
 function getProp(
   el: Element,
   name: string,
   xmlMode?: boolean,
+  lower?: string,
 ): string | undefined | boolean | Element[keyof Element] {
   return name in el && name !== 'name' && name !== 'type'
     ? // @ts-expect-error TS doesn't like us accessing the value directly here.
       (el[name] as string | undefined)
     : !xmlMode && rboolean.test(name)
-      ? getAttr(el, name, false) !== undefined
-      : getAttr(el, name, xmlMode);
+      ? getAttr(el, name, false, lower) !== undefined
+      : getAttr(el, name, xmlMode, lower);
 }
 
 /**
@@ -366,6 +449,7 @@ function getProp(
  * @param value - The new value.
  * @param xmlMode - Disable handling of special HTML attributes.
  * @param isValidName - Whether `name` passed `isValidAttrName()`.
+ * @param lower - `lowerName(name)`, if already computed.
  */
 function setProp(
   el: Element,
@@ -373,6 +457,7 @@ function setProp(
   value: unknown,
   xmlMode: boolean | undefined,
   isValidName: boolean,
+  lower?: string,
 ) {
   if (name === 'tagName' || name === 'nodeName') return;
   if (name in el && name !== 'name' && name !== 'type') {
@@ -388,6 +473,8 @@ function setProp(
           : null
         : `${value as string}`,
       isValidName,
+      xmlMode,
+      lower,
     );
   }
 }
@@ -645,14 +732,16 @@ export function prop<T extends AnyNode>(
         throw new TypeError('Bad combination of arguments.');
       }
       const isValidName = typeof name !== 'string' || isValidAttrName(name);
+      const lower = lowerName(name);
       return domEach(this, (el, i) => {
         if (isTag(el)) {
           setProp(
             el,
             name,
-            value.call(el, i, getProp(el, name, this.options.xmlMode)),
+            value.call(el, i, getProp(el, name, this.options.xmlMode, lower)),
             this.options.xmlMode,
             isValidName,
+            lower,
           );
         }
       });
@@ -678,9 +767,10 @@ export function prop<T extends AnyNode>(
         }
         return this;
       }
-      // Names are checked once per call while they keep their position.
+      // Names are checked and lowercased once while they keep their position.
       let names: string[] | undefined;
       let isValidNames: boolean[] | undefined;
+      let lowers: string[] | undefined;
       for (let i = 0; i < len; i++) {
         const el = this[i];
         if (!isTag(el)) continue;
@@ -688,20 +778,27 @@ export function prop<T extends AnyNode>(
         if (entries.length === 0) continue;
         names ??= [];
         isValidNames ??= [];
+        lowers ??= [];
         for (let k = 0; k < entries.length; k++) {
           const [key, val] = entries[k];
           if (names[k] !== key) {
             names[k] = key;
             isValidNames[k] = isValidAttrName(key);
+            lowers[k] = lowerName(key);
           }
           setProp(
             el,
             key,
             typeof val === 'function'
-              ? val.call(el, i, getProp(el, key, this.options.xmlMode))
+              ? val.call(
+                  el,
+                  i,
+                  getProp(el, key, this.options.xmlMode, lowers[k]),
+                )
               : val,
             this.options.xmlMode,
             isValidNames[k],
+            lowers[k],
           );
         }
       }
@@ -709,10 +806,11 @@ export function prop<T extends AnyNode>(
     }
 
     const isValidName = typeof name !== 'string' || isValidAttrName(name);
+    const lower = lowerName(name, this.options.xmlMode);
     for (let i = 0; i < len; i++) {
       const el = this[i];
       if (isTag(el)) {
-        setProp(el, name, value, this.options.xmlMode, isValidName);
+        setProp(el, name, value, this.options.xmlMode, isValidName, lower);
       }
     }
     return this;
@@ -1093,9 +1191,38 @@ export function val<T extends AnyNode>(
     case 'button':
     case 'input':
     case 'option': {
-      return querying
-        ? this.attr('value')
-        : this.attr('value', value as string);
+      if (querying) return this.attr('value');
+
+      if (Array.isArray(value)) {
+        /*
+         * An array checks the checkbox and radio inputs whose value is in
+         * the array and unchecks the rest, matching jQuery. Other elements
+         * keep the previous behaviour of receiving the array as their value.
+         */
+        const values = new Set(value.map(String));
+        return domEach(this, (el) => {
+          if (!isTag(el)) return;
+          /*
+           * Match the type exactly, as the value getter does, so an input
+           * checked by its default value `on` also reads that value.
+           */
+          const { type } = el.attribs;
+          if (
+            el.name === 'input' &&
+            (type === 'checkbox' || type === 'radio')
+          ) {
+            if (values.has(el.attribs['value'] ?? 'on')) {
+              el.attribs['checked'] = '';
+            } else {
+              delete el.attribs['checked'];
+            }
+          } else {
+            setAttr(el, 'value', String(value));
+          }
+        });
+      }
+
+      return this.attr('value', value);
     }
   }
 
@@ -1180,10 +1307,12 @@ export function removeAttr<T extends AnyNode>(
   name: string,
 ): Cheerio<T> {
   const attrNames = splitNames(name);
+  const { xmlMode } = this.options;
 
   for (const attrName of attrNames) {
-    domEach(this, (elem) => {
-      if (isTag(elem)) removeAttribute(elem, attrName);
+    const lower = lowerName(attrName, xmlMode);
+    domEach(this, (el) => {
+      if (isTag(el)) removeAttribute(el, attrKey(el, attrName, xmlMode, lower));
     });
   }
 
@@ -1297,7 +1426,7 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
     if (!isTag(el)) continue;
 
     // If we don't already have classes — always set xmlMode to false here, as it doesn't matter for classes
-    const className = getAttr(el, 'class', false);
+    const className = getAttr(el, 'class', false, 'class');
 
     if (className) {
       let setClass = ` ${className} `;
@@ -1310,15 +1439,12 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
 
       // If `trim()` removes only the padding, there is nothing left to trim.
       const trimmed = setClass.trim();
-      setAttr(
-        el,
-        'class',
+      el.attribs['class'] =
         trimmed.length === setClass.length - 2
           ? trimmed
-          : trimAscii(setClass.slice(1, -1)),
-      );
+          : trimAscii(setClass.slice(1, -1));
     } else {
-      setAttr(el, 'class', trimAscii(classNames.join(' ')));
+      el.attribs['class'] = trimAscii(classNames.join(' '));
     }
   }
 

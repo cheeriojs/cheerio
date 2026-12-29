@@ -98,6 +98,19 @@ export function css<T extends AnyNode>(
 }
 
 /**
+ * Lowercase A–Z in a property name, as CSS compares names in ASCII case.
+ * Custom properties (`--*`) are exact.
+ *
+ * @param name - The name of the property.
+ * @returns The name to compare.
+ */
+function foldName(name: string): string {
+  return name.startsWith('--') || name === name.toLowerCase()
+    ? name
+    : name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+}
+
+/**
  * Set styles of all elements.
  *
  * @private
@@ -116,16 +129,27 @@ function setCss(
   idx: number,
 ) {
   if (typeof prop === 'string') {
-    const styles = parse(el.attribs['style']);
+    const name = foldName(prop);
+    let hasOtherSpelling = false;
+    const { style } = el.attribs;
+    const styles = parse(style, (key) => {
+      if (key === prop || foldName(key) !== name) return key;
+      hasOtherSpelling = true;
+      return prop;
+    });
 
     const val =
       typeof value === 'function' ? value.call(el, idx, styles[prop]) : value;
-
-    if (val === '') {
-      delete styles[prop];
-    } else if (val != null) {
-      styles[prop] = val;
+    if (val == null) return;
+    // The function changed the style itself, so apply its value to the new one.
+    if (el.attribs['style'] !== style) {
+      setCss(el, prop, val, idx);
+      return;
     }
+
+    // Replacing another spelling writes last, so nothing in between overrides it.
+    if (val === '' || hasOtherSpelling) delete styles[prop];
+    if (val !== '') styles[prop] = val;
 
     el.attribs['style'] = stringify(styles);
   } else if (typeof prop === 'object') {
@@ -163,16 +187,16 @@ function getCss(
 ): Record<string, string> | string | undefined {
   if (!(el && isTag(el))) return;
 
-  const styles = parse(el.attribs['style']);
+  const styles = parse(el.attribs['style'], prop ? foldName : undefined);
   if (typeof prop === 'string') {
-    return styles[prop];
+    return styles[foldName(prop)];
   }
   if (Array.isArray(prop)) {
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
-      if (styles[item] != null) {
-        setOwnValue(newStyles, item, styles[item]);
-      }
+      // Callers without types may pass numbers.
+      const value = styles[foldName(String(item))];
+      if (value != null) setOwnValue(newStyles, item, value);
     }
     return newStyles;
   }
@@ -277,9 +301,13 @@ function splitDeclarations(styles: string): string[] {
  * @private
  * @category CSS
  * @param styles - Styles to be parsed.
+ * @param mapName - Maps each property name to its key in the result.
  * @returns The parsed styles.
  */
-function parse(styles: string): Record<string, string> {
+function parse(
+  styles: string,
+  mapName?: (name: string) => string,
+): Record<string, string> {
   styles = (styles || '').trim();
 
   if (!styles) return Object.create(null) as Record<string, string>;
@@ -299,6 +327,7 @@ function parse(styles: string): Record<string, string> {
       }
     } else {
       key = str.slice(0, n).trim();
+      if (mapName) key = mapName(key);
       obj[key] = str.slice(n + 1).trim();
     }
   }
