@@ -47,6 +47,12 @@ describe('.attr(map) with function values', () => {
       expect(values).toStrictEqual(Array.from({ length: count * 2 }));
     },
   );
+
+  it('should find the old value of an HTML attribute in any case', () => {
+    const $p = load('<p id="a"></p>')('p');
+    $p.attr({ ID: (_, id) => `${id}b` });
+    expect($p.attr('id')).toBe('ab');
+  });
 });
 
 describe('.prop(map) with function values', () => {
