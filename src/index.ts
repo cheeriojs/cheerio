@@ -235,7 +235,9 @@ export async function fromURL(
   } = options;
   let undiciStream: Promise<undici.Dispatcher.StreamData<unknown>> | undefined;
 
-  const { Agent, errors, interceptors } = await import('undici');
+  // In Bun, plain `undici` is a built-in module whose `Agent` has no `compose`
+  // or `close`. The file path loads the installed package.
+  const { Agent, errors, interceptors } = await import('undici/index.js');
 
   // Add headers if none were supplied.
   const urlObject = typeof url === 'string' ? new URL(url) : url;
