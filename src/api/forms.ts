@@ -7,7 +7,7 @@ import {
 } from 'domhandler';
 
 import type { Cheerio } from '../cheerio.js';
-import { htmlUri } from '../constants.js';
+import { isHtmlElement } from '../constants.js';
 
 /*
  * https://github.com/jquery/jquery/blob/2.1.3/src/manipulation/var/rcheckableType.js
@@ -19,18 +19,6 @@ const r20 = /%20/g;
 const rCRLF = /\r\n|[\r\n]/g;
 
 /**
- * Check whether an element is in the HTML namespace. Elements without a
- * namespace (htmlparser2) count as HTML.
- *
- * @private
- * @param elem - The element.
- * @returns Whether the element is an HTML element.
- */
-function isHtml(elem: Element): boolean {
-  return (elem.namespace ?? htmlUri) === htmlUri;
-}
-
-/**
  * Check whether a node is an HTML `<template>`. Its contents are a tree of their
  * own. They are below a Document with parse5, and directly below it otherwise.
  *
@@ -39,7 +27,7 @@ function isHtml(elem: Element): boolean {
  * @returns Whether the node is a template.
  */
 function isTemplate(node: AnyNode): boolean {
-  return isTag(node) && node.name === 'template' && isHtml(node);
+  return isTag(node) && node.name === 'template' && isHtmlElement(node);
 }
 
 /**
@@ -58,7 +46,7 @@ function getFormControls(
   const controls = new Map<Element, Element[] | undefined>();
   const ids = new Set<string>();
   for (const node of nodes) {
-    if (isTag(node) && node.name === 'form' && isHtml(node)) {
+    if (isTag(node) && node.name === 'form' && isHtmlElement(node)) {
       controls.set(node, undefined);
       if (node.attribs['id']) ids.add(node.attribs['id']);
     }
@@ -109,8 +97,10 @@ function findControls(
       if (ids.has(id) && !firstById.has(id)) firstById.set(id, node);
       if (submittableTags.has(name)) {
         const owner = (document ? attribs['form'] : undefined) ?? nearest;
-        if (owner !== undefined && isHtml(node)) owners.push([node, owner]);
-      } else if (name === 'form' && isHtml(node)) {
+        if (owner !== undefined && isHtmlElement(node)) {
+          owners.push([node, owner]);
+        }
+      } else if (name === 'form' && isHtmlElement(node)) {
         const selected = controls.has(node) ? node : undefined;
         if (selected) {
           // Walked before. Its contents belong to it, or to forms inside it.
