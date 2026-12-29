@@ -943,12 +943,32 @@ export function has(
     return this._make([]);
   }
 
-  const targets =
-    typeof selectorOrHaystack === 'string'
-      ? this.find(selectorOrHaystack)
-      : isCheerio(selectorOrHaystack)
-        ? selectorOrHaystack
-        : [selectorOrHaystack];
+  if (typeof selectorOrHaystack === 'string') {
+    const isContextSelector = reContextSelector.test(selectorOrHaystack);
+    const limit = isContextSelector ? Number.POSITIVE_INFINITY : 1;
+
+    return this.filter((_, el) => {
+      const matches = this._make([el])._findBySelector(
+        selectorOrHaystack,
+        limit,
+      );
+
+      if (!isContextSelector) {
+        return matches.length > 0;
+      }
+
+      for (let i = 0; i < matches.length; i++) {
+        if (contains(el, matches[i])) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+
+  const targets = isCheerio(selectorOrHaystack)
+    ? selectorOrHaystack
+    : [selectorOrHaystack];
 
   if (targets.length === 0) {
     return this._make([]);

@@ -1331,14 +1331,33 @@ describe('$(...)', () => {
       const $mixed = $doc('div').has('+ span, b');
       expect($mixed).toHaveLength(1);
       expect($mixed.attr('id')).toBe('b');
+
+      const $nested = load(
+        '<div id="outer"><div id="inner"></div><span>x</span></div>',
+      );
+      expect($nested('#outer, #inner').has('+ span')).toHaveLength(0);
     });
 
-    it('(selector) : should support jQuery positional pseudo-selectors', () => {
-      const $doc = load('<div id="a"><span>1</span></div><div id="b"></div>');
+    it('(selector) : should preserve :scope matching with nested context elements', () => {
+      const $doc = load('<div id="p"><div id="a"><span></span></div></div>');
 
-      const $res = $doc('div').has('span:first');
+      const $res = $doc('div').has(':scope > span');
       expect($res).toHaveLength(1);
       expect($res.attr('id')).toBe('a');
+      expect($doc('#a').has(':scope > span')).toHaveLength(1);
+      expect($doc('div').has(':scope')).toHaveLength(0);
+    });
+
+    it('(selector) : should support jQuery positional pseudo-selectors per container', () => {
+      const $doc = load(
+        '<div id="a"><span>1</span></div><div id="b"></div><div id="c"><span>2</span></div>',
+      );
+
+      const $res = $doc('div').has('span:first');
+      expect($res.map((_, el) => $doc(el).attr('id')).toArray()).toEqual([
+        'a',
+        'c',
+      ]);
     });
 
     it('(selector) : should not allow unbalanced parentheses to break out of :has()', () => {
