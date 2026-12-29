@@ -1,9 +1,6 @@
 ---
 import { Code } from 'astro:components';
 
-const tagline =
-  'The fast, flexible & elegant library for parsing and manipulating HTML and XML.';
-
 const compact = new Intl.NumberFormat('en', {
   notation: 'compact',
   maximumFractionDigits: 1,
@@ -125,8 +122,9 @@ $.html('h2');
           </span>
         </h1>
 
-        <p class="animate-fade-up animation-delay-200 mb-10 max-w-xl text-lg leading-relaxed text-slate-400 md:text-xl lg:mx-0 mx-auto">
-          {tagline}
+        <p class="animate-fade-up animation-delay-200 mb-8 max-w-xl leading-relaxed text-slate-400 lg:mx-0 mx-auto">
+          Find elements with the CSS selectors you already know, and render the
+          result as HTML or XML. No browser required.
         </p>
 
         <div class="animate-fade-up animation-delay-300 flex flex-col items-center gap-4 sm:flex-row lg:justify-start justify-center">
