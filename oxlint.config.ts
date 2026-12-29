@@ -322,7 +322,11 @@ const config: OxlintConfig = defineConfig({
       rules: off('oxc/no-this-in-exported-function'),
     },
     {
-      files: ['src/api/traversing.ts', 'src/api/traversing.spec.ts'],
+      files: [
+        'src/api/has.ts',
+        'src/api/traversing.ts',
+        'src/api/traversing.spec.ts',
+      ],
       // Cheerio-select 2 types nodes with domhandler 5's classes. They match ours structurally.
       rules: off('typescript/no-unsafe-class-instance-assignment'),
     },

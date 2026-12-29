@@ -24,6 +24,7 @@ import type { Cheerio } from '../cheerio.js';
 import { contains } from '../static.js';
 import type { AcceptedFilters, FilterFunction } from '../types.js';
 import { domEach, isCheerio } from '../utils.js';
+import { hasFilter } from './has.js';
 
 const reContextSelector = /^\s*(?:[+~]|:scope\b)/;
 
@@ -939,51 +940,11 @@ export function has(
   this: Cheerio<AnyNode | Element>,
   selectorOrHaystack: string | Cheerio<Element> | Element,
 ): Cheerio<AnyNode | Element> {
-  if (!selectorOrHaystack) {
-    return this._make([]);
-  }
-
-  if (typeof selectorOrHaystack === 'string') {
-    const isContextSelector = reContextSelector.test(selectorOrHaystack);
-    const limit = isContextSelector ? Number.POSITIVE_INFINITY : 1;
-
-    return this.filter((_, el) => {
-      const matches = this._make([el])._findBySelector(
-        selectorOrHaystack,
-        limit,
-      );
-
-      if (!isContextSelector) {
-        return matches.length > 0;
-      }
-
-      for (let i = 0; i < matches.length; i++) {
-        if (contains(el, matches[i])) {
-          return true;
-        }
-      }
-      return false;
-    });
-  }
-
-  const targets = isCheerio(selectorOrHaystack)
-    ? selectorOrHaystack
-    : [selectorOrHaystack];
-
-  if (targets.length === 0) {
-    return this._make([]);
-  }
-
-  const ancestors = new Set<AnyNode>();
-  for (let i = 0; i < targets.length; i++) {
-    let parent = targets[i]?.parent;
-    while (parent && !ancestors.has(parent)) {
-      ancestors.add(parent);
-      ({ parent } = parent);
-    }
-  }
-
-  return this.filter((_, el) => ancestors.has(el));
+  return this.filter(
+    typeof selectorOrHaystack === 'string'
+      ? hasFilter(this, selectorOrHaystack)
+      : (_, el) => this._make(el).find(selectorOrHaystack).length > 0,
+  );
 }
 
 function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {
