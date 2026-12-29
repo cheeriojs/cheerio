@@ -263,6 +263,28 @@ describe('$(...)', () => {
       },
     );
 
+    it.each([
+      ['rx', 'rX'],
+      ['color', 'cOlor'],
+    ])('should find %s as %s in a style', (prop, name) => {
+      const style = `${prop}: 1; ${name}: 2; top: 0`;
+      const el = cheerio(`<li style="${style}">`);
+      expect(el.css(prop)).toBe('2');
+      expect(el.css(['top', prop])).toStrictEqual({ top: '0', [prop]: '2' });
+      el.css(prop, (_i, old) => `${old}3`);
+      expect(el.attr('style')).toBe(`top: 0; ${prop}: 23;`);
+      el.attr('style', style).css(prop, '');
+      expect(el.attr('style')).toBe('top: 0;');
+    });
+
+    it('should not take fontsize for font-size', () => {
+      const el = cheerio('<li style="fontsize: 1px">');
+      expect(el.css('font-size')).toBeUndefined();
+      expect(el.css(['fontSize'])).toStrictEqual({});
+      el.css('fontSize', '2px');
+      expect(el.attr('style')).toBe('fontsize: 1px; font-size: 2px;');
+    });
+
     it('should treat a camelCase name in the style as another spelling', () => {
       const style = 'font-size: 1px; fontSize: 2px; color: red';
       const el = cheerio(`<li style="${style}">`);
