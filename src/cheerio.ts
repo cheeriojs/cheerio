@@ -1,4 +1,5 @@
 import type { AnyNode, Document, ParentNode } from 'domhandler';
+
 import * as Attributes from './api/attributes.js';
 import * as Css from './api/css.js';
 import * as Extract from './api/extract.js';
@@ -34,6 +35,7 @@ type MethodsType = typeof Attributes &
  * </ul>
  * ```
  */
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- Object.assign below installs the methods that the merged interface declares.
 export abstract class Cheerio<T> implements ArrayLike<T> {
   length = 0;
   [index: number]: T;
@@ -47,6 +49,8 @@ export abstract class Cheerio<T> implements ArrayLike<T> {
    */
   _root: Cheerio<Document> | null;
   /** The selection this one was derived from, as set by `end()`. */
+  // TODO(next major): Cheerio<unknown>
+  // oxlint-disable-next-line typescript/no-explicit-any -- Public type kept from earlier releases; a mapped selection can hold non-nodes, so the accurate type would break callers.
   prevObject: Cheerio<any> | undefined;
 
   /**
@@ -108,12 +112,17 @@ export abstract class Cheerio<T> implements ArrayLike<T> {
    *
    * @private
    * @param dom - DOM to render.
+   * @param options - Options for rendering. Defaults to this instance's.
    * @returns The rendered DOM.
    */
-  abstract _render(dom: AnyNode | ArrayLike<AnyNode>): string;
+  abstract _render(
+    dom: AnyNode | ArrayLike<AnyNode>,
+    options?: InternalOptions,
+  ): string;
 }
 
 /** Public Cheerio collection interface exposed by the module. */
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- Object.assign below installs the methods that the merged interface declares.
 export interface Cheerio<T> extends MethodsType, Iterable<T> {
   cheerio: '[cheerio object]';
 

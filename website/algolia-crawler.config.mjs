@@ -26,11 +26,7 @@ export const crawlerId = 'e44e1737-35b7-4dbc-8d59-873d3fdc729c';
  * older crawls, and slashless links written straight into .astro templates,
  * which remark-internal-links does not see.
  */
-const crawlScope = [
-  'https://cheerio.js.org/**',
-  // eslint-disable-next-line unicorn/prefer-https -- deliberate: see above
-  'http://cheerio.js.org/**',
-];
+const crawlScope = ['https://cheerio.js.org/**', 'http://cheerio.js.org/**'];
 
 export const config = {
   appId: 'NRR2XU4QSP',
@@ -55,7 +51,7 @@ export const config = {
          * ("Basics", "Classes", ...). The sidebar is rendered twice (desktop +
          * mobile drawer), so only the first match counts.
          */
-        const active = $('aside nav a[aria-current="page"]').first();
+        const active = $('aside nav a[aria-current]').first();
         const lvl0 =
           active.closest('details').children('summary').first().text().trim() ||
           active.closest('div').children('h3').first().text().trim() ||
@@ -76,18 +72,18 @@ export const config = {
         };
 
         /*
-         * Typedoc nests four heading levels deep and repeats generic
-         * "Parameters"/"Returns" headings once per member — the Cheerio class
-         * page alone has 795 of them, which exceeds the per-page record limit
-         * and fails extraction for the most important page in the docs.
-         * Stopping at h3 keeps one record per member; their prose still
-         * aggregates into it.
+         * The API pages repeat generic "Parameters"/"Returns" headings once
+         * per member. Stopping above them keeps one record per member; their
+         * prose still aggregates into it. Members are at h3, or at h2 on the
+         * pages of a class's categories (/docs/api/classes/cheerio/css/).
          */
         if (!url.pathname.startsWith('/docs/api/')) {
           recordProps.lvl4 = 'article h4';
           recordProps.lvl5 = 'article h5, article td:first-child';
           recordProps.lvl6 = 'article h6';
           recordProps.content = 'article p, article li, article td:last-child';
+        } else if (/^\/docs\/api(?:\/[^/]+){3}\/?$/.test(url.pathname)) {
+          delete recordProps.lvl3;
         }
 
         return helpers.docsearch({

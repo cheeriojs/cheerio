@@ -9,7 +9,6 @@ import {
   type AnyNode,
   type Document,
   type Element,
-  hasChildren,
   isDocument,
   isTag,
 } from 'domhandler';
@@ -20,6 +19,7 @@ import {
   prevElementSibling,
   uniqueSort,
 } from 'domutils';
+
 import type { Cheerio } from '../cheerio.js';
 import { contains } from '../static.js';
 import type { AcceptedFilters, FilterFunction } from '../types.js';
@@ -260,7 +260,7 @@ export const parent: <T extends AnyNode>(
  *
  * ```js
  * $('.orange').parents().length;
- * //=> 2
+ * //=> 3
  * $('.orange').parents('#fruits').length;
  * //=> 1
  * ```
@@ -282,7 +282,7 @@ export const parents: <T extends AnyNode>(
     return matched;
   },
   uniqueSort,
-  // eslint-disable-next-line unicorn/no-array-reverse
+  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
   (elems) => elems.reverse(),
 );
 
@@ -295,7 +295,7 @@ export const parents: <T extends AnyNode>(
  * @example
  *
  * ```js
- * $('.orange').parentsUntil('#food').length;
+ * $('.orange').parentsUntil('body').length;
  * //=> 1
  * ```
  *
@@ -311,7 +311,7 @@ export const parentsUntil: <T extends AnyNode>(
 ) => Cheerio<Element> = _matchUntil(
   ({ parent }) => (parent && !isDocument(parent) ? (parent as Element) : null),
   uniqueSort,
-  // eslint-disable-next-line unicorn/no-array-reverse
+  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
   (elems) => elems.reverse(),
 );
 
@@ -612,7 +612,7 @@ export const children: <T extends AnyNode>(
  *
  * ```js
  * $('#fruits').contents().length;
- * //=> 3
+ * //=> 7
  * ```
  *
  * @returns The children.
@@ -621,10 +621,7 @@ export const children: <T extends AnyNode>(
 export function contents<T extends AnyNode>(
   this: Cheerio<T>,
 ): Cheerio<AnyNode> {
-  const elems = this.toArray().flatMap((elem) =>
-    hasChildren(elem) ? elem.children : [],
-  );
-  return this._make(elems);
+  return this._make(this.toArray().flatMap(getChildren));
 }
 
 /**
@@ -681,7 +678,7 @@ export function each<T>(
  *   })
  *   .toArray()
  *   .join(' ');
- * //=> "apple orange pear"
+ * //=> "Apple Orange Pear"
  * ```
  *
  * @param fn - Function to execute.
@@ -819,6 +816,7 @@ export function filter<T>(
  * @param xmlMode - Whether selector matching should use XML mode.
  * @param root - Optional document root used for selector matching.
  * @param options - Options used for selector matching.
+ * @returns The nodes that match the selector or predicate.
  */
 export function filterArray<T>(
   nodes: T[],
@@ -954,7 +952,6 @@ function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {
    * Not redundant: JavaScript callers pass string indices, and `eq('-1')`
    * would otherwise reach `self.length + i` as string concatenation.
    */
-  // eslint-disable-next-line unicorn/no-useless-coercion
   i = +i;
 
   const isZero = i === 0;
@@ -1094,9 +1091,12 @@ export function toArray<T>(this: Cheerio<T>): T[] {
  *
  * ```js
  * $('.pear').index();
- * //=> 2 $('.orange').index('li');
+ * //=> 2
+ *
+ * $('.orange').index('li');
  * //=> 1
- * $('.apple').index($('#fruit, li'));
+ *
+ * $('#fruits, li').index($('.apple'));
  * //=> 1
  * ```
  *
@@ -1118,11 +1118,10 @@ export function index<T extends AnyNode>(
     $haystack = this._make<AnyNode>(selectorOrNeedle);
     needle = this[0];
   } else {
-    // eslint-disable-next-line unicorn/no-this-assignment
-    $haystack = this;
     needle = isCheerio(selectorOrNeedle)
       ? selectorOrNeedle[0]
       : selectorOrNeedle;
+    return Array.prototype.indexOf.call(this, needle);
   }
 
   return Array.prototype.indexOf.call($haystack, needle);

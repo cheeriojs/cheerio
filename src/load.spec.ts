@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { load } from './index.js';
 
 describe('.load', () => {
@@ -13,7 +14,7 @@ describe('.load', () => {
     expect($('html')).toHaveLength(1);
     expect($('#probe').text()).toBe('Hello');
     expect($.root()[0]).toBe(root);
-    expect(root.parent).toBe(null);
+    expect(root.parent).toBeNull();
     expect(html.parent).toBe(root);
   });
 
@@ -105,5 +106,11 @@ describe('.load', () => {
     const html = '<html><head></head><body>foo</body></html>';
     const $html = load(Buffer.from(html));
     expect($html.html()).toBe(html);
+  });
+
+  it('should parse a string as HTML with `xml: false` after loading XML', () => {
+    const $ = load('', { xml: true });
+    const $a = $('<a><br/><B/></a>', null, undefined, { xml: false });
+    expect($a.toString()).toBe('<a><br><b></b></a>');
   });
 });

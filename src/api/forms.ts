@@ -1,4 +1,5 @@
 import { type AnyNode, type Element, isTag } from 'domhandler';
+
 import type { Cheerio } from '../cheerio.js';
 import { isHtmlElement } from '../constants.js';
 
@@ -9,7 +10,7 @@ import { isHtmlElement } from '../constants.js';
 const submittableTags = new Set(['input', 'select', 'textarea', 'keygen']);
 const submittableSelector = [...submittableTags].join(',');
 const r20 = /%20/g;
-const rCRLF = /\r?\n/g;
+const rCRLF = /\r\n|[\r\n]/g;
 
 /**
  * Get the controls inside a form that the form owns, in tree order. A control
