@@ -105,14 +105,12 @@ const rCamelWord = /^(?=(?:webkit|moz|ms)[A-Z])|[A-Z]/g;
  * case. Custom properties (`--*`) are exact.
  *
  * @param name - The name of the property.
- * @param wanted - The names to find, for a name in a style: `backGround` there is
- *   `background` if that is one of them.
  * @returns The name to compare.
  */
-function foldName(name: string, wanted?: string[]): string {
+function foldName(name: string): string {
   if (name.startsWith('--') || name === name.toLowerCase()) return name;
   if (name === 'cssFloat') return 'float';
-  return rCamelCase.test(name) && !wanted?.includes(name.toLowerCase())
+  return rCamelCase.test(name)
     ? name.replace(rCamelWord, (letter) => `-${letter.toLowerCase()}`)
     : name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
 }
@@ -142,7 +140,7 @@ function setCss(
     let hasOtherSpelling = false;
     const { style } = el.attribs;
     const styles = parse(style, (key) => {
-      if (key === spelling || foldName(key, [name]) !== name) return key;
+      if (key === spelling || foldName(key) !== name) return key;
       hasOtherSpelling = true;
       return spelling;
     });
@@ -198,23 +196,20 @@ function getCss(
 ): Record<string, string> | string | undefined {
   if (!(el && isTag(el))) return;
 
-  const { style } = el.attribs;
+  const styles = parse(el.attribs['style'], prop ? foldName : undefined);
   if (typeof prop === 'string') {
-    const names = [foldName(prop)];
-    return parse(style, (key) => foldName(key, names))[names[0]];
+    return styles[foldName(prop)];
   }
   if (Array.isArray(prop)) {
-    // Callers without types may pass numbers.
-    const names = prop.map((item) => foldName(String(item)));
-    const styles = parse(style, (key) => foldName(key, names));
     const newStyles: Record<string, string> = {};
-    for (let i = 0; i < names.length; i++) {
-      const value = styles[names[i]];
-      if (value != null) setOwnValue(newStyles, prop[i], value);
+    for (const item of prop) {
+      // Callers without types may pass numbers.
+      const value = styles[foldName(String(item))];
+      if (value != null) setOwnValue(newStyles, item, value);
     }
     return newStyles;
   }
-  return { ...parse(style) };
+  return { ...styles };
 }
 
 /**

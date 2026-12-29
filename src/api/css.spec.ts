@@ -266,7 +266,7 @@ describe('$(...)', () => {
 
     it.each([
       ['rx', 'rX'],
-      ['background', 'backGround'],
+      ['color', 'cOlor'],
     ])('should find %s as %s in a style', (prop, name) => {
       const style = `${prop}: 1; ${name}: 2; top: 0`;
       const el = cheerio(`<li style="${style}">`);
