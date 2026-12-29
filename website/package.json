@@ -14,8 +14,8 @@
     "sync:crawler": "node scripts/sync-algolia-crawler.mjs"
   },
   "dependencies": {
-    "@astrojs/mdx": "^8.2.0",
-    "@astrojs/react": "^7.1.10",
+    "@astrojs/mdx": "^8.2.1",
+    "@astrojs/react": "^7.1.11",
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.8",
     "@codesandbox/sandpack-react": "^2.20.0",
@@ -23,7 +23,7 @@
     "@docsearch/js": "^5.3.0",
     "@lucide/astro": "^1.94.0",
     "@tailwindcss/vite": "^4.3.5",
-    "astro": "^7.5.2",
+    "astro": "^7.5.3",
     "marked": "^18.4.2",
     "react": "^19.2.5",
     "react-dom": "^19.3.1",

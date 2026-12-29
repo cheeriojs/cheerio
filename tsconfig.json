@@ -6,8 +6,6 @@
     "moduleResolution": "node16",
     "lib": ["ES2022"],
     "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true,
     "outDir": "dist",
 
     /* Strict Type-Checking Options */

@@ -188,11 +188,12 @@ export function decodeStream(
 type UndiciStreamOptions = Omit<
   undici.Dispatcher.RequestOptions<unknown>,
   'path'
->;
+> &
+  undici.interceptors.RedirectInterceptorOpts;
 
 /** Options accepted by {@link fromURL}. */
 export interface CheerioRequestOptions extends DecodeStreamOptions {
-  /** The options passed to `undici`'s `stream` method. */
+  /** The options passed to `undici`'s `stream` method and redirect interceptor. */
   requestOptions?: UndiciStreamOptions;
 }
 
@@ -207,7 +208,8 @@ const defaultRequestOptions: UndiciStreamOptions = {
 /**
  * `fromURL` loads a document from a URL.
  *
- * By default, redirects are allowed and non-2xx responses are rejected.
+ * By default, up to five redirects are followed, including redirects to other
+ * origins, and non-2xx responses are rejected.
  *
  * @category Loading
  * @example
@@ -233,7 +235,7 @@ export async function fromURL(
   } = options;
   let undiciStream: Promise<undici.Dispatcher.StreamData<unknown>> | undefined;
 
-  const { Client, errors, interceptors } = await import('undici');
+  const { Agent, errors, interceptors } = await import('undici');
 
   // Add headers if none were supplied.
   const urlObject = typeof url === 'string' ? new URL(url) : url;
@@ -241,10 +243,14 @@ export async function fromURL(
     headers: defaultRequestOptions.headers,
     path: urlObject.pathname + urlObject.search,
     ...requestOptions,
+    origin: urlObject.origin,
   };
 
+  // One connection per origin, so a redirect within an origin reuses it.
+  const agent = new Agent({ connections: 1 });
+
   const promise = new Promise<CheerioAPI>((resolve, reject) => {
-    undiciStream = new Client(urlObject.origin)
+    undiciStream = agent
       .compose(interceptors.redirect({ maxRedirections: 5 }))
       .stream(streamOptions, (res) => {
         if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -296,8 +302,11 @@ export async function fromURL(
       });
   });
 
-  // Let's make sure the request is completed before returning the promise.
-  await undiciStream;
-
-  return promise;
+  try {
+    // Let's make sure the request is completed before returning the promise.
+    await undiciStream;
+    return await promise;
+  } finally {
+    await agent.close();
+  }
 }
