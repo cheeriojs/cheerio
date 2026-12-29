@@ -1711,6 +1711,19 @@ describe('$(...)', () => {
       );
     });
 
+    it('(class, false) : should not add an empty class attribute', () => {
+      const $divs = load('<div></div><div class="red"></div>')('div');
+
+      $divs.toggleClass('red', false);
+
+      expect($divs.eq(0).attr('class')).toBeUndefined();
+      expect($divs.eq(1).attr('class')).toBe('');
+
+      $divs.eq(0).toggleClass(() => ['red', 'blue'], false);
+
+      expect($divs.eq(0).attr('class')).toBeUndefined();
+    });
+
     it('([class, class]) : should toggle classes from an array', () => {
       $('.apple').addClass('fruit');
       $('.apple').toggleClass(['apple', 'red']);
