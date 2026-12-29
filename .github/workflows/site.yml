@@ -48,7 +48,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build
-        run: npm run build
+        run: npm run build:docs
       - name: Install website dependencies
         working-directory: website
         run: npm ci
