@@ -721,7 +721,16 @@ function getFilterFn<T>(
     return (el, i) => (match as FilterFunction<T>).call(el, i, el);
   }
   if (isCheerio<T>(match)) {
-    return (el) => Array.prototype.includes.call(match, el);
+    // Index each item only once, stopping early for short searches like .is().
+    const seen = new Set<T>();
+    let next = 0;
+    return (el) => {
+      while (!seen.has(el)) {
+        if (next >= match.length) return false;
+        seen.add(match[next++]);
+      }
+      return true;
+    };
   }
   return (el) => match === el;
 }
