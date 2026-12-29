@@ -37,7 +37,11 @@ describe('.has with a selector', () => {
       pseudos: { counted: () => ++tested > 0 },
     });
 
-    expect($('div').has('+ :counted').get()).toStrictEqual([$('div')[0]]);
+    const [outer, inner] = $('div');
+    expect($([outer, outer, inner]).has('+ :counted').get()).toStrictEqual([
+      outer,
+      outer,
+    ]);
     expect(tested).toBe(3);
   });
 

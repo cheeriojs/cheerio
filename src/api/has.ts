@@ -60,7 +60,7 @@ function findContaining(
   selector: string,
 ): Set<AnyNode> {
   const context = selection.toArray();
-  const scope = new Set(context);
+  const scope = new Set<AnyNode | undefined>(context);
   // `includes` is how css-select asks whether an element is a `:scope`: every
   // element of the selection is one. A nested `:has()` has its own.
   context.includes = (node) => scope.has(node);
@@ -68,7 +68,8 @@ function findContaining(
   // A match counts only inside a selected element, so the search starts at the
   // selected elements that no other one contains. They go into a document, as
   // cheerio-select compares all roots of a list with each other.
-  const outermost = context.filter((node) => {
+  const outermost = [...scope].filter((node): node is AnyNode => {
+    if (node === undefined) return false; // A hole in the selection.
     let { parent } = node;
     while (parent && !scope.has(parent)) ({ parent } = parent);
     return !parent;
