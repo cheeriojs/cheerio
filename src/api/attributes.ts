@@ -691,19 +691,29 @@ function setData(
   value?: unknown,
 ) {
   elem.data ??= {};
+  const { data } = elem;
 
   if (typeof name === 'object') {
-    for (const key of Object.keys(name)) {
-      setOwnValue(elem.data, getDataKey(key), name[key]);
-    }
-    // `Object.keys()` leaves out symbols.
-    for (const key of Object.getOwnPropertySymbols(name)) {
-      if (Object.prototype.propertyIsEnumerable.call(name, key)) {
-        elem.data[key] = name[key];
+    if (
+      Object.getOwnPropertyNames(name).some(
+        (key) => key.includes('-') || key === '__proto__',
+      )
+    ) {
+      // Check each key when it is copied, as `Object.assign()` does: a getter
+      // can remove, hide or reveal a later one.
+      for (const key of Reflect.ownKeys(name)) {
+        if (!Object.prototype.propertyIsEnumerable.call(name, key)) continue;
+        if (typeof key === 'string') {
+          setOwnValue(data, getDataKey(key), name[key]);
+        } else {
+          data[key] = name[key];
+        }
       }
+    } else {
+      Object.assign(data, name);
     }
   } else if (typeof name === 'string' && value !== undefined) {
-    setOwnValue(elem.data, getDataKey(name), value);
+    setOwnValue(data, getDataKey(name), value);
   }
 }
 

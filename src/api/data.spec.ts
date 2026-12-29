@@ -4,6 +4,66 @@ import { cheerio } from '../__fixtures__/fixtures.js';
 import { load } from '../index.js';
 
 describe('.data(map)', () => {
+  it.each([
+    ['foo', 'foo'],
+    ['foo-bar', 'fooBar'],
+  ])(
+    'leaves out keys that the getter of %j removes, hides or adds',
+    (name, key) => {
+      const map: Record<PropertyKey, unknown> = {
+        get [name]() {
+          delete map['removed'];
+          Object.defineProperty(map, 'hidden', { enumerable: false });
+          map[Symbol('added')] = 'new';
+          return 'new';
+        },
+        removed: 'new',
+        hidden: 'new',
+      };
+      const $el = cheerio('<div>').data({ removed: 'old', hidden: 'old' });
+
+      expect($el.data(map).data()).toStrictEqual({
+        removed: 'old',
+        hidden: 'old',
+        [key]: 'new',
+      });
+    },
+  );
+
+  it('copies every key to the store selected before a getter runs', () => {
+    const $el = cheerio('<div>');
+    const original = $el.data();
+
+    $el.data({
+      get first() {
+        $el.prop({ data: {} });
+        return 1;
+      },
+      'a-1': 2,
+    });
+
+    expect(original).toStrictEqual({ first: 1, 'a-1': 2 });
+    expect($el.data()).toStrictEqual({});
+  });
+
+  it('converts or defines keys that a getter makes enumerable', () => {
+    const map: Record<string, unknown> = {
+      get first() {
+        Object.defineProperty(map, 'user-id', { enumerable: true });
+        Object.defineProperty(map, '__proto__', { enumerable: true });
+        return 1;
+      },
+    };
+    Object.defineProperty(map, 'user-id', { value: 42, configurable: true });
+    Object.defineProperty(map, '__proto__', { value: {}, configurable: true });
+    const $el = cheerio('<div>').data(map);
+    const data = $el.data();
+
+    expect(Object.getPrototypeOf(data)).toBe(Object.prototype);
+    expect(data).toStrictEqual({ first: 1, userId: 42, ['__proto__']: {} });
+    expect($el.data('userId')).toBe(42);
+  });
+
   it('keeps enumerable symbol keys next to camel-cased string keys', () => {
     const key = Symbol('key');
     const map = Object.defineProperty(
