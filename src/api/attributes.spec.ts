@@ -953,6 +953,52 @@ describe('$(...)', () => {
       });
     });
 
+    it.each([
+      ['data-foo_bar', 'foo_bar'],
+      ['data-a.b', 'a.b'],
+      ['data-foo--1', 'foo--1'],
+      ['data-Ä_b', 'Ä_b'],
+      ['data-foo-', 'foo-'],
+    ])('() : should read %s as the key %s', (attr, key) => {
+      const html = `<div ${attr}="v"></div>`;
+
+      expect(Object.keys(load(html)('div').data())).toStrictEqual([key]);
+      expect(load(html)('div').data(key)).toBe('v');
+    });
+
+    it('() : should keep the key of data-__proto__ as an own property', () => {
+      const html = `<div data-__proto__='{"admin":true}'></div>`;
+
+      expect(Object.entries(load(html)('div').data())).toStrictEqual([
+        ['__proto__', { admin: true }],
+      ]);
+
+      const $el = load(html)('div');
+
+      expect($el.data('__proto__')).toStrictEqual({ admin: true });
+      expect($el.data()).not.toHaveProperty('admin');
+    });
+
+    it('(key, value), (map) : should store the key __proto__ as an own property', () => {
+      const $ = load('<a></a><b></b>');
+      $('a').data('__proto__', { admin: false });
+      Object.seal($('a').data());
+      $('a').data('__proto__', { admin: true });
+      $('a, b').data($('a').data());
+
+      expect(Object.entries($('b').data())).toStrictEqual([
+        ['__proto__', { admin: true }],
+      ]);
+    });
+
+    it('(map) : should copy only enumerable keys next to the key __proto__', () => {
+      const $a = load('<a></a>')('a');
+      const key = Symbol('key');
+      $a.data(Object.defineProperty({ [key]: 1 }, '__proto__', { value: 2 }));
+
+      expect($a.data()).toStrictEqual({ [key]: 1 });
+    });
+
     it('(key, value) : should skip text nodes', () => {
       const $text = load(mixedText);
       const $body = $text($text('body')[0].children);
@@ -1115,6 +1161,50 @@ describe('$(...)', () => {
       const element = $('select#multi').val(['1', '3', '4']);
       expect(element.val()).toHaveLength(3);
     });
+    it('(values): on checkboxes should check the matching values', () => {
+      const $boxes = load(
+        '<input type="checkbox" value="1" checked>' +
+          '<input type="checkbox" value="2">' +
+          '<input type="checkbox" value="3">',
+      )('input');
+      $boxes.val(['2', '3']);
+      expect(
+        $boxes.map((_, el) => el.attribs['checked'] !== undefined).get(),
+      ).toStrictEqual([false, true, true]);
+      // The value attributes themselves are left alone.
+      expect($boxes.map((_, el) => el.attribs['value']).get()).toStrictEqual([
+        '1',
+        '2',
+        '3',
+      ]);
+    });
+    it('(values): on radios should check the matching value', () => {
+      const $radios = load(
+        '<input type="radio" name="r" value="a">' +
+          '<input type="radio" name="r" value="b" checked>',
+      )('input');
+      $radios.val(['a']);
+      expect(
+        $radios.map((_, el) => el.attribs['checked'] !== undefined).get(),
+      ).toStrictEqual([true, false]);
+    });
+    it('(values): on a valueless checkbox should match "on"', () => {
+      const $box = load('<input type="checkbox">')('input');
+      $box.val(['on']);
+      expect($box.attr('checked')).toBeDefined();
+      $box.val([]);
+      expect($box.attr('checked')).toBeUndefined();
+    });
+    it('(undefined): on an input should keep the value attribute', () => {
+      const $input = load('<input value="a">')('input');
+      $input.val(undefined as unknown as string);
+      expect($input.attr('value')).toBe('a');
+    });
+    it('(values): should treat an uppercase CHECKBOX type as the getter does', () => {
+      const $ = load('<form><input type="CHECKBOX" name="c" checked></form>');
+      $('input').val(['on']);
+      expect($('form').serialize()).toBe('c=on');
+    });
     it('(value): on select should match numbers against option values', () => {
       const $select = load(
         '<select><option value="1">a</option><option value="2">b</option></select>',
@@ -1209,10 +1299,10 @@ describe('$(...)', () => {
       expect(withClass('foo bar').hasClass('bar foo')).toBe(false);
       expect(withClass('foo  bar').hasClass('foo  bar')).toBe(false);
       expect(withClass('foo barbaz').hasClass('foo bar')).toBe(false);
-      expect(withClass('foo\u00a0bar baz').hasClass('foo\u00a0bar baz')).toBe(
+      expect(withClass('foo\u00A0bar baz').hasClass('foo\u00A0bar baz')).toBe(
         true,
       );
-      expect(withClass('foo\u00a0bar baz').hasClass('bar baz')).toBe(false);
+      expect(withClass('foo\u00A0bar baz').hasClass('bar baz')).toBe(false);
     });
 
     it('should check multiple classes', () => {
@@ -1230,6 +1320,21 @@ describe('$(...)', () => {
       expect(withClass('foo').hasClass('')).toBe(false);
       expect(withClass('foo bar').hasClass('')).toBe(false);
       expect(withClass('foo bar').removeClass('foo').hasClass('')).toBe(false);
+    });
+  });
+
+  describe('class separators', () => {
+    it.each(['\v', '\u{A0}'])('should not split a class name on %j', (ch) => {
+      expect(load(`<p class="a${ch}b"></p>`)('p').hasClass('b')).toBe(false);
+    });
+
+    it('should keep a non-breaking space at either end of a class name', () => {
+      const $p = load('<p class="\u{A0}a"></p><p></p>')('p');
+
+      $p.removeClass('a').addClass('b\u{A0}');
+
+      expect($p.eq(0).attr('class')).toBe('\u{A0}a b\u{A0}');
+      expect($p.eq(1).attr('class')).toBe('b\u{A0}');
     });
   });
 

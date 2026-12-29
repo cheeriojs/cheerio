@@ -613,6 +613,62 @@ describe('$(...)', () => {
       expect($oranges.eq(1).children()).toHaveLength(0);
     });
 
+    it('(selector) : should search for the wrapper once', () => {
+      const n = 200;
+      let calls = 0;
+      /*
+       * The template follows the targets, so searching again would find the
+       * copy wrapped around an earlier target.
+       */
+      const $doc = load(`${'<div><b></b></div>'.repeat(n)}<i class="t"></i>`, {
+        pseudos: {
+          counted: (el) => {
+            calls++;
+            return el.attribs['class'] === 't';
+          },
+        },
+      });
+      $doc('b').wrap(':counted');
+      expect($doc('i.t > b')).toHaveLength(n);
+      // No copy carries an earlier target along.
+      expect($doc('b b')).toHaveLength(0);
+      // One search visits each of the 2n + 3 elements below `html` once.
+      expect(calls).toBeLessThan(n * 3);
+    });
+
+    it('(selector) : should copy the wrapper as it was before the call', () => {
+      const $doc = load(
+        '<div class="x">A</div><section id="t"><b class="x">A</b></section><div class="x">A</div>',
+      );
+      $doc('.x').wrapInner('#t');
+      expect($doc('div.x').last().find('section#t')).toHaveLength(1);
+    });
+
+    it('(selector) : should skip the empty wrapper lookup and share it for added targets', () => {
+      let matches = 0;
+      const doc = load('<i></i><b>one</b><b>two</b>', {
+        pseudos: {
+          template: (el) => {
+            if (el.name !== 'i') return false;
+            matches++;
+            return true;
+          },
+        },
+      });
+      const removed = doc('b').remove();
+      const root = doc.root();
+      const html = root.html();
+
+      doc([])
+        .wrapInner('[')
+        .add([root[0], ...removed])
+        .wrapInner(':template');
+
+      expect(matches).toBe(1);
+      expect(root.html()).toBe(html);
+      expect(removed.children('i').text()).toBe('onetwo');
+    });
+
     it('(fn) : should invoke the provided function with the correct arguments and context', () => {
       const $children = $fruits.children();
       const args: [number, AnyNode][] = [];
