@@ -22,7 +22,7 @@ export function css<T extends AnyNode>(
  * elements.
  *
  * @category CSS
- * @param name - The name of the property.
+ * @param name - The name of the property, hyphenated or in camelCase.
  * @returns The property value for the given name.
  * @see {@link https://api.jquery.com/css/}
  */
@@ -34,7 +34,7 @@ export function css<T extends AnyNode>(
  * Set one CSS property for every matched element.
  *
  * @category CSS
- * @param prop - The name of the property.
+ * @param prop - The name of the property, hyphenated or in camelCase.
  * @param val - The new value.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/css/}
@@ -90,8 +90,27 @@ export function css<T extends AnyNode>(
   return getCss(this[0], prop as string);
 }
 
+/** A camelCase name, which may start with a vendor prefix (`WebkitTransform`). */
+const rCamelCase = /^(?:[a-z]+|Webkit|Moz|Ms)[A-Z][^-]*$/;
+
 /**
- * Lowercase A–Z in a property name, as CSS compares names in ASCII case.
+ * Hyphenate a camelCase property name, as on a browser's `style` object.
+ *
+ * @param name - The name of the property.
+ * @returns The hyphenated name, or any other name as it is.
+ */
+function hyphenate(name: string): string {
+  if (name === 'cssFloat') return 'float';
+  return rCamelCase.test(name)
+    ? name.replace(
+        /^(?=webkit|moz|ms)|[A-Z]/g,
+        (letter) => `-${letter.toLowerCase()}`,
+      )
+    : name;
+}
+
+/**
+ * Hyphenate and lowercase a property name, as CSS compares names in ASCII case.
  * Custom properties (`--*`) are exact.
  *
  * @param name - The name of the property.
@@ -100,7 +119,7 @@ export function css<T extends AnyNode>(
 function foldName(name: string): string {
   return name.startsWith('--') || name === name.toLowerCase()
     ? name
-    : name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+    : hyphenate(name).replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
 }
 
 /**
@@ -123,16 +142,19 @@ function setCss(
 ) {
   if (typeof prop === 'string') {
     const name = foldName(prop);
+    const spelling = hyphenate(prop);
     let hasOtherSpelling = false;
     const { style } = el.attribs;
     const styles = parse(style, (key) => {
-      if (key === prop || foldName(key) !== name) return key;
+      if (key === spelling || foldName(key) !== name) return key;
       hasOtherSpelling = true;
-      return prop;
+      return spelling;
     });
 
     const val =
-      typeof value === 'function' ? value.call(el, idx, styles[prop]) : value;
+      typeof value === 'function'
+        ? value.call(el, idx, styles[spelling])
+        : value;
     if (val == null) return;
     // The function changed the style itself, so apply its value to the new one.
     if (el.attribs['style'] !== style) {
@@ -141,8 +163,8 @@ function setCss(
     }
 
     // Replacing another spelling writes last, so nothing in between overrides it.
-    if (val === '' || hasOtherSpelling) delete styles[prop];
-    if (val !== '') styles[prop] = val;
+    if (val === '' || hasOtherSpelling) delete styles[spelling];
+    if (val !== '') styles[spelling] = val;
 
     el.attribs['style'] = stringify(styles);
   } else if (typeof prop === 'object') {
