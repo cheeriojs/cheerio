@@ -8,7 +8,7 @@ import { type AnyNode, type Element, isDocument, isTag } from 'domhandler';
 import { innerText, textContent } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
-import { asciiUppercase, htmlUri } from '../constants.js';
+import { asciiUppercase, htmlUri, isHtmlElement } from '../constants.js';
 import { text } from '../static.js';
 import { domEach } from '../utils.js';
 import { setOwnValue } from './own-property.js';
@@ -40,9 +40,28 @@ function isValidAttrName(name: string): boolean {
   return name.length > 0 && !rinvalidAttrName.test(name);
 }
 
-// Tags whose `href`/`src` is resolved against `baseURI`
-const hrefTags = new Set(['a', 'link']);
-const srcTags = new Set(['img', 'iframe', 'audio', 'video', 'source']);
+/** Element names for which Cheerio resolves URLs in every parser mode. */
+const nonHtmlUrlAttributeElements: Record<'href' | 'src', Set<string>> = {
+  href: new Set(['a', 'link']),
+  src: new Set(['audio', 'iframe', 'img', 'source', 'video']),
+};
+
+/**
+ * Elements whose `href` and `src` attributes are reflected as resolved URLs in
+ * the DOM.
+ *
+ * @see https://html.spec.whatwg.org/multipage/urls-and-fetching.html#reflecting-url-attributes
+ */
+const urlAttributeElements: Record<'href' | 'src', Set<string>> = {
+  href: new Set([...nonHtmlUrlAttributeElements.href, 'area', 'base']),
+  src: new Set([
+    ...nonHtmlUrlAttributeElements.src,
+    'embed',
+    'input',
+    'script',
+    'track',
+  ]),
+};
 
 const rupperCase = /[A-Z]+/gu;
 const rnonAscii = /[^\0-\u{7F}]/u;
@@ -484,6 +503,13 @@ export function prop<T extends AnyNode>(
  * Resolve `href` or `src` of supported elements. Requires the `baseURI` option
  * to be set, and a global `URL` object to be part of the environment.
  *
+ * `href` is resolved for `a`, `area`, `base` and `link` elements, `src` for
+ * `audio`, `embed`, `iframe`, `img`, `input`, `script`, `source`, `track` and
+ * `video` elements. In XML mode and on SVG and MathML elements as parse5 (the
+ * default) builds them, only `a`, `link`, `audio`, `iframe`, `img`, `source` and
+ * `video` resolve. In HTML mode, every element htmlparser2 builds counts as
+ * HTML.
+ *
  * @example With `baseURI` set to `'https://example.com'`:
  *
  * ```js
@@ -628,12 +654,24 @@ export function prop<T extends AnyNode>(
         if (!isTag(el)) return;
         const prop = el.attribs?.[name];
 
+        // A URI cleared to `null` through `prop()` does not count as HTML.
+        const urlElements =
+          !this.options.xmlMode && el.namespace !== null && isHtmlElement(el)
+            ? urlAttributeElements
+            : nonHtmlUrlAttributeElements;
+
         if (
-          (name === 'href' ? hrefTags : srcTags).has(el.tagName) &&
+          urlElements[name].has(el.tagName) &&
           prop !== undefined &&
           this.options.baseURI
         ) {
-          return new URL(prop, this.options.baseURI).href;
+          try {
+            return new URL(prop, this.options.baseURI).href;
+          } catch (error) {
+            // Elements resolved in every mode throw; the others keep the value.
+            if (nonHtmlUrlAttributeElements[name].has(el.tagName)) throw error;
+            return prop;
+          }
         }
 
         return prop;
