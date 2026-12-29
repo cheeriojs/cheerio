@@ -307,6 +307,8 @@ const config: OxlintConfig = defineConfig({
             ],
           },
         ],
+        // Node.js can't `require()` a module that waits at the top level.
+        'node/no-top-level-await': 'error',
       },
     },
     {
