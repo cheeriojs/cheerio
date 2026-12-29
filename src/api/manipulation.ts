@@ -1306,6 +1306,9 @@ export function toString<T extends AnyNode>(this: Cheerio<T>): string {
  * Get the combined text contents of each element in the set of matched
  * elements, including their descendants.
  *
+ * Like `textContent`, this adds nothing between elements: `<p>a</p><p>b</p>`
+ * gives `ab`. The browser's `HTMLElement.innerText` would add line breaks.
+ *
  * @category Manipulation
  * @example
  *
@@ -1313,10 +1316,8 @@ export function toString<T extends AnyNode>(this: Cheerio<T>): string {
  * $('.orange').text();
  * //=> Orange
  *
- * $('ul').text();
- * //=>  Apple
- * //    Orange
- * //    Pear
+ * $('li').text();
+ * //=> AppleOrangePear
  * ```
  *
  * @returns The text contents of the collection.
