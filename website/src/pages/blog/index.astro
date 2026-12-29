@@ -32,8 +32,8 @@ function getExcerpt(rawContent: string): string | null {
   excerpt = excerpt
     .replaceAll(/!\[([^\]]*)\]\([^)]+\)/gu, '') // ![alt](url) → remove
     .replaceAll(/\[([^\]]+)\]\([^)]+\)/gu, '$1') // [text](url) → text
-    .replaceAll(/(\*\*|__)(.*?)\1/gu, '$2') // Bold: **text** → text
-    .replaceAll(/(\*|_)(.*?)\1/gu, '$2') // Italic: *text* → text
+    .replaceAll(/(\*\*|__)(.*?)\1/gu, '$2') // Strip bold: **text** → text
+    .replaceAll(/(\*|_)(.*?)\1/gu, '$2') // Strip italic: *text* → text
     .replaceAll(/`([^`]+)`/gu, '$1') // `code` → code
     .replaceAll(/^#{1,6}\s+/gmu, '') // Headings → text
     .replaceAll(/^[-*+]\s+/gmu, '') // List items
