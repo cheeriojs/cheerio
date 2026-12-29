@@ -1310,6 +1310,44 @@ describe('$(...)', () => {
 
       expect($empty).toHaveLength(0);
     });
+
+    it('(selector) : should return an empty selection for empty or whitespace selectors', () => {
+      const $fruits = $('#fruits');
+
+      expect($fruits.has('')).toHaveLength(0);
+      expect($fruits.has('').end()).toBe($fruits);
+      expect($fruits.has('   ')).toHaveLength(0);
+      expect($fruits.has('   ').end()).toBe($fruits);
+    });
+
+    it('(selector) : should not match following siblings via sibling combinators', () => {
+      const $doc = load(
+        '<div id="a"></div><span>x</span><div id="b"><b>y</b></div>',
+      );
+
+      expect($doc('div').has('+ span')).toHaveLength(0);
+      expect($doc('div').has('~ span')).toHaveLength(0);
+
+      const $mixed = $doc('div').has('+ span, b');
+      expect($mixed).toHaveLength(1);
+      expect($mixed.attr('id')).toBe('b');
+    });
+
+    it('(selector) : should support jQuery positional pseudo-selectors', () => {
+      const $doc = load('<div id="a"><span>1</span></div><div id="b"></div>');
+
+      const $res = $doc('div').has('span:first');
+      expect($res).toHaveLength(1);
+      expect($res.attr('id')).toBe('a');
+    });
+
+    it('(selector) : should not allow unbalanced parentheses to break out of :has()', () => {
+      const $doc = load('<div id="a"></div>');
+
+      expect(() => $doc('div').has('x), div:is(div')).toThrow(
+        'Unmatched selector',
+      );
+    });
   });
 
   describe('.first', () => {

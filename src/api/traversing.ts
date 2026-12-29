@@ -914,7 +914,7 @@ export function not<T extends AnyNode>(
 /**
  * Filters the set of matched elements to only those which have the given DOM
  * element as a descendant or which have a descendant that matches the given
- * selector. Equivalent to `.filter(':has(selector)')`.
+ * selector.
  *
  * @category Traversing
  * @example <caption>Selector</caption>
@@ -939,12 +939,31 @@ export function has(
   this: Cheerio<AnyNode | Element>,
   selectorOrHaystack: string | Cheerio<Element> | Element,
 ): Cheerio<AnyNode | Element> {
-  return this.filter(
+  if (!selectorOrHaystack) {
+    return this._make([]);
+  }
+
+  const targets =
     typeof selectorOrHaystack === 'string'
-      ? // Using the `:has` selector here short-circuits searches.
-        `:has(${selectorOrHaystack})`
-      : (_, el) => this._make(el).find(selectorOrHaystack).length > 0,
-  );
+      ? this.find(selectorOrHaystack)
+      : isCheerio(selectorOrHaystack)
+        ? selectorOrHaystack
+        : [selectorOrHaystack];
+
+  if (targets.length === 0) {
+    return this._make([]);
+  }
+
+  const ancestors = new Set<AnyNode>();
+  for (let i = 0; i < targets.length; i++) {
+    let parent = targets[i]?.parent;
+    while (parent && !ancestors.has(parent)) {
+      ancestors.add(parent);
+      ({ parent } = parent);
+    }
+  }
+
+  return this.filter((_, el) => ancestors.has(el));
 }
 
 function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {
