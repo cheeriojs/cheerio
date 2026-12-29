@@ -90,36 +90,27 @@ export function css<T extends AnyNode>(
   return getCss(this[0], prop as string);
 }
 
-/** A camelCase name, which may start with a vendor prefix (`WebkitTransform`). */
-const rCamelCase = /^(?:[a-z]+|Webkit|Moz|Ms)[A-Z][^-]*$/;
-
 /**
- * Hyphenate a camelCase property name, as on a browser's `style` object.
- *
- * @param name - The name of the property.
- * @returns The hyphenated name, or any other name as it is.
+ * A camelCase name, which may start with a vendor prefix (`WebkitTransform`).
+ * `cOLOR`, with two capitals in a row, is only `color` in another case.
  */
-function hyphenate(name: string): string {
-  if (name === 'cssFloat') return 'float';
-  return rCamelCase.test(name)
-    ? name.replace(
-        /^(?=webkit|moz|ms)|[A-Z]/g,
-        (letter) => `-${letter.toLowerCase()}`,
-      )
-    : name;
-}
+const rCamelCase = /^(?:[a-z]+|Webkit|Moz|Ms)(?:[A-Z][a-z]+)*[A-Z][a-z]*$/;
+/** Where the hyphens go. `msTransform` gets one in front, `msoAscii` does not. */
+const rCamelWord = /^(?=(?:webkit|moz|ms)[A-Z])|[A-Z]/g;
 
 /**
- * Hyphenate and lowercase a property name, as CSS compares names in ASCII case.
- * Custom properties (`--*`) are exact.
+ * Hyphenate a camelCase name and lowercase A–Z, as CSS compares names in ASCII
+ * case. Custom properties (`--*`) are exact.
  *
  * @param name - The name of the property.
  * @returns The name to compare.
  */
 function foldName(name: string): string {
-  return name.startsWith('--') || name === name.toLowerCase()
-    ? name
-    : hyphenate(name).replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+  if (name.startsWith('--') || name === name.toLowerCase()) return name;
+  if (name === 'cssFloat') return 'float';
+  return rCamelCase.test(name)
+    ? name.replace(rCamelWord, (letter) => `-${letter.toLowerCase()}`)
+    : name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
 }
 
 /**
@@ -142,7 +133,8 @@ function setCss(
 ) {
   if (typeof prop === 'string') {
     const name = foldName(prop);
-    const spelling = hyphenate(prop);
+    // With the same length, only the case differs: write the name as passed.
+    const spelling = name.length === prop.length ? prop : name;
     let hasOtherSpelling = false;
     const { style } = el.attribs;
     const styles = parse(style, (key) => {

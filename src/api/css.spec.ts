@@ -245,6 +245,7 @@ describe('$(...)', () => {
       ['MsTransform', '-ms-transform'],
       ['msTransform', '-ms-transform'],
       ['overflowX', 'overflow-x'],
+      ['msoLineHeightRule', 'mso-line-height-rule'],
       ['cssFloat', 'float'],
     ])('should treat %s as %s', (prop, name) => {
       const el = cheerio(`<li style="${name}: a; color: red">`);
@@ -253,7 +254,7 @@ describe('$(...)', () => {
       expect(el.attr('style')).toBe(`${name}: b; color: red;`);
     });
 
-    it.each(['COLOR', 'FontSize', 'baCKground-color'])(
+    it.each(['cOLOR', 'FontSize', 'baCKground-color'])(
       'should write %s as it is',
       (prop) => {
         const el = cheerio('<li>').css(prop, 'red');
