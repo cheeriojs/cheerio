@@ -2,9 +2,9 @@ import type { Link, Root } from 'mdast';
 import { visit } from 'unist-util-visit';
 
 const apiPrefix = '/docs/api/';
-const fileExtensionRe = /\.[a-z0-9]+$/i;
-const trailingSlashRe = /\/?$/;
-const suffixRe = /[?#]/;
+const fileExtensionRe = /\.[A-Za-z0-9]+$/u;
+const trailingSlashRe = /\/?$/u;
+const suffixRe = /[?#]/u;
 
 function visitInternalLink(node: Link): void {
   if (typeof node.url !== 'string' || !node.url.startsWith('/')) return;

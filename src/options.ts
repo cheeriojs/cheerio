@@ -121,6 +121,7 @@ export function flattenOptions(
   const { xml, ...rest } = options;
 
   const opts: InternalOptions = {
+    // oxlint-disable-next-line typescript/no-deprecated -- The deprecated option still works.
     _useHtmlParser2: !!rest.xmlMode,
     ...baseOptions,
     ...rest,
@@ -133,6 +134,7 @@ export function flattenOptions(
     if (xml !== true) {
       Object.assign(opts, xml);
     }
+    // oxlint-disable-next-line typescript/no-deprecated -- The deprecated option still works.
   } else if (rest.xmlMode) {
     opts._useHtmlParser2 = true;
   } else if (xml === false) {

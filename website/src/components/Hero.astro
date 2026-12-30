@@ -6,9 +6,9 @@ const tagline =
 // Fetch GitHub stars and npm downloads at build time
 function formatCount(n: number): string {
   if (n >= 1_000_000) {
-    return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+    return `${(n / 1_000_000).toFixed(1).replace(/\.0$/u, '')}M`;
   }
-  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/u, '')}k`;
   return n.toString();
 }
 
@@ -169,6 +169,7 @@ const [stars, downloads] = await Promise.all([
               </svg>
             </button>
           </code>
+          <span id="copy-install-status" role="status" class="sr-only"></span>
         </div>
       </div>
 
@@ -208,19 +209,31 @@ const [stars, downloads] = await Promise.all([
 <script>
   function initCopyInstall() {
     const copyButton = document.getElementById('copy-install');
-    if (!copyButton) return;
+    const command = copyButton?.previousElementSibling;
+    const svg = copyButton?.querySelector('svg');
+    const status = document.getElementById('copy-install-status');
+    if (!copyButton || !command || !svg || !status) return;
 
-    copyButton.onclick = () => {
-      navigator.clipboard.writeText('npm install cheerio');
-      const svg = copyButton.querySelector('svg');
-      if (svg) {
-        const originalPath = svg.innerHTML;
+    const copyIcon = svg.innerHTML;
+    let resetTimer: ReturnType<typeof setTimeout> | undefined;
+
+    copyButton.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText('npm install cheerio');
         svg.innerHTML =
           '<path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />';
-        setTimeout(() => {
-          svg.innerHTML = originalPath;
-        }, 2000);
+        status.textContent = 'Copied';
+      } catch {
+        // Select the command, so that the reader can copy it by hand.
+        getSelection()?.selectAllChildren(command);
+        svg.innerHTML = copyIcon;
+        status.textContent = 'Copy failed';
       }
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        svg.innerHTML = copyIcon;
+        status.textContent = '';
+      }, 2000);
     };
   }
 
