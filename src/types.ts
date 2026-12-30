@@ -1,5 +1,9 @@
 /** @file Types used in signatures of Cheerio methods. */
 
+import type { AnyNode } from 'domhandler';
+
+import type { Cheerio } from './cheerio.js';
+
 type LowercaseLetters =
   | 'a'
   | 'b'
@@ -41,10 +45,6 @@ type SelectorSpecial = '.' | '#' | ':' | '|' | '>' | '+' | '~' | '[';
 export type SelectorType =
   | `${SelectorSpecial}${AlphaNumeric}${string}`
   | `${AlphaNumeric}${string}`;
-
-import type { AnyNode } from 'domhandler';
-
-import type { Cheerio } from './cheerio.js';
 
 /** Elements that can be passed to manipulation methods. */
 export type BasicAcceptedElems<T extends AnyNode> = ArrayLike<T> | T | string;
