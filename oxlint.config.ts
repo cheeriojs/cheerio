@@ -245,7 +245,7 @@ const config: OxlintConfig = defineConfig({
       'vitest/no-importing-vitest-globals',
       // On for test files below. Outside them it reads top-level code as test setup.
       'vitest/require-hook',
-      // A test checks the cases of one call; 201 tests have more than five.
+      // A test checks the cases of one call.
       'vitest/max-expects',
       // Contradicts vitest/valid-title, which only takes strings.
       'vitest/prefer-describe-function-title',
@@ -270,14 +270,12 @@ const config: OxlintConfig = defineConfig({
     ...off('typescript/method-signature-style'),
     // Arrow functions without braces also return a value where the caller ignores it.
     ...off('typescript/strict-void-return'),
-    // Fast paths compare one UTF-16 code unit with ASCII characters.
-    ...off('unicorn/prefer-code-point'),
     // With a global regular expression, replaceAll does the same as replace, but makes `.data(name)` slower.
     ...off('unicorn/prefer-string-replace-all'),
     // Truthiness checks also guard against JavaScript callers' values.
     ...off('typescript/strict-boolean-expressions'),
     ...off(
-      // Five of its six loops run over Cheerio objects or plain array-likes. Plain ones have no iterator, and `for…of` over a Cheerio object is many times slower.
+      // Most of these loops run over Cheerio objects or plain array-likes. Plain ones have no iterator, and `for…of` over a Cheerio object is many times slower.
       'typescript/prefer-for-of',
       // Mostly Cheerio's `.find(selector)`, taken for Array#find; the rest pass type guards like isTag.
       'unicorn/no-array-callback-reference',

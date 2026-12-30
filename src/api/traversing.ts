@@ -1010,11 +1010,7 @@ export function has(
 }
 
 function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {
-  /*
-   * JavaScript callers pass string indices, and `eq('-1')` would otherwise
-   * reach `self.length + i` as string concatenation.
-   */
-  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- See above.
+  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- JavaScript callers pass strings, and `i += self.length` would append to them.
   i = +i;
 
   const isZero = i === 0;

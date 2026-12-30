@@ -1206,6 +1206,7 @@ function removeAttribute(elem: Element, name: string) {
  */
 function trimAscii(str: string): string {
   // Most names need no trimming.
+  // oxlint-disable-next-line unicorn/prefer-code-point -- One UTF-16 code unit is compared with ASCII characters.
   if (str.charCodeAt(0) > 32 && str.charCodeAt(str.length - 1) > 32) return str;
 
   let start = 0;

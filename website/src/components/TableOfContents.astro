@@ -1,11 +1,8 @@
 ---
+import type { MarkdownHeading } from 'astro';
+
 interface Props {
-  // oxlint-disable-next-line typescript/array-type -- `Array<{` says at the start that it is a list.
-  headings: Array<{
-    depth: number;
-    slug: string;
-    text: string;
-  }>;
+  headings: MarkdownHeading[];
 }
 
 const { headings } = Astro.props;

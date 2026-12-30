@@ -374,8 +374,6 @@ describe('cheerio', () => {
 
         const $div = $('div');
 
-        // oxlint-disable-next-line typescript/unbound-method -- The test looks at the method without calling it.
-        expect($div.myPlugin).toBeTypeOf('function');
         expect($div.myPlugin().context).toBe($div);
         expect($div.myPlugin(1, 2, 3).args).toStrictEqual([1, 2, 3]);
       });
@@ -391,8 +389,6 @@ describe('cheerio', () => {
 
         const $div = $('div');
 
-        // oxlint-disable-next-line typescript/unbound-method -- The test looks at the method without calling it.
-        expect($div.myPlugin).toBeTypeOf('function');
         expect($div.myPlugin().context).toBe($div);
         expect($div.myPlugin(1, 2, 3).args).toStrictEqual([1, 2, 3]);
       });
