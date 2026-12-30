@@ -237,6 +237,11 @@ describe('$(...)', () => {
       expect(el.attr('style')).toBe('top: 0; font-size: calc(2px + 1px);');
     });
 
+    it('should not throw for a camelCase name of 10 million characters', () => {
+      const style = `a${'Ab'.repeat(5e6)}: 0; color: red`;
+      expect(cheerio('<li>').attr('style', style).css('color')).toBe('red');
+    });
+
     describe('parser', () => {
       it('should allow any whitespace between declarations', () => {
         const el = cheerio('<li style="one \t:\n 0;\n two \f\r:\v 1">');

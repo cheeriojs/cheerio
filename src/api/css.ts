@@ -93,10 +93,11 @@ export function css<T extends AnyNode>(
 /**
  * A camelCase name, which may start with a vendor prefix (`WebkitTransform`).
  * `cOLOR`, with two capitals in a row, is only `color` in another case. So is
- * `rX`, as SVG has the properties `cx`, `cy`, `rx` and `ry`.
+ * `rX`, as SVG has the properties `cx`, `cy`, `rx` and `ry`. Names without a
+ * capital match too, but `foldName` returns those before the test.
  */
 const rCamelCase =
-  /^(?![cr][XY]$)(?:[a-z]+|Webkit|Moz|Ms)(?:[A-Z][a-z]+)*[A-Z][a-z]*$/u;
+  /^(?![cr][XY]$|.*[A-Z]{2})(?:[a-z]|(?:Webkit|Moz|Ms)[A-Z])[A-Za-z]*$/u;
 /** Where the hyphens go. `msTransform` gets one in front, `msoAscii` does not. */
 const rCamelWord = /^(?=(?:webkit|moz|ms)[A-Z])|[A-Z]/gu;
 
