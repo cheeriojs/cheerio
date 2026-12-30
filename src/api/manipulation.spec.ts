@@ -835,6 +835,7 @@ describe('$(...)', () => {
         expect(index).toBe(0);
         return '<section></section>';
       });
+      $new.wrapAll($new);
       expect(doc('section > #new')[0]).toBe($new[0]);
     });
 
