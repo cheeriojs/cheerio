@@ -130,6 +130,35 @@ describe('$(...)', () => {
       expect($('form#disabled').serializeArray()).toStrictEqual([]);
     });
 
+    it('() : should not get controls disabled by a fieldset', () => {
+      const $ = cheerio.load(`<form>
+        <fieldset disabled>
+          <legend><input name="first-legend" value="1"></legend>
+          <legend><input name="second-legend" value="2"></legend>
+          <input name="child" value="3">
+          <fieldset><textarea name="nested">4</textarea></fieldset>
+        </fieldset>
+        <fieldset><input name="enabled" value="5"></fieldset>
+      </form>`);
+      const expected = [
+        { name: 'first-legend', value: '1' },
+        { name: 'enabled', value: '5' },
+      ];
+      expect($('form').serializeArray()).toStrictEqual(expected);
+      expect($('input, textarea').serializeArray()).toStrictEqual(expected);
+      expect($('form').serialize()).toBe('first-legend=1&enabled=5');
+    });
+
+    it('() : should get controls in a disabled fieldset in XML', () => {
+      const $ = cheerio.load(
+        '<form><fieldset disabled=""><input name="a" value="1"/></fieldset></form>',
+        { xml: true },
+      );
+      expect($('form').serializeArray()).toStrictEqual([
+        { name: 'a', value: '1' },
+      ]);
+    });
+
     it('() : should not get form controls with the wrong type', () => {
       expect($('form#submit').serializeArray()).toStrictEqual([
         {

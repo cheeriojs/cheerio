@@ -63,6 +63,33 @@ function getFormControls(form: Element): Element[] {
 }
 
 /**
+ * Check if a disabled fieldset disables a control, which `:enabled` does not
+ * look at. Controls inside the fieldset's first legend child stay enabled.
+ *
+ * @private
+ * @param control - The control.
+ * @returns Whether a fieldset ancestor disables the control.
+ * @see {@link https://html.spec.whatwg.org/multipage/form-elements.html#concept-fieldset-disabled}
+ */
+function isInDisabledFieldset(control: AnyNode): boolean {
+  let child = control;
+  for (let { parent } = child; parent; { parent } = child) {
+    if (
+      isTag(parent) &&
+      parent.name === 'fieldset' &&
+      parent.attribs['disabled'] !== undefined &&
+      isHtmlElement(parent) &&
+      child !==
+        parent.children.find((node) => isTag(node) && node.name === 'legend')
+    ) {
+      return true;
+    }
+    child = parent;
+  }
+  return false;
+}
+
+/**
  * Encode a set of form elements as a string for submission.
  *
  * @category Forms
@@ -131,6 +158,9 @@ export function serializeArray<T extends AnyNode>(
         // And are either checked/don't have a checkable state
         ':matches([checked], :not(:checkbox, :radio))',
       // Convert each of the elements to its value(s)
+    )
+    .filter((_, elem) =>
+      this.options.xmlMode ? true : !isInDisabledFieldset(elem),
     )
     .map<
       AnyNode,
