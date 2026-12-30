@@ -1,3 +1,4 @@
+/* oxlint-disable import/max-dependencies -- It imports each integration and plugin. */
 import { readFileSync } from 'node:fs';
 
 import { unified } from '@astrojs/markdown-remark';

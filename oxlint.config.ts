@@ -101,8 +101,7 @@ const config: OxlintConfig = defineConfig({
     ],
 
     // Opt in to individual restriction rules.
-    // Methods that implement an abstract one can't be static.
-    'class-methods-use-this': ['error', { ignoreOverrideMethods: true }],
+    'class-methods-use-this': 'error',
     'no-alert': 'error',
     'no-bitwise': 'error',
     'no-console': 'error',
@@ -182,8 +181,6 @@ const config: OxlintConfig = defineConfig({
       'no-nested-ternary',
       // Oxfmt removes the parentheses this rule asks for.
       'unicorn/no-nested-ternary',
-      // Undici's stream and Node's HTTP server only take callbacks.
-      'promise/avoid-new',
     ),
     // On for published files below. Tests, scripts and the website's build run in Node.
     ...off('import/no-nodejs-modules'),
@@ -250,7 +247,7 @@ const config: OxlintConfig = defineConfig({
       'vitest/require-hook',
       // A test checks the cases of one call; 201 tests have more than five.
       'vitest/max-expects',
-      // Reports `cheerio`, which names a fixture or the module here, not a function.
+      // Contradicts vitest/valid-title, which only takes strings.
       'vitest/prefer-describe-function-title',
       // Contradict vitest/prefer-strict-boolean-matchers.
       'vitest/prefer-to-be-truthy',
@@ -311,7 +308,7 @@ const config: OxlintConfig = defineConfig({
       ],
       // Published files can only use dependencies installed for consumers.
       rules: {
-        // Browsers load these files too; only the Node entry point below may use Node's modules.
+        // Browsers load these files too; only the Node entry point may use Node's modules.
         'import/no-nodejs-modules': 'error',
         'typescript/no-deprecated': 'error',
         'no-restricted-imports': [
@@ -357,14 +354,8 @@ const config: OxlintConfig = defineConfig({
         ...off(
           'no-implicit-coercion',
           'typescript/no-unnecessary-template-expression',
-          'typescript/no-unnecessary-type-conversion',
         ),
       },
-    },
-    {
-      files: ['src/index.ts'],
-      // The entry point for Node, with streams and fetching.
-      rules: off('import/no-nodejs-modules'),
     },
     {
       files: ['src/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts}'],
@@ -396,11 +387,6 @@ const config: OxlintConfig = defineConfig({
       rules: off('max-lines'),
     },
     {
-      files: ['website/astro.config.ts'],
-      // Astro's configuration imports each integration and plugin.
-      rules: off('import/max-dependencies'),
-    },
-    {
       files: ['website/src/env.d.ts'],
       // Astro needs an ambient script. Oxlint reports this rule at byte zero, outside the inline disable's range.
       rules: off('import/unambiguous'),
@@ -411,8 +397,6 @@ const config: OxlintConfig = defineConfig({
       rules: {
         // A describe callback holds a whole suite.
         ...off('max-statements', 'max-lines-per-function', 'max-lines'),
-        // Assertions look at a method without calling it.
-        ...off('typescript/unbound-method'),
         'vitest/require-hook': 'error',
         'vitest/expect-expect': [
           'error',
@@ -455,15 +439,15 @@ const config: OxlintConfig = defineConfig({
           // Astro bundles these scripts as modules; Oxlint reads them as classic scripts.
           'import/unambiguous',
           'no-implicit-globals',
-          // Google's gtag snippet stays as Google ships it: gtag.js reads `arguments`.
-          'logical-assignment-operators',
-          'prefer-rest-params',
-          // For an object type over several lines, `Array<{` says at the start that it is a list.
-          'typescript/array-type',
           // Comments at the end of a line show what a replacement does, such as `**bold** → bold`.
           'capitalized-comments',
         ),
       },
+    },
+    {
+      files: ['website/src/layouts/BaseLayout.astro'],
+      // Google's gtag snippet stays as Google ships it: gtag.js reads `arguments`. A comment in the snippet would be sent with every page.
+      rules: off('logical-assignment-operators', 'prefer-rest-params'),
     },
   ],
 });

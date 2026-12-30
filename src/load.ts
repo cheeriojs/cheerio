@@ -185,6 +185,7 @@ export function getLoad(
         return cheerio;
       }
 
+      // oxlint-disable-next-line class-methods-use-this -- It implements an abstract method, which can't be static.
       override _parse(
         content: string | Document | AnyNode | AnyNode[] | Buffer,
         options: InternalOptions,

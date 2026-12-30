@@ -187,7 +187,7 @@ function getCss(
   if (Array.isArray(prop)) {
     const newStyles: Record<string, string> = {};
     for (const item of prop) {
-      // Callers without types may pass numbers.
+      // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- Callers without types may pass numbers.
       const value = styles[foldName(String(item))];
       if (value != null) setOwnValue(newStyles, item, value);
     }

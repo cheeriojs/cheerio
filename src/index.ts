@@ -3,6 +3,7 @@
  *   convenience methods for loading documents from various sources.
  */
 
+// oxlint-disable-next-line import/no-nodejs-modules -- Only Node loads this entry point; browsers get another one.
 import { finished, Writable } from 'node:stream';
 
 import {
@@ -249,6 +250,7 @@ export async function fromURL(
   // One connection per origin, so a redirect within an origin reuses it.
   const agent = new Agent({ connections: 1 });
 
+  // oxlint-disable-next-line promise/avoid-new -- Undici's stream reports the document through callbacks.
   const promise = new Promise<CheerioAPI>((resolve, reject) => {
     undiciStream = agent
       .compose(interceptors.redirect({ maxRedirections: 5 }))

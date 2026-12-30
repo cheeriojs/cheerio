@@ -14,6 +14,7 @@ function noop() {
 // Returns a promise and a resolve function
 function getPromise() {
   let cb!: (error: Error | null | undefined, $: cheerio.CheerioAPI) => void;
+  // oxlint-disable-next-line promise/avoid-new -- `cb` is passed to an API that takes a callback.
   const promise = new Promise<cheerio.CheerioAPI>((resolve, reject) => {
     cb = (error, $) => (error ? reject(error) : resolve($));
   });
