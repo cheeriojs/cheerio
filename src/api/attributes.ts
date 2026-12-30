@@ -4,12 +4,19 @@
  * @module cheerio/attributes
  */
 
-import { type AnyNode, Element, isDocument, isTag, Text } from 'domhandler';
+import {
+  type AnyNode,
+  Document,
+  Element,
+  isDocument,
+  isTag,
+  Text,
+} from 'domhandler';
 import { appendChild, innerText, textContent } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
 import { asciiUppercase, htmlUri, isHtmlElement } from '../constants.js';
-import { removeChildren } from '../parse.js';
+import { removeChildren, update as updateDOM } from '../parse.js';
 import { text } from '../static.js';
 import { domEach } from '../utils.js';
 import { setOwnValue } from './own-property.js';
@@ -472,8 +479,7 @@ function isHtmlInMode(el: Element, xmlMode: boolean | undefined): boolean {
 }
 
 /**
- * Replaces an element's children as setting its `innerHTML`, `textContent` or
- * `innerText` does in the DOM.
+ * Replaces an element's HTML or text content.
  *
  * @private
  * @param instance - The selection the element belongs to.
@@ -497,17 +503,23 @@ function setContent<T extends AnyNode>(
   const str = value === null ? '' : `${value as string}`;
   if (name === 'innerHTML') {
     instance._make(el).html(str);
-    return;
-  }
-  removeChildren(el);
-  const runs = name === 'innerText' ? str.split(rlineBreak) : [str];
-  for (let i = 0; i < runs.length; i++) {
-    if (i > 0) {
-      const br = new Element('br', {});
-      br.namespace = el.namespace;
-      appendChild(el, br);
+  } else {
+    removeChildren(el);
+    const runs = name === 'innerText' ? str.split(rlineBreak) : [str];
+    for (let i = 0; i < runs.length; i++) {
+      if (i > 0) {
+        const br = new Element('br', {});
+        br.namespace = el.namespace;
+        appendChild(el, br);
+      }
+      if (runs[i]) appendChild(el, new Text(runs[i]));
     }
-    if (runs[i]) appendChild(el, new Text(runs[i]));
+  }
+  // The default parser keeps the contents of a `<template>` in a document.
+  if (el.name === 'template' && el.namespace === htmlUri) {
+    const contents = new Document([]);
+    updateDOM(el.children, contents);
+    updateDOM(contents, el);
   }
 }
 
@@ -528,16 +540,16 @@ export function prop<T extends AnyNode>(
   name: 'innerHTML' | 'outerHTML' | 'innerText' | 'textContent',
 ): string | null;
 /**
- * Set the content of each element, as the DOM property does. For `innerHTML`,
- * `null` passes an empty string to `html()` with the active parser. For
- * `textContent` and writable `innerText`, `null` and `''` remove every child. A
- * function returning `undefined` leaves the children unchanged. `innerText`
- * turns line breaks into `br` elements. Cheerio skips SVG and MathML elements
- * identified by the parser. For elements without that information, including
- * markup parsed by `cheerio/slim`, it writes in HTML mode and skips the write
- * in XML mode. Reading it back omits the inserted line breaks. In a map, as for
- * every other property, a function is a value, not a callback. Setting
- * `outerHTML` writes an attribute; use `replaceWith()` to replace an element.
+ * Set the content of each element. For `innerHTML`, `null` passes an empty
+ * string to `html()` with the active parser. For `textContent` and writable
+ * `innerText`, `null` and `''` clear the content. A function returning
+ * `undefined` leaves the children unchanged. `innerText` turns line breaks into
+ * `br` elements. Cheerio skips SVG and MathML elements identified by the
+ * parser. For elements without that information, including markup parsed by
+ * `cheerio/slim`, it writes in HTML mode and skips the write in XML mode.
+ * Reading it back omits the inserted line breaks. In a map, as for every other
+ * property, a function is a value, not a callback. Setting `outerHTML` writes
+ * an attribute; use `replaceWith()` to replace an element.
  *
  * @param name - Name of the property.
  * @param value - The new content, or a function returning it, called with the

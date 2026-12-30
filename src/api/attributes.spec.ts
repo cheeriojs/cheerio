@@ -835,6 +835,23 @@ describe('$(...)', () => {
       expect(html('body').html()).toBe('<svg><g></g></svg>');
     });
 
+    it.each([
+      ['innerHTML', '<i>new</i>'],
+      ['textContent', '&lt;i&gt;new&lt;/i&gt;'],
+      ['innerText', '&lt;i&gt;new&lt;/i&gt;'],
+    ] as const)(
+      '(%s, value) : should replace the contents of a template',
+      (name, html) => {
+        const $ = load('<template><b>old</b></template>', null, false);
+
+        $('template').prop(name, '<i>new</i>');
+        expect($.html()).toBe(`<template>${html}</template>`);
+
+        $('template').prop({ [name]: '' });
+        expect($.html()).toBe('<template></template>');
+      },
+    );
+
     it.each(['innerHTML', 'textContent', 'innerText'] as const)(
       '(%s, null or "") : should remove all children',
       (name) => {
