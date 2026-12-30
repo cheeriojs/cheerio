@@ -17,13 +17,13 @@ describe('.replaceWith() with multiple targets', () => {
   ])(
     '(elem) : should copy the content for %s, but move it to the last',
     (_, getTargets) => {
-      const doc = load(html, null, false);
+      const doc = load(`<p></p>${html}`, null, false);
       const content = doc('u');
 
       doc(getTargets(doc)).replaceWith(content);
 
-      expect(doc.html()).toBe('<u><i></i></u>'.repeat(2));
-      expect(doc('u')[1]).toBe(content[0]);
+      expect(doc.html()).toBe('<u><i></i></u>'.repeat(3));
+      expect(doc('u').last()[0]).toBe(content[0]);
     },
   );
 
