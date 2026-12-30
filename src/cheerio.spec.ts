@@ -169,6 +169,7 @@ describe('cheerio', () => {
     it('should render xml in html() when options.xml = true passed to html()', () => {
       const $ = cheerio.load('<MixedCase ATTRIBUTE=""></MixedCase>');
 
+      expect($('MixedCase')).toHaveLength(1);
       // Since parsing done without xml flag, all tags converted to lowercase
       expect($.html()).toBe(
         '<html><head></head><body><mixedcase attribute=""></mixedcase></body></html>',

@@ -18,9 +18,9 @@ describe('$.extract', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    // oxlint-disable-next-line typescript/no-generated-empty-object-type -- The type for no selectors is under test.
-    expectTypeOf($root.extract({})).toEqualTypeOf<Record<never, never>>();
     const emptyExtract = $root.extract({});
+    // oxlint-disable-next-line typescript/no-generated-empty-object-type -- The type for no selectors is under test.
+    expectTypeOf(emptyExtract).toEqualTypeOf<Record<never, never>>();
     expect(emptyExtract).toStrictEqual({});
   });
 
@@ -61,15 +61,13 @@ describe('$.extract', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    expectTypeOf($root.extract({ red: '.red' })).toEqualTypeOf<{
-      red: string | undefined;
-    }>();
-    expect($root.extract({ red: '.red' })).toStrictEqual({ red: 'Four' });
+    const single = $root.extract({ red: '.red' });
+    expectTypeOf(single).toEqualTypeOf<{ red: string | undefined }>();
+    expect(single).toStrictEqual({ red: 'Four' });
 
-    expectTypeOf(
-      $root.extract({ red: '.red', sel: '.sel' }),
-    ).toEqualTypeOf<RedSelObject>();
-    expect($root.extract({ red: '.red', sel: '.sel' })).toStrictEqual({
+    const both = $root.extract({ red: '.red', sel: '.sel' });
+    expectTypeOf(both).toEqualTypeOf<RedSelObject>();
+    expect(both).toStrictEqual({
       red: 'Four',
       sel: 'Three',
     });

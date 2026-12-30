@@ -602,8 +602,8 @@ describe('$(...)', () => {
     it('(function) : should reset the index for each starting element', () => {
       const result = $('.apple, .carrot').parentsUntil((i) => i === 1);
       expect(result).toHaveLength(2);
-      expect(result[0].attribs).toHaveProperty('id', 'vegetables');
-      expect(result[1].attribs).toHaveProperty('id', 'fruits');
+      expect(result[0]).toBe($('#vegetables')[0]);
+      expect(result[1]).toBe($('#fruits')[0]);
     });
   });
 
@@ -1193,7 +1193,7 @@ describe('$(...)', () => {
       expect(names($('#fruits').children().addBack())).toBe(
         'fruits apple orange pear',
       );
-      expect(names($apple.parent().addBack())).toBe('fruits apple');
+      expect($apple.parent().addBack()[1]).toBe($apple[0]);
       expect(names($apple.parents().addBack())).toBe(
         'html body food fruits apple',
       );
@@ -1239,7 +1239,11 @@ describe('$(...)', () => {
       expect($li.is($('ul'))).toBe(false);
       expect($li.is($('.pear')[0])).toBe(true);
       expect($li.is($('ul')[0])).toBe(false);
-      expect($li.is((i, el) => $li[i] === el && i === 2)).toBe(true);
+      expect(
+        $li.is(function (i, el) {
+          return this === el && $li[i] === el && i === 2;
+        }),
+      ).toBe(true);
       expect($li.is(() => false)).toBe(false);
     });
   });

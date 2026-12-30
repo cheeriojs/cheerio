@@ -623,7 +623,8 @@ describe('$(...)', () => {
     it('(fn) : should wrap each element with the wrapper returned for it', () => {
       const $children = $fruits.children();
       const calls: unknown[] = [];
-      const wrappers = ['<b></b>', $('<i></i>'), ''];
+      const $wrapper = $('<i></i>');
+      const wrappers = ['<b></b>', '', $wrapper];
 
       $children.wrap(function (...args) {
         calls.push([this, ...args]);
@@ -632,8 +633,9 @@ describe('$(...)', () => {
 
       expect(calls).toStrictEqual($children.get().map((el, i) => [el, i, el]));
       expect($fruits.html()).toBe(
-        '<b><li class="apple">Apple</li></b><i><li class="orange">Orange</li></i><li class="pear">Pear</li>',
+        '<b><li class="apple">Apple</li></b><li class="orange">Orange</li><i><li class="pear">Pear</li></i>',
       );
+      expect($('.pear').parent()[0]).toBe($wrapper[0]);
     });
   });
 
@@ -699,7 +701,7 @@ describe('$(...)', () => {
     it('(fn) : should wrap the contents of each element with the wrapper returned for it', () => {
       const $children = $fruits.children();
       const calls: unknown[] = [];
-      const wrappers = ['<b></b>', $('<i></i>'), ''];
+      const wrappers = ['<b></b>', '', $('<i></i>')];
 
       $children.wrapInner(function (...args) {
         calls.push([this, ...args]);
@@ -708,7 +710,7 @@ describe('$(...)', () => {
 
       expect(calls).toStrictEqual($children.get().map((el, i) => [el, i, el]));
       expect($fruits.html()).toBe(
-        '<li class="apple"><b>Apple</b></li><li class="orange"><i>Orange</i></li><li class="pear">Pear</li>',
+        '<li class="apple"><b>Apple</b></li><li class="orange">Orange</li><li class="pear"><i>Pear</i></li>',
       );
     });
 
@@ -831,8 +833,9 @@ describe('$(...)', () => {
       $new.wrapAll(function (index) {
         expect(this).toBe($new[0]);
         expect(index).toBe(0);
-        return this;
+        return '<section></section>';
       });
+      expect(doc('section > #new')[0]).toBe($new[0]);
     });
 
     it('(nodes) : should skip text nodes', () => {
@@ -1339,7 +1342,8 @@ describe('$(...)', () => {
     it('should return the moved elements for chaining', () => {
       const $things = $('.orange, .pear').insertBefore('.apple');
 
-      expect($things.get()).toStrictEqual($('.orange, .pear').get());
+      expect($things[0]).toBe($('.orange')[0]);
+      expect($things[1]).toBe($('.pear')[0]);
       expect($things).toHaveLength(2);
     });
   });
@@ -1572,6 +1576,7 @@ describe('$(...)', () => {
       $body.html('test');
 
       expect($text('body').html()).toBe('<a>test</a>TEXT<b>test</b>');
+      expect($text('a, b').contents().parent()).toHaveLength(2);
     });
 
     it('(elem) : should move the passed element (#940)', () => {

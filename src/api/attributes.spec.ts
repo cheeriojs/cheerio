@@ -601,7 +601,9 @@ describe('$(...)', () => {
       // Leaves out style and script tags
       ['innerText', 'a'],
     ])('("%s") : should render properly', (name, expected) => {
-      const $div = $('<div>a<style>b</style><script>c</script></div>');
+      const $div = $(
+        '<div>a<style>b</style><script>c</script></div><div>d</div>',
+      );
 
       expect($div.prop(name)).toBe(expected);
       expect($(undefined).prop(name)).toBeUndefined();
@@ -977,6 +979,7 @@ describe('$(...)', () => {
     it('(key) : should skip text nodes', () => {
       const $text = load(mixedText);
       const $body = $text($text('body')[0].children).attr('class', 'test');
+      expect($body.last().attr('class')).toBe('test');
 
       $body.removeAttr('class');
 
