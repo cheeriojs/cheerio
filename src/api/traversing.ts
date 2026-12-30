@@ -21,7 +21,6 @@ import {
 } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
-import { contains } from '../static.js';
 import type { AcceptedFilters, FilterFunction } from '../types.js';
 import { domEach, isCheerio } from '../utils.js';
 
@@ -54,14 +53,33 @@ export function find<T extends AnyNode>(
   }
 
   if (typeof selectorOrHaystack !== 'string') {
+    if (this.length === 0) return this._make([]);
     const haystack = isCheerio(selectorOrHaystack)
       ? selectorOrHaystack.toArray()
       : [selectorOrHaystack];
 
-    const context = this.toArray();
+    // Whether a node or one of its ancestors is in the context.
+    const inside = new Map<AnyNode, boolean>();
+    for (let i = 0; i < this.length; i++) inside.set(this[i], true);
+    // A lone context node is not inside itself; with several, another can contain it.
+    const lone = inside.size === 1 ? this[0] : undefined;
 
     return this._make(
-      haystack.filter((elem) => context.some((node) => contains(node, elem))),
+      haystack.filter((elem) => {
+        // A selection built from a sparse array has vacant entries.
+        if (!elem || elem === lone) return false;
+        let node = elem.parent;
+        while (node && !inside.has(node)) node = node.parent;
+        const found = node !== null && inside.get(node) === true;
+        for (
+          let above = elem.parent;
+          above && above !== node;
+          above = above.parent
+        ) {
+          inside.set(above, found);
+        }
+        return found;
+      }),
     );
   }
 
@@ -151,9 +169,17 @@ function _getMatcher<P>(
 }
 
 /** Matcher that adds multiple elements for each entry in the input. */
-const _matcher = _getMatcher((fn: (elem: AnyNode) => Element[], elems) =>
-  elems.toArray().flatMap((elem) => fn(elem)),
-);
+const _matcher = _getMatcher((fn: (elem: AnyNode) => Element[], elems) => {
+  // `fn` returns a new array, so the later matches can go into the first one.
+  const matched = elems.length > 0 && 0 in elems ? fn(elems[0]) : [];
+  for (let i = 1; i < elems.length; i++) {
+    // Skip holes in the selection.
+    if (i in elems) {
+      for (const match of fn(elems[i])) matched.push(match);
+    }
+  }
+  return matched;
+});
 
 /** Matcher that adds at most one element for each entry in the input. */
 const _singleMatcher = _getMatcher(
@@ -954,12 +980,33 @@ export function has(
   this: Cheerio<AnyNode | Element>,
   selectorOrHaystack: string | Cheerio<Element> | Element,
 ): Cheerio<AnyNode | Element> {
-  return this.filter(
-    typeof selectorOrHaystack === 'string'
-      ? // Using the `:has` selector here short-circuits searches.
-        `:has(${selectorOrHaystack})`
-      : (_, el) => this._make(el).find(selectorOrHaystack).length > 0,
-  );
+  if (typeof selectorOrHaystack === 'string') {
+    // Using the `:has` selector here short-circuits searches.
+    return this.filter(`:has(${selectorOrHaystack})`);
+  }
+  if (this.length === 0) return this._make([]);
+  const haystack = isCheerio<Element>(selectorOrHaystack)
+    ? selectorOrHaystack
+    : [selectorOrHaystack];
+  // A walk stops at an ancestor an earlier walk marked, with all above it.
+  const ancestors = new Set<AnyNode>();
+  // Marking stops once every selected element is marked.
+  const unmarked = new Set<AnyNode>(this);
+  for (const elem of haystack) {
+    // An element does not contain itself, so its walk cannot mark it.
+    const self = unmarked.has(elem) ? 1 : 0;
+    // A selection built from a sparse array has vacant entries.
+    for (
+      let node = elem?.parent;
+      node && unmarked.size > self && !ancestors.has(node);
+      node = node.parent
+    ) {
+      ancestors.add(node);
+      unmarked.delete(node);
+    }
+    if (unmarked.size === 0) break;
+  }
+  return this.filter((_, el) => ancestors.has(el));
 }
 
 function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {

@@ -387,7 +387,11 @@ const config: OxlintConfig = defineConfig({
       ),
     },
     {
-      files: ['src/api/attributes.ts', 'src/api/manipulation.ts'],
+      files: [
+        'src/api/attributes.ts',
+        'src/api/manipulation.ts',
+        'src/api/traversing.ts',
+      ],
       // Each file holds one category of the API, whose methods share helpers.
       rules: off('max-lines'),
     },
