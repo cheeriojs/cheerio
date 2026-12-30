@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import { load } from '../index.js';
 
+// In XML: options that don't belong to the select around them.
+const otherOptions = [
+  '<optgroup><optgroup>$</optgroup></optgroup>',
+  '<datalist>$</datalist>',
+  '<hr>$</hr>',
+  '<template>$</template>',
+  '<select>$</select>',
+]
+  .join('')
+  .replaceAll('$', '<option selected="" value="2"/><option value="1"/>');
+
 describe('.val() on a select', () => {
   // Each select also has a last, enabled option with the value `z`.
   it.each<
@@ -53,17 +64,7 @@ describe('.val() on a select', () => {
     ['no choices', '<option value="a">', ' multiple', []],
     ['a list box', '<option value="a">', ' size="2"', undefined],
     ['an SVG option', '<svg><option selected value="a"/></svg>', '', 'z'],
-    [
-      'options that are not in the list',
-      '<optgroup><optgroup><option selected="" value="a"/></optgroup></optgroup>' +
-        '<datalist><option selected="" value="b"/></datalist>' +
-        '<hr><option selected="" value="c"/></hr>' +
-        '<template><option selected="" value="d"/></template>' +
-        '<select><option selected="" value="e"/></select>',
-      '',
-      'z',
-      true,
-    ],
+    ['options that are not in the list', otherOptions, '', 'z', true],
   ])('reads and serializes %s', (_, options, attributes, value, xml) => {
     const $ = load(`<form><select name="s"${attributes}></select></form>`, {
       xml,
@@ -77,16 +78,32 @@ describe('.val() on a select', () => {
     );
   });
 
-  it('selects the first of several options with the same value', () => {
-    const $ = load(
-      '<select><option value="a"><option disabled value="a"></select>',
-    );
-    expect($('select').val('a').val()).toBe('a');
-  });
-
-  it('sets a number on several selects', () => {
-    const $ = load('<select><option value="1"></select>'.repeat(2));
-    $('select').val(1 as never);
-    expect($('option[selected]')).toHaveLength(2);
+  it.each([
+    [
+      'the first match',
+      '<option value="1"/><option disabled="" value="1"/>',
+      's=1&s=1',
+      '11',
+    ],
+    [
+      'a disabled first match',
+      '<option disabled="" value="1"/><option value="1"/>',
+      '',
+      '11',
+    ],
+    [
+      'only its own options',
+      `${otherOptions}<option selected="" value="0"/><option value="1"/>`,
+      's=1&s=1',
+      '222221222221',
+    ],
+  ])('sets %s, in each of two selects', (_, options, query, selected) => {
+    const select = `<select name="s">${options}</select>`;
+    const $ = load(`<form>${select}${select}</form>`, { xml: true });
+    // A number also works, although the types only allow strings.
+    $('form > select').val(1 as never);
+    expect($('form').serialize()).toBe(query);
+    const values = $('option[selected]').map((_, el) => el.attribs['value']);
+    expect(values.get().join('')).toBe(selected);
   });
 });

@@ -12,7 +12,7 @@ import { asciiUppercase, htmlUri, isHtmlElement } from '../constants.js';
 import { text } from '../static.js';
 import { domEach } from '../utils.js';
 import { setOwnValue } from './own-property.js';
-import { selectedOptions } from './selected-options.js';
+import { selectedOptions, setSelected } from './selected-options.js';
 
 /** Class names are separated by ASCII whitespace only, as in HTML. */
 const rspace = /[\t\n\f\r ]+/;
@@ -1107,31 +1107,12 @@ export function val<T extends AnyNode>(
     }
     case 'select': {
       if (!querying) {
-        const single = this.attr('multiple') == null;
-        if (single && typeof value === 'object') return this;
-
-        const options = this.find('option');
-        options.removeAttr('selected');
-
-        // Coerce to strings, so numbers passed from JavaScript still match.
-        const values =
-          typeof value === 'object' ? value.map(String) : [String(value)];
-        for (const el of options) {
-          /*
-           * Resolve an option's value the same way the getter does: the
-           * `value` attribute, falling back to its text content. Compare
-           * directly instead of building a selector, so values containing
-           * characters such as `"` or `\` are matched literally.
-           */
-          const optionValue = el.attribs['value'] ?? text(el.children);
-          if (values.includes(optionValue)) {
-            el.attribs['selected'] = '';
-            // The first match wins. A number can be set on several selects.
-            if (single && this.length === 1) break;
+        // A number reaches several selects in one call.
+        return domEach(this, (el) => {
+          if (isTag(el) && el.name === 'select') {
+            setSelected(el, value as string | string[]);
           }
-        }
-
-        return this;
+        });
       }
 
       const { xmlMode } = this.options;
