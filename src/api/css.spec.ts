@@ -232,6 +232,7 @@ describe('$(...)', () => {
     it('should treat a camelCase name in the style as another spelling', () => {
       const el = cheerio('<li style="font-size: 1px; fontSize: 2px; top: 0">');
       expect(el.css('font-size')).toBe('2px');
+      expect(el.css('fontSize')).toBe('2px');
       el.css('fontSize', (_i, old) => `calc(${old} + 1px)`);
       expect(el.attr('style')).toBe('top: 0; font-size: calc(2px + 1px);');
     });
