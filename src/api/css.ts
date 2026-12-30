@@ -107,7 +107,7 @@ export function css<T extends AnyNode>(
 function foldName(name: string): string {
   return name.startsWith('--') || name === name.toLowerCase()
     ? name
-    : name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+    : name.replace(/[A-Z]+/gu, (letters) => letters.toLowerCase());
 }
 
 /**
@@ -241,6 +241,7 @@ const urlName =
  * and at-keyword tokens, and `<!--` is a CDO token that ends the name before it.
  * A run may end early: without a limit, V8 throws after some million tokens.
  */
+// oxlint-disable-next-line require-unicode-regexp -- With `u`, an emoji would end a name, so `😀url(` would read as a URL.
 const rCssRun = new RegExp(
   `[;()]?(?:${[
     String.raw`"(?:[^"\\\n\f\r]+|${hexEscape}|\\(?:\r\n|[^]))*"?`,
@@ -255,7 +256,7 @@ const rCssRun = new RegExp(
 );
 
 /** What can hide a semicolon: quotes, escapes, comments, and parentheses. */
-const rHidesSemicolon = /["'\\]|\/\*|\([^();]*[;(]/;
+const rHidesSemicolon = /["'\\]|\/\*|\([^();]*[;(]/u;
 
 /**
  * Split a `style` attribute into declarations at the semicolons outside

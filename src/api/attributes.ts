@@ -8,25 +8,26 @@ import { type AnyNode, type Element, isDocument, isTag } from 'domhandler';
 import { innerText, textContent } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
-import { asciiUppercase, htmlUri } from '../constants.js';
+import { asciiUppercase, htmlUri, isHtmlElement } from '../constants.js';
 import { text } from '../static.js';
 import { domEach } from '../utils.js';
 import { setOwnValue } from './own-property.js';
 
 /** Class names are separated by ASCII whitespace only, as in HTML. */
-const rspace = /[\t\n\f\r ]+/;
+const rspace = /[\t\n\f\r ]+/u;
 const dataAttrPrefix = 'data-';
 /** In `dataset` keys, a hyphen followed by an ASCII lowercase letter. */
-const rdashAlpha = /-([a-z])/g;
+const rdashAlpha = /-([a-z])/gu;
 
 // Attributes that are booleans
 const rboolean =
+  // oxlint-disable-next-line require-unicode-regexp -- With `u`, `i` would also match ſ as s and the Kelvin sign as k.
   /^(?:autofocus|autoplay|async|checked|controls|defer|disabled|hidden|loop|multiple|open|readonly|required|scoped|selected)$/i;
 // Matches strings that look like JSON objects or arrays
-const rbrace = /^{[\s\S]*}$|^\[[\s\S]*]$/;
+const rbrace = /^\{[\s\S]*\}$|^\[[\s\S]*\]$/u;
 
 // Characters the DOM's `setAttribute` rejects in names: NUL, ASCII whitespace, `/`, `=` or `>`.
-const rinvalidAttrName = /[\0\t\n\f\r />=]/;
+const rinvalidAttrName = /[\0\t\n\f\r />=]/u;
 
 /**
  * Checks whether the DOM's `setAttribute` accepts `name`.
@@ -39,9 +40,11 @@ function isValidAttrName(name: string): boolean {
   return name.length > 0 && !rinvalidAttrName.test(name);
 }
 
-// Tags whose `href`/`src` is resolved against `baseURI`
-const hrefTags = new Set(['a', 'link']);
-const srcTags = new Set(['img', 'iframe', 'audio', 'video', 'source']);
+/** Element names for which Cheerio resolves URLs in every parser mode. */
+const nonHtmlUrlAttributeElements: Record<'href' | 'src', Set<string>> = {
+  href: new Set(['a', 'link']),
+  src: new Set(['audio', 'iframe', 'img', 'source', 'video']),
+};
 
 /** Values for `attr()`; a function is called for each element. */
 type AttrMap = Record<
@@ -56,7 +59,24 @@ type AttrMap = Record<
     ) => string | null | undefined)
 >;
 
-const rupperCase = /[A-Z]+/g;
+/**
+ * Elements whose `href` and `src` attributes are reflected as resolved URLs in
+ * the DOM.
+ *
+ * @see https://html.spec.whatwg.org/multipage/urls-and-fetching.html#reflecting-url-attributes
+ */
+const urlAttributeElements: Record<'href' | 'src', Set<string>> = {
+  href: new Set([...nonHtmlUrlAttributeElements.href, 'area', 'base']),
+  src: new Set([
+    ...nonHtmlUrlAttributeElements.src,
+    'embed',
+    'input',
+    'script',
+    'track',
+  ]),
+};
+
+const rupperCase = /[A-Z]+/gu;
 const rnonAscii = /[^\0-\u{7F}]/u;
 
 /**
@@ -308,6 +328,7 @@ export function attr<T extends AnyNode>(
   this: Cheerio<T>,
   values: AttrMap,
 ): Cheerio<T>;
+// oxlint-disable-next-line max-statements, max-lines-per-function -- Each form of the setter has its own loop, which checks a name once for all elements.
 export function attr<T extends AnyNode>(
   this: Cheerio<T>,
   name?: string | AttrMap,
@@ -328,7 +349,7 @@ export function attr<T extends AnyNode>(
         if (isTag(el)) {
           // The callback may add a spelling or switch the mode: resolve again.
           const old = getOldAttr(el, name, this.options.xmlMode, lower);
-          const next = value.call(el, i, old as string);
+          const next = value.call(el, i, old!);
           setAttr(el, name, next, isValidName, this.options.xmlMode, lower);
         }
       });
@@ -543,6 +564,13 @@ export function prop<T extends AnyNode>(
  * Resolve `href` or `src` of supported elements. Requires the `baseURI` option
  * to be set, and a global `URL` object to be part of the environment.
  *
+ * `href` is resolved for `a`, `area`, `base` and `link` elements, `src` for
+ * `audio`, `embed`, `iframe`, `img`, `input`, `script`, `source`, `track` and
+ * `video` elements. In XML mode and on SVG and MathML elements as parse5 (the
+ * default) builds them, only `a`, `link`, `audio`, `iframe`, `img`, `source` and
+ * `video` resolve. In HTML mode, every element htmlparser2 builds counts as
+ * HTML.
+ *
  * @example With `baseURI` set to `'https://example.com'`:
  *
  * ```js
@@ -641,6 +669,7 @@ export function prop<T extends AnyNode>(
  * @returns The property's value.
  */
 export function prop<T extends AnyNode>(this: Cheerio<T>, name: string): string;
+// oxlint-disable-next-line max-statements, max-lines-per-function -- One case per computed property, then a loop for each form of the setter, which checks a name once for all elements.
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
   name: string | Record<string, unknown>,
@@ -691,12 +720,24 @@ export function prop<T extends AnyNode>(
         if (!isTag(el)) return;
         const prop = el.attribs?.[name];
 
+        // A URI cleared to `null` through `prop()` does not count as HTML.
+        const urlElements =
+          !this.options.xmlMode && el.namespace !== null && isHtmlElement(el)
+            ? urlAttributeElements
+            : nonHtmlUrlAttributeElements;
+
         if (
-          (name === 'href' ? hrefTags : srcTags).has(el.tagName) &&
+          urlElements[name].has(el.tagName) &&
           prop !== undefined &&
           this.options.baseURI
         ) {
-          return new URL(prop, this.options.baseURI).href;
+          try {
+            return new URL(prop, this.options.baseURI).href;
+          } catch (error) {
+            // Elements resolved in every mode throw; the others keep the value.
+            if (nonHtmlUrlAttributeElements[name].has(el.tagName)) throw error;
+            return prop;
+          }
         }
 
         return prop;
@@ -1125,6 +1166,7 @@ export function val<T extends AnyNode>(
   this: Cheerio<T>,
   value: string | string[],
 ): Cheerio<T>;
+// oxlint-disable-next-line max-statements -- Each case holds the getter and the setter of one kind of control.
 export function val<T extends AnyNode>(
   this: Cheerio<T>,
   value?: string | string[],

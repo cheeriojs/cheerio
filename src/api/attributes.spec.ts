@@ -662,6 +662,78 @@ describe('$(...)', () => {
       expect($(undefined).prop('src')).toBeUndefined();
     });
 
+    it('("href") : should resolve all elements that reflect `href`', () => {
+      const $ = load(
+        `
+          <a id="1" href="a.html">link</a>
+          <area id="2" href="area.html">
+          <link id="3" href="style.css">
+          <base id="4" href="base.html">
+        `,
+        { baseURI: 'http://example.com/page/1' },
+      );
+
+      expect($('#1').prop('href')).toBe('http://example.com/page/a.html');
+      expect($('#2').prop('href')).toBe('http://example.com/page/area.html');
+      expect($('#3').prop('href')).toBe('http://example.com/page/style.css');
+      expect($('#4').prop('href')).toBe('http://example.com/page/base.html');
+
+      // XML elements reflect no URLs; `a` and `link` resolve all the same.
+      const $xml = load('<area href="area.html"/><a href="a.html"/>', {
+        baseURI: 'http://example.com/page/1',
+        xml: true,
+      });
+
+      expect($xml('area').prop('href')).toBe('area.html');
+      expect($xml('a').prop('href')).toBe('http://example.com/page/a.html');
+    });
+
+    it('("src") : should resolve all elements that reflect `src`', () => {
+      const $ = load(
+        `
+          <script id="1" src="app.js"></script>
+          <embed id="2" src="movie.swf">
+          <track id="3" src="subs.vtt">
+          <input id="4" type="image" src="button.png">
+          <video id="5" src="movie.mp4"></video>
+          <svg><script id="6" src="icon.js"></script></svg>
+          <script id="7" src="http://"></script>
+        `,
+        { baseURI: 'http://example.com/page/1' },
+      );
+
+      expect($('#1').prop('src')).toBe('http://example.com/page/app.js');
+      expect($('#2').prop('src')).toBe('http://example.com/page/movie.swf');
+      expect($('#3').prop('src')).toBe('http://example.com/page/subs.vtt');
+      expect($('#4').prop('src')).toBe('http://example.com/page/button.png');
+      expect($('#5').prop('src')).toBe('http://example.com/page/movie.mp4');
+      // An SVG `<script>` has no URL property.
+      expect($('#6').prop('src')).toBe('icon.js');
+      expect($('#7').prop('src')).toBe('http://');
+
+      // In HTML mode, every element htmlparser2 builds counts as HTML.
+      const $htmlparser2 = load('<script src="app.js"></script>', {
+        baseURI: 'http://example.com/page/1',
+        xml: { xmlMode: false },
+      });
+
+      expect($htmlparser2('script').prop('src')).toBe(
+        'http://example.com/page/app.js',
+      );
+
+      // XML elements reflect no URLs; `img` resolves all the same.
+      const $xml = load('<script src="app.js"/><img src="image.png"/>', {
+        baseURI: 'http://example.com/page/1',
+        xml: true,
+      });
+
+      expect($xml('script').prop('src')).toBe('app.js');
+      expect($xml('img').prop('src')).toBe('http://example.com/page/image.png');
+
+      $('#1').prop('namespace', null);
+      expect($('#1').prop('src')).toBe('app.js');
+    });
+
     it('("outerHTML") : should render properly', () => {
       const outerHtml = '<div><a></a></div>';
       const $a = $(outerHtml);
@@ -1025,30 +1097,37 @@ describe('$(...)', () => {
       const val = $('#btn-value').val();
       expect(val).toBe('button');
     });
+
     it('(): on button with no value should get undefined', () => {
       const val = $('#btn-valueless').val();
       expect(val).toBeUndefined();
     });
+
     it('(): on select should get value', () => {
       const val = $('select#one').val();
       expect(val).toBe('option_selected');
     });
+
     it('(): on select with no value should get text', () => {
       const val = $('select#one-valueless').val();
       expect(val).toBe('Option selected');
     });
+
     it('(): on select with no value should get converted HTML', () => {
       const val = $('select#one-html-entity').val();
       expect(val).toBe('Option <selected>');
     });
+
     it('(): on select with no value should get text content', () => {
       const val = $('select#one-nested').val();
       expect(val).toBe('Option selected');
     });
+
     it('(): on option should get value', () => {
       const val = $('select#one option').eq(0).val();
       expect(val).toBe('option_not_selected');
     });
+
     it('(): on text input should get value', () => {
       const val = $('input[type="text"]').val();
       expect(val).toBe('input_text');
@@ -1075,60 +1154,74 @@ describe('$(...)', () => {
       const val = $('input[name="checkbox_on"]').val();
       expect(val).toBe('on');
     });
+
     it('(): on unchecked checkbox should get value', () => {
       const val = $('input[name="checkbox_off"]').val();
       expect(val).toBe('off');
     });
+
     it('(): on valueless checkbox should get value', () => {
       const val = $('input[name="checkbox_valueless"]').val();
       expect(val).toBe('on');
     });
+
     it('(): on radio should get value', () => {
       const val = $('input[type="radio"]').val();
       expect(val).toBe('off');
     });
+
     it('(): on valueless radio should get value', () => {
       const val = $('input[name="radio_valueless"]').val();
       expect(val).toBe('on');
     });
+
     it('(): on multiple select should get an array of values', () => {
       const val = $('select#multi').val();
       expect(val).toStrictEqual(['2', '3']);
     });
+
     it('(): on multiple select with no value attribute should get an array of text content', () => {
       const val = $('select#multi-valueless').val();
       expect(val).toStrictEqual(['2', '3']);
     });
+
     it('(): on multiple select should return option values, falling back to text', () => {
       const $select = load(
         '<select multiple><option value="a" selected>Alpha</option><option selected>Label</option></select>',
       )('select');
       expect($select.val()).toStrictEqual(['a', 'Label']);
     });
+
     it('(): with no selector matches should return nothing', () => {
       const val = $('.nasty').val();
       expect(val).toBeUndefined();
     });
+
     it('(invalid value): should only handle arrays when it has the attribute multiple', () => {
       const val = $('select#one').val([]);
       expect(val).toBeDefined();
     });
+
     it('(value): on empty set should get `this`', () => {
       const $empty = $([]);
       expect($empty.val('test')).toBe($empty);
     });
+
     it('(value): on input text should set value', () => {
       const element = $('input[type="text"]').val('test');
       expect(element.val()).toBe('test');
     });
+
     it('(value): on select should set value', () => {
       const element = $('select#one').val('option_not_selected');
       expect(element.val()).toBe('option_not_selected');
     });
+
     it('(value): on option should set value', () => {
       const element = $('select#one option').eq(0).val('option_changed');
       expect(element.val()).toBe('option_changed');
     });
+
     it('(value): on select should select option with a double quote in its value', () => {
       const $select = load(
         '<select><option value="a">a</option><option value="a&quot;b">quote</option></select>',
@@ -1136,6 +1229,7 @@ describe('$(...)', () => {
       expect(() => $select.val('a"b')).not.toThrow();
       expect($select.val()).toBe('a"b');
     });
+
     it('(value): on select should select option with a backslash in its value', () => {
       const $select = load(
         String.raw`<select><option value="a">a</option><option value="a\b">backslash</option></select>`,
@@ -1143,6 +1237,7 @@ describe('$(...)', () => {
       $select.val(String.raw`a\b`);
       expect($select.val()).toBe(String.raw`a\b`);
     });
+
     it('(value): on select should select a valueless option by its text', () => {
       const $select = load(
         '<select><option>first</option><option>second</option></select>',
@@ -1150,18 +1245,22 @@ describe('$(...)', () => {
       $select.val('second');
       expect($select.val()).toBe('second');
     });
+
     it('(value): on radio should set value', () => {
       const element = $('input[name="radio"]').val('off');
       expect(element.val()).toBe('off');
     });
+
     it('(value): on radio with special characters should set value', () => {
       const element = $('input[name="radio[brackets]"]').val('off');
       expect(element.val()).toBe('off');
     });
+
     it('(values): on multiple select should set multiple values', () => {
       const element = $('select#multi').val(['1', '3', '4']);
       expect(element.val()).toHaveLength(3);
     });
+
     it('(values): on checkboxes should check the matching values', () => {
       const $boxes = load(
         '<input type="checkbox" value="1" checked>' +
@@ -1179,6 +1278,7 @@ describe('$(...)', () => {
         '3',
       ]);
     });
+
     it('(values): on radios should check the matching value', () => {
       const $radios = load(
         '<input type="radio" name="r" value="a">' +
@@ -1189,6 +1289,7 @@ describe('$(...)', () => {
         $radios.map((_, el) => el.attribs['checked'] !== undefined).get(),
       ).toStrictEqual([true, false]);
     });
+
     it('(values): on a valueless checkbox should match "on"', () => {
       const $box = load('<input type="checkbox">')('input');
       $box.val(['on']);
@@ -1196,16 +1297,19 @@ describe('$(...)', () => {
       $box.val([]);
       expect($box.attr('checked')).toBeUndefined();
     });
+
     it('(undefined): on an input should keep the value attribute', () => {
       const $input = load('<input value="a">')('input');
       $input.val(undefined as unknown as string);
       expect($input.attr('value')).toBe('a');
     });
+
     it('(values): should treat an uppercase CHECKBOX type as the getter does', () => {
       const $ = load('<form><input type="CHECKBOX" name="c" checked></form>');
       $('input').val(['on']);
       expect($('form').serialize()).toBe('c=on');
     });
+
     it('(value): on select should match numbers against option values', () => {
       const $select = load(
         '<select><option value="1">a</option><option value="2">b</option></select>',
@@ -1642,7 +1746,7 @@ describe('$(...)', () => {
     it('(class true) : should add only one instance of class', () => {
       $('.apple').toggleClass('tasty', true);
       $('.apple').toggleClass('tasty', true);
-      expect($('.apple').attr('class')).toMatch(/tasty/g);
+      expect($('.apple').attr('class')).toMatch(/tasty/gu);
     });
 
     it('(class class, false) : should remove multiple classes from the element', () => {
