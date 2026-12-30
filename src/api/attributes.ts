@@ -5,13 +5,14 @@
  */
 
 import { type AnyNode, type Element, isDocument, isTag } from 'domhandler';
-import { innerText, textContent } from 'domutils';
+import { hasAttrib, innerText, textContent } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
 import { asciiUppercase, htmlUri, isHtmlElement } from '../constants.js';
 import { text } from '../static.js';
 import { domEach } from '../utils.js';
 import { setOwnValue } from './own-property.js';
+import { selectedOptions } from './selected-options.js';
 
 /** Class names are separated by ASCII whitespace only, as in HTML. */
 const rspace = /[\t\n\f\r ]+/;
@@ -1132,13 +1133,11 @@ export function val<T extends AnyNode>(
         return this;
       }
 
-      const option = this._make(element).find('option:selected');
-
-      return this.attr('multiple')
-        ? option
-            .toArray()
-            .map((el) => getAttr(el, 'value', this.options.xmlMode) ?? '')
-        : option.attr('value');
+      const { xmlMode } = this.options;
+      const chosen = selectedOptions(element);
+      return hasAttrib(element, 'multiple')
+        ? chosen.map((option) => getAttr(option, 'value', xmlMode) ?? '')
+        : chosen[0] && getAttr(chosen[0], 'value', xmlMode);
     }
     case 'button':
     case 'input':
