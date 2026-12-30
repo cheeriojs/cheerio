@@ -955,11 +955,32 @@ export function has(
   this: Cheerio<AnyNode | Element>,
   selectorOrHaystack: string | Cheerio<Element> | Element,
 ): Cheerio<AnyNode | Element> {
-  return this.filter(
-    typeof selectorOrHaystack === 'string'
-      ? hasFilter(this, selectorOrHaystack)
-      : (_, el) => this._make(el).find(selectorOrHaystack).length > 0,
-  );
+  if (typeof selectorOrHaystack === 'string') {
+    return this.filter(hasFilter(this, selectorOrHaystack));
+  }
+  if (this.length === 0) return this._make([]);
+  const haystack = isCheerio<Element>(selectorOrHaystack)
+    ? selectorOrHaystack
+    : [selectorOrHaystack];
+  // A walk stops at an ancestor an earlier walk marked, with all above it.
+  const ancestors = new Set<AnyNode>();
+  // Marking stops once every selected element is marked.
+  const unmarked = new Set<AnyNode>(this);
+  for (const elem of haystack) {
+    // An element does not contain itself, so its walk cannot mark it.
+    const self = unmarked.has(elem) ? 1 : 0;
+    // A selection built from a sparse array has vacant entries.
+    for (
+      let node = elem?.parent;
+      node && unmarked.size > self && !ancestors.has(node);
+      node = node.parent
+    ) {
+      ancestors.add(node);
+      unmarked.delete(node);
+    }
+    if (unmarked.size === 0) break;
+  }
+  return this.filter((_, el) => ancestors.has(el));
 }
 
 function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {
