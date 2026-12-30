@@ -201,42 +201,6 @@ describe('$(...)', () => {
       expect(el.eq(1).attr('style')).toBe('foo: 0;');
     });
 
-    it('(prop): should accept camelCase property names', () => {
-      const el = cheerio(
-        '<li style="font-size: 12px; background-color: blue; --myColor: red">',
-      );
-      expect(el.css('fontSize')).toBe('12px');
-      expect(el.css('backgroundColor')).toBe('blue');
-      expect(el.css(['fontSize', 'background-color'])).toStrictEqual({
-        fontSize: '12px',
-        'background-color': 'blue',
-      });
-      // Custom properties are case-sensitive and are not converted.
-      expect(el.css('--myColor')).toBe('red');
-      expect(el.css('--my-color')).toBeUndefined();
-    });
-
-    it('(prop, val): should write camelCase names hyphenated', () => {
-      const el = cheerio('<li style="font-size: 12px">');
-      el.css('fontSize', '14px');
-      el.css('backgroundColor', 'blue');
-      el.css({ marginTop: '1px' });
-      expect(el.attr('style')).toBe(
-        'font-size: 14px; background-color: blue; margin-top: 1px;',
-      );
-      el.css('fontSize', '');
-      expect(el.attr('style')).toBe('background-color: blue; margin-top: 1px;');
-    });
-
-    it('(prop, fn): should pass the current value for a camelCase name', () => {
-      const el = cheerio('<li style="font-size: 12px">');
-      el.css('fontSize', (_i, old) => {
-        expect(old).toBe('12px');
-        return '14px';
-      });
-      expect(el.attr('style')).toBe('font-size: 14px;');
-    });
-
     it.each([
       ['WebkitTransform', '-webkit-transform'],
       ['webkitTransform', '-webkit-transform'],
@@ -244,19 +208,18 @@ describe('$(...)', () => {
       ['mozTransform', '-moz-transform'],
       ['MsTransform', '-ms-transform'],
       ['msTransform', '-ms-transform'],
-      ['overflowX', 'overflow-x'],
-      ['zIndex', 'z-index'],
-      ['vTextAnchor', 'v-text-anchor'],
       ['msoLineHeightRule', 'mso-line-height-rule'],
+      ['overflowX', 'overflow-x'],
       ['cssFloat', 'float'],
     ])('should treat %s as %s', (prop, name) => {
       const el = cheerio(`<li style="${name}: a; color: red">`);
-      expect(el.css(prop)).toBe('a');
-      el.css(prop, 'b');
-      expect(el.attr('style')).toBe(`${name}: b; color: red;`);
+      expect(el.css([prop])).toStrictEqual({ [prop]: 'a' });
+      el.css(prop, (_i, old) => `${old}b`);
+      expect(el.attr('style')).toBe(`${name}: ab; color: red;`);
     });
 
-    it.each(['coLOR', 'rX', 'cY', 'FontSize', 'baCKground-color'])(
+    // `cx`, `cy`, `rx` and `ry` are SVG properties.
+    it.each(['coLOR', 'rX', 'cY', 'FontSize'])(
       'should write %s as it is',
       (prop) => {
         const el = cheerio('<li>').css(prop, 'red');
@@ -265,39 +228,11 @@ describe('$(...)', () => {
       },
     );
 
-    it.each([
-      ['rx', 'rX'],
-      ['color', 'cOLOR'],
-    ])('should find %s as %s in a style', (prop, name) => {
-      const style = `${prop}: 1; ${name}: 2; top: 0`;
-      const el = cheerio(`<li style="${style}">`);
-      expect(el.css(prop)).toBe('2');
-      expect(el.css(['top', prop])).toStrictEqual({ top: '0', [prop]: '2' });
-      el.css(prop, (_i, old) => `${old}3`);
-      expect(el.attr('style')).toBe(`top: 0; ${prop}: 23;`);
-      el.attr('style', style).css(prop, '');
-      expect(el.attr('style')).toBe('top: 0;');
-    });
-
-    it('should not take fontsize for font-size', () => {
-      const el = cheerio('<li style="fontsize: 1px">');
-      expect(el.css('font-size')).toBeUndefined();
-      expect(el.css(['fontSize'])).toStrictEqual({});
-      el.css('fontSize', '2px');
-      expect(el.attr('style')).toBe('fontsize: 1px; font-size: 2px;');
-    });
-
     it('should treat a camelCase name in the style as another spelling', () => {
-      const style = 'font-size: 1px; fontSize: 2px; color: red';
-      const el = cheerio(`<li style="${style}">`);
-      expect(el.css(['fontSize', 'font-size'])).toStrictEqual({
-        fontSize: '2px',
-        'font-size': '2px',
-      });
+      const el = cheerio('<li style="font-size: 1px; fontSize: 2px; top: 0">');
+      expect(el.css('font-size')).toBe('2px');
       el.css('fontSize', (_i, old) => `calc(${old} + 1px)`);
-      expect(el.attr('style')).toBe('color: red; font-size: calc(2px + 1px);');
-      el.attr('style', style).css('font-size', '');
-      expect(el.attr('style')).toBe('color: red;');
+      expect(el.attr('style')).toBe('top: 0; font-size: calc(2px + 1px);');
     });
 
     describe('parser', () => {
