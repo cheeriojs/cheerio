@@ -227,6 +227,11 @@ function _removeDuplicates<T extends AnyNode>(elems: T[]): T[] {
   return elems.length > 1 ? [...new Set<T>(elems)] : elems;
 }
 
+function _reverseSort(elems: Element[]): Element[] {
+  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
+  return uniqueSort(elems).reverse();
+}
+
 /**
  * Get the parent of each element in the current set of matched elements,
  * optionally filtered by a selector.
@@ -272,19 +277,14 @@ export const parent: <T extends AnyNode>(
 export const parents: <T extends AnyNode>(
   this: Cheerio<T>,
   selector?: AcceptedFilters<Element>,
-) => Cheerio<Element> = _matcher(
-  (elem) => {
-    const matched: Element[] = [];
-    while (elem.parent && !isDocument(elem.parent)) {
-      matched.push(elem.parent as Element);
-      elem = elem.parent;
-    }
-    return matched;
-  },
-  uniqueSort,
-  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
-  (elems) => elems.reverse(),
-);
+) => Cheerio<Element> = _matcher((elem) => {
+  const matched: Element[] = [];
+  while (elem.parent && !isDocument(elem.parent)) {
+    matched.push(elem.parent as Element);
+    elem = elem.parent;
+  }
+  return matched;
+}, _reverseSort);
 
 /**
  * Get the ancestors of each element in the current set of matched elements, up
@@ -310,9 +310,7 @@ export const parentsUntil: <T extends AnyNode>(
   filterSelector?: AcceptedFilters<Element>,
 ) => Cheerio<Element> = _matchUntil(
   ({ parent }) => (parent && !isDocument(parent) ? (parent as Element) : null),
-  uniqueSort,
-  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
-  (elems) => elems.reverse(),
+  _reverseSort,
 );
 
 /**
@@ -514,19 +512,14 @@ export const prev: <T extends AnyNode>(
 export const prevAll: <T extends AnyNode>(
   this: Cheerio<T>,
   selector?: AcceptedFilters<Element>,
-) => Cheerio<Element> = _matcher(
-  (elem) => {
-    const matched = [];
-    while (elem.prev) {
-      elem = elem.prev;
-      if (isTag(elem)) matched.push(elem);
-    }
-    return matched;
-  },
-  uniqueSort,
-  // eslint-disable-next-line unicorn/no-array-reverse
-  (elems) => elems.reverse(),
-);
+) => Cheerio<Element> = _matcher((elem) => {
+  const matched = [];
+  while (elem.prev) {
+    elem = elem.prev;
+    if (isTag(elem)) matched.push(elem);
+  }
+  return matched;
+}, _reverseSort);
 
 /**
  * Gets all the preceding siblings up to but not including the element matched
@@ -551,9 +544,7 @@ export const prevUntil: <T extends AnyNode>(
   filterSelector?: AcceptedFilters<Element>,
 ) => Cheerio<Element> = _matchUntil(
   (el) => prevElementSibling(el),
-  uniqueSort,
-  // eslint-disable-next-line unicorn/no-array-reverse
-  (elems) => elems.reverse(),
+  _reverseSort,
 );
 
 /**
