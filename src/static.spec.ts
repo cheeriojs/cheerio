@@ -311,7 +311,7 @@ describe('cheerio', () => {
     const $ = cheerio.load('');
 
     it('should be a function', () => {
-      expect(typeof $.merge).toBe('function');
+      expect($.merge).toBeTypeOf('function');
     });
 
     it('(arraylike, arraylike) : should modify the first array, but not the second', () => {
@@ -319,7 +319,7 @@ describe('cheerio', () => {
       const arr2 = [4, 5, 6];
 
       const ret = $.merge(arr1, arr2);
-      expect(typeof ret).toBe('object');
+      expect(ret).toBeTypeOf('object');
       expect(Array.isArray(ret)).toBe(true);
       expect(ret).toBe(arr1);
       expect(arr1).toHaveLength(6);

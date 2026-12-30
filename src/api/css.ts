@@ -96,9 +96,9 @@ export function css<T extends AnyNode>(
  * `rX`, as SVG has the properties `cx`, `cy`, `rx` and `ry`.
  */
 const rCamelCase =
-  /^(?![cr][XY]$)(?:[a-z]+|Webkit|Moz|Ms)(?:[A-Z][a-z]+)*[A-Z][a-z]*$/;
+  /^(?![cr][XY]$)(?:[a-z]+|Webkit|Moz|Ms)(?:[A-Z][a-z]+)*[A-Z][a-z]*$/u;
 /** Where the hyphens go. `msTransform` gets one in front, `msoAscii` does not. */
-const rCamelWord = /^(?=(?:webkit|moz|ms)[A-Z])|[A-Z]/g;
+const rCamelWord = /^(?=(?:webkit|moz|ms)[A-Z])|[A-Z]/gu;
 
 /**
  * Hyphenate a camelCase name and lowercase A–Z, as CSS compares names in ASCII
@@ -112,7 +112,7 @@ function foldName(name: string): string {
   if (name === 'cssFloat') return 'float';
   return rCamelCase.test(name)
     ? name.replace(rCamelWord, (letter) => `-${letter.toLowerCase()}`)
-    : name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+    : name.replace(/[A-Z]+/gu, (letters) => letters.toLowerCase());
 }
 
 /**
@@ -250,6 +250,7 @@ const urlName =
  * and at-keyword tokens, and `<!--` is a CDO token that ends the name before it.
  * A run may end early: without a limit, V8 throws after some million tokens.
  */
+// oxlint-disable-next-line require-unicode-regexp -- With `u`, an emoji would end a name, so `😀url(` would read as a URL.
 const rCssRun = new RegExp(
   `[;()]?(?:${[
     String.raw`"(?:[^"\\\n\f\r]+|${hexEscape}|\\(?:\r\n|[^]))*"?`,
@@ -264,7 +265,7 @@ const rCssRun = new RegExp(
 );
 
 /** What can hide a semicolon: quotes, escapes, comments, and parentheses. */
-const rHidesSemicolon = /["'\\]|\/\*|\([^();]*[;(]/;
+const rHidesSemicolon = /["'\\]|\/\*|\([^();]*[;(]/u;
 
 /**
  * Split a `style` attribute into declarations at the semicolons outside

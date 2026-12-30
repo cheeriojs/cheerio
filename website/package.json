@@ -11,7 +11,7 @@
     "dev": "astro dev",
     "preview": "astro preview",
     "start": "astro dev",
-    "sync:crawler": "node scripts/sync-algolia-crawler.mjs"
+    "sync:crawler": "node scripts/sync-algolia-crawler.ts"
   },
   "dependencies": {
     "@astrojs/mdx": "^8.2.1",
@@ -21,10 +21,10 @@
     "@codesandbox/sandpack-react": "^2.20.0",
     "@docsearch/css": "^5.3.0",
     "@docsearch/js": "^5.3.0",
-    "@lucide/astro": "^1.94.0",
+    "@lucide/astro": "^1.95.0",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.3",
-    "marked": "^18.4.2",
+    "marked": "^18.4.4",
     "react": "^19.2.5",
     "react-dom": "^19.3.1",
     "remark-directive": "^4.0.0",

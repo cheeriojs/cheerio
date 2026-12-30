@@ -179,6 +179,7 @@ export function parseHTML(
     keepScripts = context;
   }
 
+  // oxlint-disable-next-line typescript/no-deprecated -- The bound loader carries this document's options.
   const parsed = this.load(data, this._options, false);
   if (!keepScripts) {
     parsed('script').remove();
