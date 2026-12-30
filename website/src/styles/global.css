@@ -41,11 +41,20 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  @media (prefers-reduced-motion: no-preference) {
+    scroll-behavior: smooth;
+  }
 }
 
 body {
   font-family: var(--font-sans);
+}
+
+/* The page stops below the sticky header when it scrolls to a heading or a focused
+ * link: room for a line of the header's text and its padding. With
+ * `scroll-padding-top` on `html`, focusing a link in the header would scroll it too. */
+:is(main, footer) * {
+  scroll-margin-top: calc(3.5rem + 1rlh);
 }
 
 h1,

@@ -1,8 +1,8 @@
-import { defineConfig } from 'oxlint';
+import { defineConfig, type OxlintConfig } from 'oxlint';
 
 import config from './oxlint.config.ts';
 
-export default defineConfig({
+const stagedConfig: OxlintConfig = defineConfig({
   ...config,
   // Staged files can be edited with only the root package installed.
   options: {
@@ -12,3 +12,5 @@ export default defineConfig({
     reportUnusedDisableDirectives: 'off',
   },
 });
+
+export default stagedConfig;

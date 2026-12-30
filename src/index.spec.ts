@@ -1,5 +1,6 @@
+import { once } from 'node:events';
 import { createServer, type RequestListener } from 'node:http';
-import type { Socket } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { Writable } from 'node:stream';
 
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -117,7 +118,7 @@ describe('decodeStream', () => {
   });
 });
 
-function createTestServer(
+async function createTestServer(
   contentType: string,
   body: string | Buffer,
   handler: RequestListener = (_req, res) => {
@@ -125,20 +126,13 @@ function createTestServer(
     res.end(body);
   },
 ): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer(handler);
-    onTestFinished(() => server[Symbol.asyncDispose]());
+  const server = createServer(handler);
+  onTestFinished(() => server[Symbol.asyncDispose]());
 
-    server.listen(0, () => {
-      const address = server.address();
+  server.listen(0);
+  await once(server, 'listening');
 
-      if (typeof address === 'string' || address == null) {
-        reject(new Error('Failed to get port'));
-      } else {
-        resolve(address.port);
-      }
-    });
-  });
+  return (server.address() as AddressInfo).port;
 }
 
 describe('fromURL', () => {
