@@ -319,19 +319,6 @@ describe('$(...)', () => {
       expect(elems.nextAll()).toHaveLength(2);
     });
 
-    it('() : should return results in document order for nested selections', () => {
-      const $ = load(
-        '<div id="outer"><div id="mid"><span id="e1"></span></div>' +
-          '<span id="e3"></span><div id="mid2"></div></div><p id="p1"></p>',
-      );
-      expect(
-        $('#outer, #mid')
-          .nextAll()
-          .map((_, el) => el.attribs['id'])
-          .get(),
-      ).toStrictEqual(['e3', 'mid2', 'p1']);
-    });
-
     it('() : should not contain text elements', () => {
       const elems = $('.apple', fruits.replace(/></g, '>\n<'));
       expect(elems.nextAll()).toHaveLength(2);
@@ -346,6 +333,28 @@ describe('$(...)', () => {
         expect($('#fruits', food).nextAll('li')).toHaveLength(0);
       });
     });
+  });
+
+  it.each(['nextAll', 'nextUntil'] as const)(
+    '.%s should return document order for nested starting elements',
+    (method) => {
+      const $ = load('<ul><li><b></b><i></i></li><li></li></ul><p></p>');
+      const result = $('ul, li, b')[method]();
+      expect(result.map((_, el) => el.name).get()).toStrictEqual([
+        'i',
+        'li',
+        'p',
+      ]);
+    },
+  );
+
+  it('.parent should return document order for nested parents', () => {
+    const $ = load('<div><p><b></b></p><i></i></div>');
+    const $nested = $('b, i');
+    const names = $nested.parent().map((_, el) => el.name);
+    expect(names.get()).toStrictEqual(['div', 'p']);
+    // The first element is alone in its parent.
+    expect($nested.index()).toBe(0);
   });
 
   describe('.nextUntil with nested calls', () => {
@@ -474,19 +483,6 @@ describe('$(...)', () => {
       expect(elems).toHaveLength(2);
       expect(elems[0].attribs).toHaveProperty('class', 'orange');
       expect(elems[1].attribs).toHaveProperty('class', 'sweetcorn');
-    });
-
-    it('() : should return results in document order for nested selections', () => {
-      const $ = load(
-        '<div id="outer"><div id="mid"><span id="e1"></span></div>' +
-          '<span id="e3"></span><div id="mid2"></div></div><p id="p1"></p>',
-      );
-      expect(
-        $('#outer, #mid')
-          .nextUntil('#nonexistent')
-          .map((_, el) => el.attribs['id'])
-          .get(),
-      ).toStrictEqual(['e3', 'mid2', 'p1']);
     });
   });
 
@@ -903,19 +899,6 @@ describe('$(...)', () => {
     it('() : should not contain duplicate elements', () => {
       const result = $('li').parent();
       expect(result).toHaveLength(1);
-    });
-
-    it('() : should return results in document order for nested selections', () => {
-      const $ = load(
-        '<div id="outer"><div id="mid"><span id="e1"></span></div>' +
-          '<span id="e3"></span><div id="mid2"></div></div><p id="p1"></p>',
-      );
-      expect(
-        $('#e1, #mid2')
-          .parent()
-          .map((_, el) => el.attribs['id'])
-          .get(),
-      ).toStrictEqual(['outer', 'mid']);
     });
 
     it('(selector) : should filter the matched parent elements by the selector', () => {

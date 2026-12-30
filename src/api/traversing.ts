@@ -1145,7 +1145,7 @@ export function index<T extends AnyNode>(
   let needle: AnyNode;
 
   if (selectorOrNeedle == null) {
-    $haystack = this.parent().children();
+    $haystack = (this.length > 1 ? this.first() : this).parent().children();
     needle = this[0];
   } else if (typeof selectorOrNeedle === 'string') {
     $haystack = this._make<AnyNode>(selectorOrNeedle);
