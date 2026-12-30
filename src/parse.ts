@@ -4,8 +4,8 @@ import {
   Document,
   type ParentNode,
 } from 'domhandler';
-import { removeElement } from 'domutils';
 
+import { detach } from './api/detach.js';
 import type { InternalOptions } from './options.js';
 
 /**
@@ -85,15 +85,18 @@ export function update(
   // Normalize
   const arr = Array.isArray(newChilds) ? newChilds : [newChilds];
 
+  let isElsewhere = false;
   for (const node of arr) {
-    // Cleanly remove existing nodes from their previous structures.
     // The old children of `parent` are replaced as a whole; the array can be the caller's.
     if (node.parent && node.parent !== parent && node.parent.children !== arr) {
-      removeElement(node);
+      isElsewhere = true;
+    } else {
+      // `arr` can be `parent`'s own children, which are not repeats.
+      node.prev = node.next = node.parent = null;
     }
-    // `arr` can be `parent`'s own children, which are not repeats.
-    node.prev = node.next = node.parent = null;
   }
+  // Cleanly remove the other nodes from their previous structures.
+  if (isElsewhere) detach(arr);
 
   // Update parent
   if (parent) {
