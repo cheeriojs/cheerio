@@ -7,13 +7,16 @@ describe('.index()', () => {
     const $fragment = load('<i></i>text<b></b>', null, false);
     expect($fragment('b').index()).toBe(1);
   });
+
   it('counts element siblings of the root element of a document', () => {
     expect(load('<!doctype html><html></html>')('html').index()).toBe(0);
   });
+
   it('counts element siblings of a text node', () => {
     const $text = load('<p><i></i>text<b></b></p>')('p').contents().eq(1);
     expect($text.index()).toBe(1);
   });
+
   it('returns -1 for a node its parent no longer lists', () => {
     const doc = load('<b>inside</b><template><em>old</em></template>');
     const old = doc('template').contents();

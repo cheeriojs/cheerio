@@ -28,10 +28,8 @@
   "funding": "https://github.com/cheeriojs/cheerio?sponsor=1",
   "files": [
     "dist",
-    "src",
-    "!**/*.spec.{t,j}s",
-    "!**/__tests__/*",
-    "!**/__fixtures__/*"
+    "!src",
+    "!**/*.map"
   ],
   "type": "module",
   "sideEffects": false,
@@ -91,6 +89,7 @@
   "scripts": {
     "benchmark": "node --import=tsx benchmark/benchmark.ts",
     "build": "tshy",
+    "build:docs": "tshy && tsc -p .tshy/esm.json --emitDeclarationOnly --declarationMap --outDir dist/esm",
     "format": "oxfmt",
     "lint": "oxlint && oxfmt --check && npm run lint:ts",
     "lint:ts": "tsc --noEmit",
@@ -98,7 +97,7 @@
     "prepublishOnly": "npm run build",
     "test": "npm run lint && npm run test:vi",
     "test:vi": "vitest run",
-    "update-sponsors": "tsx scripts/fetch-sponsors.mts"
+    "update-sponsors": "node scripts/fetch-sponsors.ts"
   },
   "dependencies": {
     "cheerio-select": "^2.1.0",
@@ -110,7 +109,7 @@
     "parse5": "^8.1.1",
     "parse5-htmlparser2-tree-adapter": "^8.0.2",
     "parse5-parser-stream": "^8.1.1",
-    "undici": "^8.14.0",
+    "undici": "^8.14.1",
     "whatwg-mimetype": "^5.0.0"
   },
   "devDependencies": {
@@ -125,10 +124,10 @@
     "jquery": "^4.1.0",
     "jsdom": "^31.3.0",
     "lint-staged": "^17.7.1",
-    "oxfmt": "^0.83.0",
-    "oxlint": "^1.98.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
     "oxlint-tsgolint": "^7.1.2000",
-    "tinybench": "^6.2.5",
+    "tinybench": "^6.2.6",
     "tshy": "^5.1.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
@@ -136,7 +135,7 @@
   },
   "lint-staged": {
     "*.{js,mjs,mts,ts,tsx}": [
-      "oxlint --fix -c oxlint.staged.config.mjs",
+      "oxlint --fix -c oxlint.staged.config.ts",
       "oxfmt"
     ],
     "*.{astro,css,json,md,mdx,svg,yaml,yml}": "oxfmt --no-error-on-unmatched-pattern"
