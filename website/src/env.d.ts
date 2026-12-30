@@ -12,6 +12,5 @@ declare const __CHEERIO_VERSION__: string;
 interface Window {
   __cheerio_copy_install_swap?: boolean;
   __cheerio_docsearch_swap?: boolean;
-  __cheerio_mobile_menu_swap?: boolean;
   __cheerio_sidebar_swap?: boolean;
 }
