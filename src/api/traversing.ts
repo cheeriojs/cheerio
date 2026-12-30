@@ -152,13 +152,13 @@ function _getMatcher<P>(
 
 /** Matcher that adds multiple elements for each entry in the input. */
 const _matcher = _getMatcher((fn: (elem: AnyNode) => Element[], elems) => {
-  const matched: Element[] = [];
-  for (let i = 0; i < elems.length; i++) {
-    const elem = elems[i];
-    // Skip holes in the selection, as `flatMap` did.
-    if (elem === undefined && !(i in elems)) continue;
-    const elemMatches = fn(elem);
-    for (const match of elemMatches) matched.push(match);
+  // `fn` returns a new array, so the later matches can go into the first one.
+  const matched = elems.length > 0 && 0 in elems ? fn(elems[0]) : [];
+  for (let i = 1; i < elems.length; i++) {
+    // Skip holes in the selection.
+    if (i in elems) {
+      for (const match of fn(elems[i])) matched.push(match);
+    }
   }
   return matched;
 });
