@@ -250,11 +250,24 @@ const rCssRun = new RegExp(
 /** What can hide a semicolon: quotes, escapes, comments, and parentheses. */
 const rHidesSemicolon = /["'\\]|\/\*|\([^();]*[;(]/;
 
+/** Two hyphens at the start of a name, each of which can be escaped. */
+const rCustomProperty = /^(?:\\?-|\\00002d\s?|\\0{0,3}2d(?![\da-f])\s?){2}/i;
+
 /**
- * The start of a custom property name, after any comments. An escape can stand
- * for a hyphen, so a name that starts with one counts too.
+ * Remove the comments at the start of a trimmed name or value.
+ *
+ * @private
+ * @param str - The name or value.
+ * @returns The rest of the string.
  */
-const rCustomProperty = /^(?:\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\/\s*)*(?:--|-?\\)/;
+function skipComments(str: string): string {
+  while (str.startsWith('/*')) {
+    const end = str.indexOf('*/', 2);
+    if (end === -1) break;
+    str = str.slice(end + 2).trimStart();
+  }
+  return str;
+}
 
 /**
  * Split a `style` attribute into declarations at the semicolons outside
@@ -330,7 +343,10 @@ function parse(
     const name = str.slice(0, n).trim();
     const value = str.slice(n + 1).trim();
     // Only a custom property can have a blank value. Browsers ignore the rest.
-    if (name === '' || (value === '' && !rCustomProperty.test(name))) {
+    if (
+      name === '' ||
+      (skipComments(value) === '' && !rCustomProperty.test(skipComments(name)))
+    ) {
       key = undefined;
       continue;
     }

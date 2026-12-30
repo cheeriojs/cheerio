@@ -179,6 +179,21 @@ describe('$(...)', () => {
       expect(el.css()).toStrictEqual({ color: 'red' });
     });
 
+    it('(prop): should ignore a blank value of an escaped standard property', () => {
+      const el = cheerio(
+        String.raw`<li style="\63 olor:red;\63 olor: ;width:1px">`,
+      );
+      expect(el.css()).toStrictEqual({
+        [String.raw`\63 olor`]: 'red',
+        width: '1px',
+      });
+    });
+
+    it('(prop): should ignore a value of only comments', () => {
+      const el = cheerio('<li style="color:red;color:/**/;width:1px">');
+      expect(el.css()).toStrictEqual({ color: 'red', width: '1px' });
+    });
+
     it('(prop): should not add to a blank custom property', () => {
       const el = cheerio('<li style="--a:;foo;color:red">');
       expect(el.css()).toStrictEqual({ '--a': '', color: 'red' });
