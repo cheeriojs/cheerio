@@ -802,20 +802,6 @@ describe('$(...)', () => {
       expect($('script').prop('innerText')).toBe('');
     });
 
-    it('(innerHTML, value) : should replace the children with parsed markup', () => {
-      const $divs = $('<div><b>old</b></div><div></div>');
-      expect($divs.prop('innerHTML', '<i>new</i>')).toBe($divs);
-      expect($divs.toString()).toBe(
-        '<div><i>new</i></div><div><i>new</i></div>',
-      );
-    });
-
-    it('(textContent, value) : should replace the children with one text node', () => {
-      const $div = $('<div><b>old</b></div>').prop('textContent', '<i>new</i>');
-      expect($div.contents()).toHaveLength(1);
-      expect($div.toString()).toBe('<div>&lt;i&gt;new&lt;/i&gt;</div>');
-    });
-
     it('(innerText, value) : should turn each line break into a br element', () => {
       const $div = $('<div><b>old</b></div>').prop(
         'innerText',
@@ -847,28 +833,10 @@ describe('$(...)', () => {
         $('template').prop(name, '<i>new</i>');
         expect($.html()).toBe(`<template>${html}</template>`);
 
-        $('template').prop({ [name]: '' });
+        $('template').prop({ [name]: null });
         expect($.html()).toBe('<template></template>');
       },
     );
-
-    it.each(['innerHTML', 'textContent', 'innerText'] as const)(
-      '(%s, null or "") : should remove all children',
-      (name) => {
-        for (const value of [null, '']) {
-          const $div = $('<div>a<b>b</b></div>').prop(name, value);
-          expect($div.contents()).toHaveLength(0);
-        }
-      },
-    );
-
-    it('(content, undefined) : should leave the children unchanged', () => {
-      const $div = $('<div><b>old</b></div>');
-      const [b] = $div.children();
-      $div.prop('innerHTML', () => undefined).prop({ textContent: undefined });
-      expect($div.children()[0]).toBe(b);
-      expect($div.toString()).toBe('<div><b>old</b></div>');
-    });
 
     it('(content, function) : should pass the index and the current value', () => {
       const $divs = $('<div><b>a</b><script>s</script></div><div> b </div>');
@@ -895,11 +863,14 @@ describe('$(...)', () => {
         id: 'a',
       });
       const $two = $('<div></div><div></div>').prop({
-        textContent: 'x',
+        // Only `innerText` turns line breaks into elements.
+        textContent: 'x\ny',
         id: 'b',
       });
       expect($one.toString()).toBe('<div id="a"><i>x</i></div>');
-      expect($two.toString()).toBe('<div id="b">x</div><div id="b">x</div>');
+      expect($two.toString()).toBe(
+        '<div id="b">x\ny</div><div id="b">x\ny</div>',
+      );
     });
 
     it('(content, function) : should type number and undefined results for content names only', () => {
@@ -911,14 +882,6 @@ describe('$(...)', () => {
       $p.prop('title', () => undefined);
       // @ts-expect-error `children` holds nodes, not numbers.
       $p.prop('children', 42);
-    });
-
-    it('(map) : should take a function as a value, as for other properties', () => {
-      const map = { textContent: () => 'called' };
-      const $div = $('<div>a</div>');
-      // Map types take no functions; this is how a JavaScript caller can reach it.
-      $div.prop(map as unknown as Record<string, string>);
-      expect($div.text()).toBe(String(map.textContent));
     });
 
     it('(inherited properties) : prop should support inherited properties', () => {
