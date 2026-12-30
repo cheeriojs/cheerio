@@ -48,7 +48,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build
-        run: npm run build
+        run: npm run build:docs
       - name: Install website dependencies
         working-directory: website
         run: npm ci
@@ -94,7 +94,7 @@ jobs:
       # The script only uses built-ins, so no install step is needed.
       - name: Sync Algolia crawler configuration
         working-directory: website
-        run: node scripts/sync-algolia-crawler.mjs
+        run: node scripts/sync-algolia-crawler.ts
         env:
           CRAWLER_USER_ID: ${{ secrets.CRAWLER_USER_ID }}
           CRAWLER_API_KEY: ${{ secrets.CRAWLER_API_KEY }}
