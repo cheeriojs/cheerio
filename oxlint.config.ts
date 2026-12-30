@@ -5,11 +5,12 @@ import { defineConfig, type OxlintConfig } from 'oxlint';
 /**
  * Rules turned off (each group says why they do not fit this code).
  *
- * @param rules The names of the rules.
+ * @param rules - The names of the rules.
  * @returns The rules, each turned off.
  */
-const off = (...rules: string[]): Record<string, 'off'> =>
-  Object.fromEntries(rules.map((rule) => [rule, 'off']));
+function off(...rules: string[]): Record<string, 'off'> {
+  return Object.fromEntries(rules.map((rule) => [rule, 'off']));
+}
 
 const { dependencies } = JSON.parse(
   readFileSync(new URL('package.json', import.meta.url), 'utf8'),
@@ -41,7 +42,13 @@ const config: OxlintConfig = defineConfig({
   rules: {
     eqeqeq: ['error', 'smart'],
     'one-var': ['error', 'never'],
-    'func-style': ['error', 'declaration', { allowArrowFunctions: true }],
+    'func-style': ['error', 'declaration', { allowTypeAnnotation: true }],
+    // In a module, a function declared in a block is scoped to that block.
+    'no-inner-declarations': [
+      'error',
+      'functions',
+      { blockScopedFunctions: 'allow' },
+    ],
     'prefer-arrow-callback': ['error', { allowNamedFunctions: true }],
     'prefer-destructuring': ['error', { object: true, array: false }],
     'capitalized-comments': [
@@ -57,6 +64,17 @@ const config: OxlintConfig = defineConfig({
       { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
     ],
     'unicorn/catch-error-name': ['error', { name: 'error' }],
+    // Tests pass `undefined` on purpose, and stubs return it.
+    'unicorn/no-useless-undefined': [
+      'error',
+      { checkArguments: false, checkArrowFunctionBody: false },
+    ],
+    // Reading files once while a module loads is fine.
+    'node/no-sync': ['error', { allowAtRootLevel: true }],
+    'import/consistent-type-specifier-style': [
+      'error',
+      'prefer-top-level-if-only-type-imports',
+    ],
     'unicorn/numeric-separators-style': [
       'error',
       { hexadecimal: { onlyIfContainsSeparator: true } },
@@ -83,7 +101,10 @@ const config: OxlintConfig = defineConfig({
     ],
 
     // Opt in to individual restriction rules.
+    // Methods that implement an abstract one can't be static.
+    'class-methods-use-this': ['error', { ignoreOverrideMethods: true }],
     'no-alert': 'error',
+    'no-bitwise': 'error',
     'no-console': 'error',
     'no-div-regex': 'error',
     'no-empty': 'error',
@@ -105,11 +126,13 @@ const config: OxlintConfig = defineConfig({
     'import/no-webpack-loader-syntax': 'error',
     'import/unambiguous': 'error',
     'jsdoc/check-access': 'error',
+    'jsdoc/empty-tags': 'error',
     'node/handle-callback-err': 'error',
     'node/no-new-require': 'error',
     'node/no-path-concat': 'error',
     'node/no-process-env': 'error',
     'oxc/bad-bitwise-operator': 'error',
+    'oxc/no-const-enum': 'error',
     'promise/catch-or-return': 'error',
     'promise/spec-only': 'error',
     'typescript/no-empty-object-type': 'error',
@@ -119,8 +142,10 @@ const config: OxlintConfig = defineConfig({
     'typescript/no-require-imports': 'error',
     'typescript/no-restricted-types': 'error',
     'typescript/no-var-requires': 'error',
+    'typescript/non-nullable-type-assertion-style': 'error',
     'typescript/prefer-literal-enum-member': 'error',
     'typescript/use-unknown-in-catch-callback-variable': 'error',
+    'unicorn/import-style': 'error',
     'unicorn/no-abusive-eslint-disable': 'error',
     'unicorn/no-anonymous-default-export': 'error',
     'unicorn/no-array-for-each': 'error',
@@ -132,116 +157,144 @@ const config: OxlintConfig = defineConfig({
     'unicorn/prefer-module': 'error',
     'unicorn/prefer-node-protocol': 'error',
     'unicorn/prefer-number-properties': 'error',
+    // Nursery rules, which this code passes. Their checks may still change.
+    'no-unreachable-loop': 'error',
+    'no-useless-assignment': 'error',
+    'import/export': 'error',
+    'import/named': 'error',
+    'promise/no-return-in-finally': 'error',
+    'typescript/prefer-optional-chain': 'error',
 
-    // DOM code uses familiar short names, indexed properties and numeric node data.
-    ...off('no-magic-numbers', 'id-length'),
-    // The public API processes UTF-16 code units and uses nullish values for absence.
     ...off(
-      'unicorn/prefer-code-point',
-      'unicorn/no-null',
-      'unicorn/no-useless-undefined',
+      // Tests compare with literal counts and positions.
+      'no-magic-numbers',
+      // DOM code names nodes and indices `$`, `i` and `el`.
+      'id-length',
     ),
-    // Modern syntax and the runtime's features are fine.
+    // Domhandler's nodes use null for absent parents and siblings.
+    ...off('unicorn/no-null'),
     ...off(
+      // An early `continue` keeps loop bodies flat.
       'no-continue',
+      // Contradicts unicorn/prefer-ternary.
       'no-ternary',
+      // Conditional chains, as in load.ts, read as a table of cases.
       'no-nested-ternary',
+      // Oxfmt removes the parentheses this rule asks for.
       'unicorn/no-nested-ternary',
-      'no-await-in-loop',
+      // Undici's stream and Node's HTTP server only take callbacks.
       'promise/avoid-new',
-      'node/no-sync',
-      'import/no-nodejs-modules',
     ),
-    // The type-aware rule also allows directly returning a promise in TypeScript.
-    ...off('require-await'),
+    // On for published files below. Tests, scripts and the website's build run in Node.
+    ...off('import/no-nodejs-modules'),
     'typescript/require-await': 'error',
-    // Sizes, and orders that do not follow the code's structure.
+    // Oxfmt sorts the import declarations; this sorts the names inside each.
+    'sort-imports': [
+      'error',
+      { ignoreDeclarationSort: true, ignoreCase: true },
+    ],
+    // The deepest nesting and the longest parameter list in this code.
+    'max-depth': ['error', 5],
+    'max-params': ['error', 6],
+    // A function that needs more says why in a comment.
+    'max-statements': ['error', 26],
+    'max-lines-per-function': [
+      'error',
+      { max: 75, skipBlankLines: true, skipComments: true },
+    ],
+    // Files over 500 lines need a strong reason, so the larger files are listed below.
+    'max-lines': [
+      'error',
+      { max: 500, skipBlankLines: true, skipComments: true },
+    ],
     ...off(
-      'max-params',
-      'max-statements',
-      'max-lines',
-      'max-lines-per-function',
-      'max-classes-per-file',
-      'unicorn/max-nested-calls',
-      'max-depth',
-      'import/max-dependencies',
+      // The TODO(next major) notes record planned breaking changes.
       'no-warning-comments',
-      'sort-keys',
+      // Comments label the branches of conditional chains, as in load.ts.
       'no-inline-comments',
+      // `let x = undefined` would contradict unicorn/no-useless-undefined.
       'init-declarations',
+      // An autofix would reorder about 160 objects, many of them in tests and the website.
+      'sort-keys',
     ),
-    // Let Oxfmt handle import order and preserve the existing module conventions.
     ...off(
-      'sort-imports',
-      'import/consistent-type-specifier-style',
+      // The public API is named exports, declared where they are defined. Astro pages need named exports.
       'import/no-named-export',
       'import/prefer-default-export',
       'import/group-exports',
+      // Would move about 100 exported declarations below their helpers.
       'import/exports-last',
-      'import/first',
+      // Cheerio's class gets each API module's functions through a namespace import.
       'import/no-namespace',
     ),
-    // The formatter writes hex digits in lowercase.
+    // Oxfmt writes hex digits in lowercase.
     ...off('unicorn/number-literal-case'),
-    // TypeScript has the types (and infers them for readonly values and assertions).
     ...off(
+      // TypeScript has the types, and JSDoc copies of them would go stale.
       'jsdoc/require-param-type',
       'jsdoc/require-returns-type',
       'jsdoc/require-yields-type',
-      'jsdoc/require-throws-type',
+      // Would change the published types.
       'typescript/prefer-readonly-parameter-types',
+      // Nodes are narrowed by assertion after their type is checked.
       'typescript/no-unsafe-type-assertion',
     ),
-    // Preserve the existing method signature style.
-    ...off('typescript/method-signature-style'),
-    // Tests use tables, assertion helpers and existing setup conventions.
     ...off(
+      // Vitest's `expect.requireAssertions` fails every test that asserts nothing.
       'vitest/prefer-expect-assertions',
+      // Table tests branch on their case.
       'vitest/no-conditional-in-test',
+      // Contradicts vitest/prefer-importing-vitest-globals.
       'vitest/no-importing-vitest-globals',
+      // On for test files below. Outside them it reads top-level code as test setup.
       'vitest/require-hook',
+      // A test checks the cases of one call; 201 tests have more than five.
       'vitest/max-expects',
+      // Reports `cheerio`, which names a fixture or the module here, not a function.
       'vitest/prefer-describe-function-title',
+      // Contradict vitest/prefer-strict-boolean-matchers.
       'vitest/prefer-to-be-truthy',
       'vitest/prefer-to-be-falsy',
+      // Attribute maps have no prototype, so toStrictEqual fails against object literals.
       'vitest/prefer-strict-equal',
-      'vitest/prefer-expect-type-of',
-      'vitest/prefer-lowercase-title',
-      'vitest/padding-around-test-blocks',
+      // Blank lines around every group of expects: about 700 lines in tests.
+      'vitest/padding-around-all',
+      'vitest/padding-around-expect-groups',
+      // Contradicts vitest/require-hook.
       'vitest/no-hooks',
-      'vitest/no-conditional-tests',
     ),
-    // Some API members and DOM internals have leading underscores.
+    // `_root`, `_make` and other underscored members are API that plugins use.
     ...off('no-underscore-dangle'),
-    // Public APIs and their tests still exercise deprecated compatibility paths.
+    // On for published files below. Tests exercise the deprecated API on purpose.
     ...off('typescript/no-deprecated'),
-    // Preserve runtime guards, coercion and overloads for untyped callers.
+    // TypeScript's noImplicitReturns finds a missing return already; these would turn `return;` into `return undefined;`.
+    ...off('typescript/consistent-return', 'no-useless-return'),
+    // Method shorthand is the shorter way to write a function member.
+    ...off('typescript/method-signature-style'),
+    // Arrow functions without braces also return a value where the caller ignores it.
+    ...off('typescript/strict-void-return'),
+    // Fast paths compare one UTF-16 code unit with ASCII characters.
+    ...off('unicorn/prefer-code-point'),
+    // With a global regular expression, replaceAll does the same as replace, but makes `.data(name)` slower.
+    ...off('unicorn/prefer-string-replace-all'),
+    // Truthiness checks also guard against JavaScript callers' values.
+    ...off('typescript/strict-boolean-expressions'),
     ...off(
-      'typescript/strict-boolean-expressions',
-      'typescript/no-unnecessary-template-expression',
-      'typescript/no-unnecessary-type-conversion',
-      'no-implicit-coercion',
-      'typescript/consistent-return',
-    ),
-    // Existing traversal and mutation idioms keep lookup and iteration costs predictable.
-    ...off(
+      // Five of its six loops run over Cheerio objects or plain array-likes. Plain ones have no iterator, and `for…of` over a Cheerio object is many times slower.
       'typescript/prefer-for-of',
+      // Mostly Cheerio's `.find(selector)`, taken for Array#find; the rest pass type guards like isTag.
       'unicorn/no-array-callback-reference',
-      'unicorn/prefer-at',
-      'unicorn/prefer-string-replace-all',
-      'no-multi-assign',
     ),
-    // Existing regular expressions deliberately use code units and positional captures.
-    ...off('require-unicode-regexp', 'prefer-named-capture-group'),
-    // Local names and explicit early exits are sufficient here.
-    ...off('no-shadow', 'func-names', 'no-useless-return'),
-    // Cheerio exposes callbacks. Some APIs accept a callback whose result they ignore.
-    ...off(
-      'promise/prefer-await-to-callbacks',
-      'typescript/strict-void-return',
-    ),
-    // These node-type strings and domhandler's enum represent the same values.
-    ...off('typescript/no-unsafe-enum-assignment'),
+    // Chained assignments link sibling nodes, and `const data = (el.data ??= {})` reads the property once.
+    ...off('no-multi-assign'),
+    // Replacements use group numbers: `$1` in the blog excerpt, the callback's arguments in camelCase.
+    ...off('prefer-named-capture-group'),
+    // Nested scopes reuse names like `$` and `$fruits`.
+    ...off('no-shadow'),
+    // Some function expressions have a name, which stack traces show; callbacks that use `this` have none.
+    ...off('func-names'),
+    // The streaming API takes Node-style callbacks.
+    ...off('promise/prefer-await-to-callbacks'),
   },
   overrides: [
     {
@@ -258,6 +311,9 @@ const config: OxlintConfig = defineConfig({
       ],
       // Published files can only use dependencies installed for consumers.
       rules: {
+        // Browsers load these files too; only the Node entry point below may use Node's modules.
+        'import/no-nodejs-modules': 'error',
+        'typescript/no-deprecated': 'error',
         'no-restricted-imports': [
           'error',
           {
@@ -293,7 +349,22 @@ const config: OxlintConfig = defineConfig({
             ],
           },
         ],
+        // The public API is named exports.
+        'import/no-default-export': 'error',
+        // Node.js can't `require()` a module that waits at the top level.
+        'node/no-top-level-await': 'error',
+        // JavaScript callers pass values that the types rule out, so conversions that look unnecessary aren't.
+        ...off(
+          'no-implicit-coercion',
+          'typescript/no-unnecessary-template-expression',
+          'typescript/no-unnecessary-type-conversion',
+        ),
       },
+    },
+    {
+      files: ['src/index.ts'],
+      // The entry point for Node, with streams and fetching.
+      rules: off('import/no-nodejs-modules'),
     },
     {
       files: ['src/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts}'],
@@ -308,16 +379,26 @@ const config: OxlintConfig = defineConfig({
       rules: off('oxc/no-this-in-exported-function'),
     },
     {
-      files: ['website/**/*.mjs'],
-      // These scripts consume dynamic crawler API payloads.
+      files: ['src/api/traversing.ts', 'src/api/traversing.spec.ts'],
+      // Cheerio-select 2 types nodes with domhandler 5's classes and enum. They match ours structurally.
       rules: off(
-        'typescript/no-unsafe-argument',
-        'typescript/no-unsafe-assignment',
-        'typescript/no-unsafe-call',
-        'typescript/no-unsafe-member-access',
-        'typescript/no-unsafe-return',
-        'typescript/prefer-nullish-coalescing',
+        'typescript/no-unsafe-class-instance-assignment',
+        'typescript/no-unsafe-enum-assignment',
       ),
+    },
+    {
+      files: [
+        'src/api/attributes.ts',
+        'src/api/manipulation.ts',
+        'src/api/traversing.ts',
+      ],
+      // Each file holds one category of the API, whose methods share helpers.
+      rules: off('max-lines'),
+    },
+    {
+      files: ['website/astro.config.ts'],
+      // Astro's configuration imports each integration and plugin.
+      rules: off('import/max-dependencies'),
     },
     {
       files: ['website/src/env.d.ts'],
@@ -327,13 +408,16 @@ const config: OxlintConfig = defineConfig({
     {
       files: ['**/*.spec.ts'],
       env: { vitest: true },
-      // Tests exercise thrown errors, JavaScript callers and missing array slots.
       rules: {
+        // A describe callback holds a whole suite.
+        ...off('max-statements', 'max-lines-per-function', 'max-lines'),
+        // Assertions look at a method without calling it.
+        ...off('typescript/unbound-method'),
+        'vitest/require-hook': 'error',
         'vitest/expect-expect': [
           'error',
           { assertFunctionNames: ['expect', 'testAppleSelect'] },
         ],
-        ...off('typescript/no-generated-empty-object-type', 'no-extend-native'),
       },
     },
     {
@@ -343,29 +427,43 @@ const config: OxlintConfig = defineConfig({
     {
       files: ['website/src/**'],
       env: { browser: true },
-      // Keep existing browser API calls, Astro blocks and template conventions.
       rules: off(
+        // The scripts' flags on window would need `declare var`, which no-var rejects.
         'unicorn/prefer-global-this',
+        // The scripts use members of HTMLElement, and querySelector returns Element.
         'unicorn/prefer-query-selector',
+        // Scripts run again after each page swap, and `.onclick` replaces the previous handler.
         'unicorn/prefer-add-event-listener',
-        'unicorn/consistent-existence-index-check',
+        // The fix would mutate the content entries that are being mapped.
         'oxc/no-map-spread',
       ),
     },
     {
       files: ['**/*.astro'],
-      // Astro frontmatter and inline scripts follow the component's scope.
-      rules: off(
-        'unicorn/filename-case',
-        'import/unambiguous',
-        'import/no-unassigned-import',
-        'no-implicit-globals',
-        'logical-assignment-operators',
-        'unicorn/no-array-for-each',
-        'prefer-rest-params',
-        'capitalized-comments',
-        'typescript/array-type',
-      ),
+      rules: {
+        // Components are named in PascalCase, pages after their URLs.
+        'unicorn/filename-case': [
+          'error',
+          { cases: { kebabCase: true, pascalCase: true } },
+        ],
+        // Stylesheets are imported for their side effects.
+        'import/no-unassigned-import': [
+          'error',
+          { allow: ['**/*.css', '@docsearch/css'] },
+        ],
+        ...off(
+          // Astro bundles these scripts as modules; Oxlint reads them as classic scripts.
+          'import/unambiguous',
+          'no-implicit-globals',
+          // Google's gtag snippet stays as Google ships it: gtag.js reads `arguments`.
+          'logical-assignment-operators',
+          'prefer-rest-params',
+          // For an object type over several lines, `Array<{` says at the start that it is a list.
+          'typescript/array-type',
+          // Comments at the end of a line show what a replacement does, such as `**bold** → bold`.
+          'capitalized-comments',
+        ),
+      },
     },
   ],
 });
