@@ -115,6 +115,19 @@ describe('decodeStream', () => {
 
     expect($.html()).toBe(TEST_HTML);
   });
+
+  it('should not mutate the caller-supplied encoding options', async () => {
+    const encoding: cheerio.DecodeStreamOptions['encoding'] = Object.freeze({});
+    const { promise, cb } = getPromise();
+    const stream = cheerio.decodeStream({ xmlMode: true, encoding }, cb);
+
+    stream.end(TEST_HTML_UTF16_BOM);
+
+    const $ = await promise;
+
+    expect($.html()).toBe(TEST_HTML);
+    expect(encoding).toEqual({});
+  });
 });
 
 function createTestServer(
@@ -161,6 +174,31 @@ describe('fromURL', () => {
     expect($.html()).toBe(
       `<html><head></head><body>${TEST_HTML}</body></html>`,
     );
+  });
+
+  it('should not mutate shared encoding options across requests', async () => {
+    const utf16Port = await createTestServer(
+      'text/html; charset=utf-16le',
+      TEST_HTML_UTF16,
+    );
+    const htmlPort = await createTestServer('text/html', TEST_HTML);
+
+    const sharedOptions: cheerio.CheerioRequestOptions = {
+      encoding: Object.freeze({}),
+    };
+
+    const $1 = await cheerio.fromURL(
+      `http://localhost:${utf16Port}`,
+      sharedOptions,
+    );
+    const $2 = await cheerio.fromURL(
+      `http://localhost:${htmlPort}`,
+      sharedOptions,
+    );
+
+    expect($1('h1').text()).toBe('Hello World');
+    expect($2('h1').text()).toBe('Hello World');
+    expect(sharedOptions.encoding).toEqual({});
   });
 
   it('should parse XML based on Content-Type', async () => {
