@@ -176,29 +176,21 @@ describe('fromURL', () => {
     );
   });
 
-  it('should not mutate shared encoding options across requests', async () => {
-    const utf16Port = await createTestServer(
-      'text/html; charset=utf-16le',
-      TEST_HTML_UTF16,
-    );
-    const htmlPort = await createTestServer('text/html', TEST_HTML);
+  it('should not carry the default encoding of XML over to the next request', async () => {
+    const port = await createTestServer('', '', ({ url }, res) => {
+      res.setHeader('Content-Type', url === '/xml' ? 'text/xml' : 'text/html');
+      // An `é` in windows-1252, the default encoding of HTML
+      res.end(url === '/xml' ? '<p/>' : Buffer.from('<p>\u00E9</p>', 'latin1'));
+    });
+    const encoding = {};
 
-    const sharedOptions: cheerio.CheerioRequestOptions = {
-      encoding: Object.freeze({}),
-    };
+    await cheerio.fromURL(`http://localhost:${port}/xml`, { encoding });
+    const $ = await cheerio.fromURL(`http://localhost:${port}/html`, {
+      encoding,
+    });
 
-    const $1 = await cheerio.fromURL(
-      `http://localhost:${utf16Port}`,
-      sharedOptions,
-    );
-    const $2 = await cheerio.fromURL(
-      `http://localhost:${htmlPort}`,
-      sharedOptions,
-    );
-
-    expect($1('h1').text()).toBe('Hello World');
-    expect($2('h1').text()).toBe('Hello World');
-    expect(sharedOptions.encoding).toEqual({});
+    expect($('p').text()).toBe('\u00E9');
+    expect(encoding).toStrictEqual({});
   });
 
   it('should parse XML based on Content-Type', async () => {
