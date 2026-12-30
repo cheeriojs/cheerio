@@ -1,6 +1,8 @@
 export interface SidebarItem {
   label: string;
   href: string;
+  /** Pages below this one, nested under it in the sidebar. */
+  items?: SidebarItem[];
 }
 
 export interface SidebarSection {

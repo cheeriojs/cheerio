@@ -1,5 +1,4 @@
 ---
-
 sidebar_position: 2
 description: A walkthrough of different loading methods.
 ---
@@ -81,8 +80,9 @@ determines the encoding from the bytes themselves, which makes it the right
 choice for files and network responses whose encoding you don't control.
 
 ```js
-import * as cheerio from 'cheerio';
 import * as fs from 'node:fs';
+
+import * as cheerio from 'cheerio';
 
 // The file may be UTF-8, ISO-8859-1, … — Cheerio works it out.
 const $ = cheerio.loadBuffer(fs.readFileSync('document.html'));
@@ -100,8 +100,9 @@ Use it when the encoding is already known, so the stream can be decoded to text
 before Cheerio sees it.
 
 ```js
-import * as cheerio from 'cheerio';
 import * as fs from 'node:fs';
+
+import * as cheerio from 'cheerio';
 
 const writeStream = cheerio.stringStream({}, (err, $) => {
   if (err) {
@@ -128,8 +129,9 @@ and runs the encoding sniffing algorithm before parsing. Reach for it when
 streaming a document of unknown encoding.
 
 ```js
-import * as cheerio from 'cheerio';
 import * as fs from 'node:fs';
+
+import * as cheerio from 'cheerio';
 
 const writeStream = cheerio.decodeStream({}, (err, $) => {
   if (err) {
@@ -161,7 +163,11 @@ const $ = await cheerio.fromURL('https://example.com');
 It does rather more than a bare `fetch` would, and the details are worth
 knowing:
 
-- **Redirects** are followed, up to five of them.
+- **Redirects** are followed, by default up to five of them, including redirects
+  to other origins. Custom headers and the request body can reach another origin;
+  `undici` strips `Authorization`, `Cookie` and `Proxy-Authorization` when the
+  origin changes. To remove other headers, list them in
+  `requestOptions.stripHeadersOnCrossOriginRedirect`.
 - **Non-2xx responses reject** with an `undici` `ResponseError` carrying the
   status code, rather than handing you an error page to parse.
 - **Non-markup responses reject** with a `RangeError`. If the `Content-Type` is

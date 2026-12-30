@@ -25,7 +25,7 @@ This plan covers:
 
 ### 1. Intake & Acknowledgment
 
-- A maintainer receives the report via the [Tidelift security contact](https://tidelift.com/security) or [GitHub private vulnerability reporting](https://github.com/cheeriojs/cheerio/security/advisories).
+- A maintainer receives the report via [GitHub private vulnerability reporting](https://github.com/cheeriojs/cheerio/security/advisories).
 - Acknowledge receipt to the reporter within the timeline above.
 - Create a private fork / security advisory draft if one doesn't already exist.
 

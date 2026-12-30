@@ -9,7 +9,6 @@ import {
   type AnyNode,
   type Document,
   type Element,
-  hasChildren,
   isDocument,
   isTag,
 } from 'domhandler';
@@ -20,6 +19,7 @@ import {
   prevElementSibling,
   uniqueSort,
 } from 'domutils';
+
 import type { Cheerio } from '../cheerio.js';
 import { contains } from '../static.js';
 import type { AcceptedFilters, FilterFunction } from '../types.js';
@@ -84,9 +84,15 @@ export function _findBySelector<T extends AnyNode>(
 ): Cheerio<Element> {
   const context = this.toArray();
 
+  /*
+   * One context element is read directly. `children()` handles several
+   * elements and holes in the selection.
+   */
   const elems = reContextSelector.test(selector)
     ? context
-    : this.children().toArray();
+    : context.length === 1 && 0 in context
+      ? getChildren(context[0]).filter(isTag)
+      : this.children().toArray();
 
   const options = {
     context,
@@ -254,7 +260,7 @@ export const parent: <T extends AnyNode>(
  *
  * ```js
  * $('.orange').parents().length;
- * //=> 2
+ * //=> 3
  * $('.orange').parents('#fruits').length;
  * //=> 1
  * ```
@@ -276,7 +282,7 @@ export const parents: <T extends AnyNode>(
     return matched;
   },
   uniqueSort,
-  // eslint-disable-next-line unicorn/no-array-reverse
+  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
   (elems) => elems.reverse(),
 );
 
@@ -289,7 +295,7 @@ export const parents: <T extends AnyNode>(
  * @example
  *
  * ```js
- * $('.orange').parentsUntil('#food').length;
+ * $('.orange').parentsUntil('body').length;
  * //=> 1
  * ```
  *
@@ -305,7 +311,7 @@ export const parentsUntil: <T extends AnyNode>(
 ) => Cheerio<Element> = _matchUntil(
   ({ parent }) => (parent && !isDocument(parent) ? (parent as Element) : null),
   uniqueSort,
-  // eslint-disable-next-line unicorn/no-array-reverse
+  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
   (elems) => elems.reverse(),
 );
 
@@ -603,7 +609,7 @@ export const children: <T extends AnyNode>(
  *
  * ```js
  * $('#fruits').contents().length;
- * //=> 3
+ * //=> 7
  * ```
  *
  * @returns The children.
@@ -612,10 +618,7 @@ export const children: <T extends AnyNode>(
 export function contents<T extends AnyNode>(
   this: Cheerio<T>,
 ): Cheerio<AnyNode> {
-  const elems = this.toArray().flatMap((elem) =>
-    hasChildren(elem) ? elem.children : [],
-  );
-  return this._make(elems);
+  return this._make(this.toArray().flatMap(getChildren));
 }
 
 /**
@@ -672,7 +675,7 @@ export function each<T>(
  *   })
  *   .toArray()
  *   .join(' ');
- * //=> "apple orange pear"
+ * //=> "Apple Orange Pear"
  * ```
  *
  * @param fn - Function to execute.
@@ -715,7 +718,22 @@ function getFilterFn<T>(
     return (el, i) => (match as FilterFunction<T>).call(el, i, el);
   }
   if (isCheerio<T>(match)) {
-    return (el) => Array.prototype.includes.call(match, el);
+    // A few scans are cheaper than an index, and `.is()` often needs only one. After that, index each item only once.
+    let scans = 0;
+    let seen: Set<T> | undefined;
+    let next = 0;
+    return (el) => {
+      if (scans < 4) {
+        scans++;
+        return Array.prototype.includes.call(match, el);
+      }
+      seen ??= new Set<T>();
+      while (!seen.has(el)) {
+        if (next >= match.length) return false;
+        seen.add(match[next++]);
+      }
+      return true;
+    };
   }
   return (el) => match === el;
 }
@@ -810,6 +828,7 @@ export function filter<T>(
  * @param xmlMode - Whether selector matching should use XML mode.
  * @param root - Optional document root used for selector matching.
  * @param options - Options used for selector matching.
+ * @returns The nodes that match the selector or predicate.
  */
 export function filterArray<T>(
   nodes: T[],
@@ -932,12 +951,55 @@ export function has(
   this: Cheerio<AnyNode | Element>,
   selectorOrHaystack: string | Cheerio<Element> | Element,
 ): Cheerio<AnyNode | Element> {
-  return this.filter(
-    typeof selectorOrHaystack === 'string'
-      ? // Using the `:has` selector here short-circuits searches.
-        `:has(${selectorOrHaystack})`
-      : (_, el) => this._make(el).find(selectorOrHaystack).length > 0,
-  );
+  if (typeof selectorOrHaystack === 'string') {
+    // Using the `:has` selector here short-circuits searches.
+    return this.filter(`:has(${selectorOrHaystack})`);
+  }
+  if (this.length === 0) return this._make([]);
+  const haystack = isCheerio<Element>(selectorOrHaystack)
+    ? selectorOrHaystack
+    : [selectorOrHaystack];
+  // A walk stops at an ancestor an earlier walk marked, with all above it.
+  const ancestors = new Set<AnyNode>();
+  // Marking stops once every selected element is marked.
+  const unmarked = new Set<AnyNode>(this);
+  for (const elem of haystack) {
+    // An element does not contain itself, so its walk cannot mark it.
+    const self = unmarked.has(elem) ? 1 : 0;
+    // A selection built from a sparse array has vacant entries.
+    for (
+      let node = elem?.parent;
+      node && unmarked.size > self && !ancestors.has(node);
+      node = node.parent
+    ) {
+      ancestors.add(node);
+      unmarked.delete(node);
+    }
+    if (unmarked.size === 0) break;
+  }
+  return this.filter((_, el) => ancestors.has(el));
+}
+
+function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {
+  /*
+   * Not redundant: JavaScript callers pass string indices, and `eq('-1')`
+   * would otherwise reach `self.length + i` as string concatenation.
+   */
+  i = +i;
+
+  const isZero = i === 0;
+  if (i < 0) i += self.length;
+  if (i >= 0 && i < self.length && Number.isSafeInteger(i)) {
+    const el = self[i];
+    /*
+     * `$()` copies array holes as `undefined`; they select nothing, except that
+     * `eq(0)` keeps the only element.
+     */
+    if (el !== undefined || (isZero && self.length === 1)) {
+      return self._make([el]);
+    }
+  }
+  return self._make([]);
 }
 
 /**
@@ -955,7 +1017,7 @@ export function has(
  * @see {@link https://api.jquery.com/first/}
  */
 export function first<T extends AnyNode>(this: Cheerio<T>): Cheerio<T> {
-  return this.length > 1 ? this._make(this[0]) : this;
+  return _at(this, 0);
 }
 
 /**
@@ -973,7 +1035,7 @@ export function first<T extends AnyNode>(this: Cheerio<T>): Cheerio<T> {
  * @see {@link https://api.jquery.com/last/}
  */
 export function last<T>(this: Cheerio<T>): Cheerio<T> {
-  return this.length > 0 ? this._make(this[this.length - 1]) : this;
+  return _at(this, -1);
 }
 
 /**
@@ -996,18 +1058,7 @@ export function last<T>(this: Cheerio<T>): Cheerio<T> {
  * @see {@link https://api.jquery.com/eq/}
  */
 export function eq<T>(this: Cheerio<T>, i: number): Cheerio<T> {
-  /*
-   * Not redundant: JavaScript callers pass string indices, and `eq('-1')`
-   * would otherwise reach `this.length + i` as string concatenation.
-   */
-  // eslint-disable-next-line unicorn/no-useless-coercion
-  i = +i;
-
-  // Use the first identity optimization if possible
-  if (i === 0 && this.length <= 1) return this;
-
-  if (i < 0) i = this.length + i;
-  return this._make(this[i] ?? []);
+  return _at(this, i);
 }
 
 /**
@@ -1073,9 +1124,12 @@ export function toArray<T>(this: Cheerio<T>): T[] {
  *
  * ```js
  * $('.pear').index();
- * //=> 2 $('.orange').index('li');
+ * //=> 2
+ *
+ * $('.orange').index('li');
  * //=> 1
- * $('.apple').index($('#fruit, li'));
+ *
+ * $('#fruits, li').index($('.apple'));
  * //=> 1
  * ```
  *
@@ -1097,11 +1151,10 @@ export function index<T extends AnyNode>(
     $haystack = this._make<AnyNode>(selectorOrNeedle);
     needle = this[0];
   } else {
-    // eslint-disable-next-line unicorn/no-this-assignment
-    $haystack = this;
     needle = isCheerio(selectorOrNeedle)
       ? selectorOrNeedle[0]
       : selectorOrNeedle;
+    return Array.prototype.indexOf.call(this, needle);
   }
 
   return Array.prototype.indexOf.call($haystack, needle);
