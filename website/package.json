@@ -24,7 +24,7 @@
     "@lucide/astro": "^1.94.0",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.3",
-    "marked": "^18.4.2",
+    "marked": "^18.4.4",
     "react": "^19.2.5",
     "react-dom": "^19.3.1",
     "remark-directive": "^4.0.0",
