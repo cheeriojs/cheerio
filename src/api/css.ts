@@ -250,8 +250,11 @@ const rCssRun = new RegExp(
 /** What can hide a semicolon: quotes, escapes, comments, and parentheses. */
 const rHidesSemicolon = /["'\\]|\/\*|\([^();]*[;(]/;
 
-/** The name of a custom property, which can have comments before it. */
-const rCustomProperty = /(?:^|\*\/\s*)--/;
+/**
+ * The start of a custom property name, after any comments. An escape can stand
+ * for a hyphen, so a name that starts with one counts too.
+ */
+const rCustomProperty = /^(?:\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\/\s*)*(?:--|-?\\)/;
 
 /**
  * Split a `style` attribute into declarations at the semicolons outside

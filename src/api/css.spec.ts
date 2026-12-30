@@ -167,6 +167,18 @@ describe('$(...)', () => {
       );
     });
 
+    it('(prop): should keep a blank custom property with an escaped name', () => {
+      const el = cheerio(String.raw`<li style="\2d-a: ;color:red">`);
+      expect(el.css('top', '0').attr('style')).toBe(
+        String.raw`\2d-a: ; color: red; top: 0;`,
+      );
+    });
+
+    it('(prop): should ignore a blank declaration with a comment in its name', () => {
+      const el = cheerio('<li style="foo/**/--a: ;color:red">');
+      expect(el.css()).toStrictEqual({ color: 'red' });
+    });
+
     it('(prop): should not add to a blank custom property', () => {
       const el = cheerio('<li style="--a:;foo;color:red">');
       expect(el.css()).toStrictEqual({ '--a': '', color: 'red' });
