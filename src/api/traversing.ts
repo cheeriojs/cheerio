@@ -9,7 +9,6 @@ import {
   type AnyNode,
   type Document,
   type Element,
-  hasChildren,
   isDocument,
   isTag,
 } from 'domhandler';
@@ -261,7 +260,7 @@ export const parent: <T extends AnyNode>(
  *
  * ```js
  * $('.orange').parents().length;
- * //=> 2
+ * //=> 3
  * $('.orange').parents('#fruits').length;
  * //=> 1
  * ```
@@ -296,7 +295,7 @@ export const parents: <T extends AnyNode>(
  * @example
  *
  * ```js
- * $('.orange').parentsUntil('#food').length;
+ * $('.orange').parentsUntil('body').length;
  * //=> 1
  * ```
  *
@@ -613,7 +612,7 @@ export const children: <T extends AnyNode>(
  *
  * ```js
  * $('#fruits').contents().length;
- * //=> 3
+ * //=> 7
  * ```
  *
  * @returns The children.
@@ -622,10 +621,7 @@ export const children: <T extends AnyNode>(
 export function contents<T extends AnyNode>(
   this: Cheerio<T>,
 ): Cheerio<AnyNode> {
-  const elems = this.toArray().flatMap((elem) =>
-    hasChildren(elem) ? elem.children : [],
-  );
-  return this._make(elems);
+  return this._make(this.toArray().flatMap(getChildren));
 }
 
 /**
@@ -682,7 +678,7 @@ export function each<T>(
  *   })
  *   .toArray()
  *   .join(' ');
- * //=> "apple orange pear"
+ * //=> "Apple Orange Pear"
  * ```
  *
  * @param fn - Function to execute.
@@ -725,7 +721,22 @@ function getFilterFn<T>(
     return (el, i) => (match as FilterFunction<T>).call(el, i, el);
   }
   if (isCheerio<T>(match)) {
-    return (el) => Array.prototype.includes.call(match, el);
+    // A few scans are cheaper than an index, and `.is()` often needs only one. After that, index each item only once.
+    let scans = 0;
+    let seen: Set<T> | undefined;
+    let next = 0;
+    return (el) => {
+      if (scans < 4) {
+        scans++;
+        return Array.prototype.includes.call(match, el);
+      }
+      seen ??= new Set<T>();
+      while (!seen.has(el)) {
+        if (next >= match.length) return false;
+        seen.add(match[next++]);
+      }
+      return true;
+    };
   }
   return (el) => match === el;
 }
@@ -1095,9 +1106,12 @@ export function toArray<T>(this: Cheerio<T>): T[] {
  *
  * ```js
  * $('.pear').index();
- * //=> 2 $('.orange').index('li');
+ * //=> 2
+ *
+ * $('.orange').index('li');
  * //=> 1
- * $('.apple').index($('#fruit, li'));
+ *
+ * $('#fruits, li').index($('.apple'));
  * //=> 1
  * ```
  *

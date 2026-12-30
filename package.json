@@ -28,10 +28,8 @@
   "funding": "https://github.com/cheeriojs/cheerio?sponsor=1",
   "files": [
     "dist",
-    "src",
-    "!**/*.spec.{t,j}s",
-    "!**/__tests__/*",
-    "!**/__fixtures__/*"
+    "!src",
+    "!**/*.map"
   ],
   "type": "module",
   "sideEffects": false,
@@ -42,6 +40,10 @@
   "exports": {
     ".": {
       "browser": {
+        "types": "./dist/esm/index-browser.d.mts",
+        "default": "./dist/esm/index-browser.mjs"
+      },
+      "react-native": {
         "types": "./dist/esm/index-browser.d.mts",
         "default": "./dist/esm/index-browser.mjs"
       },
@@ -87,6 +89,7 @@
   "scripts": {
     "benchmark": "node --import=tsx benchmark/benchmark.ts",
     "build": "tshy",
+    "build:docs": "tshy && tsc -p .tshy/esm.json --emitDeclarationOnly --declarationMap --outDir dist/esm",
     "format": "oxfmt",
     "lint": "oxlint && oxfmt --check && npm run lint:ts",
     "lint:ts": "tsc --noEmit",
@@ -106,11 +109,11 @@
     "parse5": "^8.1.1",
     "parse5-htmlparser2-tree-adapter": "^8.0.2",
     "parse5-parser-stream": "^8.1.1",
-    "undici": "^8.14.0",
+    "undici": "^8.14.1",
     "whatwg-mimetype": "^5.0.0"
   },
   "devDependencies": {
-    "@astrojs/compiler-rs": "^0.5.3",
+    "@astrojs/compiler-rs": "^0.6.0",
     "@imgix/js-core": "^3.8.0",
     "@octokit/graphql": "^9.0.6",
     "@types/jsdom": "^30.0.0",
@@ -120,14 +123,14 @@
     "husky": "^9.1.7",
     "jquery": "^4.1.0",
     "jsdom": "^31.3.0",
-    "lint-staged": "^17.7.0",
-    "oxfmt": "^0.79.0",
-    "oxlint": "^1.94.0",
-    "oxlint-tsgolint": "^7.0.2008",
-    "tinybench": "^6.2.5",
-    "tshy": "^4.3.0",
+    "lint-staged": "^17.7.1",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "tinybench": "^6.2.6",
+    "tshy": "^5.1.0",
     "tsx": "^4.23.16",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitest": "^5.0.3"
   },
   "lint-staged": {
@@ -146,6 +149,10 @@
     "exports": {
       ".": {
         "browser": {
+          "types": "./dist/esm/index-browser.d.mts",
+          "default": "./dist/esm/index-browser.mjs"
+        },
+        "react-native": {
           "types": "./dist/esm/index-browser.d.mts",
           "default": "./dist/esm/index-browser.mjs"
         },

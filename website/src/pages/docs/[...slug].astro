@@ -5,12 +5,7 @@ import DocsLayout from '@/layouts/DocsLayout.astro';
 
 export async function getStaticPaths() {
   const docs = await getCollection('docs');
-  return docs
-    .filter((doc) => !doc.id.includes('/'))
-    .map((doc) => ({
-      params: { slug: doc.id },
-      props: { doc },
-    }));
+  return docs.map((doc) => ({ params: { slug: doc.id }, props: { doc } }));
 }
 
 const { doc } = Astro.props;

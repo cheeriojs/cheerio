@@ -1,7 +1,7 @@
 import { type AnyNode, type Element, isTag } from 'domhandler';
 
 import type { Cheerio } from '../cheerio.js';
-import { htmlUri } from '../constants.js';
+import { isHtmlElement } from '../constants.js';
 
 /*
  * https://github.com/jquery/jquery/blob/2.1.3/src/manipulation/var/rcheckableType.js
@@ -10,19 +10,7 @@ import { htmlUri } from '../constants.js';
 const submittableTags = new Set(['input', 'select', 'textarea', 'keygen']);
 const submittableSelector = [...submittableTags].join(',');
 const r20 = /%20/g;
-const rCRLF = /\r?\n/g;
-
-/**
- * Check whether an element is in the HTML namespace. Elements without a
- * namespace (htmlparser2) count as HTML.
- *
- * @private
- * @param elem - The element.
- * @returns Whether the element is an HTML element.
- */
-function isHtml(elem: Element): boolean {
-  return (elem.namespace ?? htmlUri) === htmlUri;
-}
+const rCRLF = /\r\n|[\r\n]/g;
 
 /**
  * Get the controls inside a form that the form owns, in tree order. A control
@@ -47,7 +35,7 @@ function getFormControls(form: Element): Element[] {
     }
     if (node !== form) {
       const { name } = node;
-      if (name === 'form' && isHtml(node)) {
+      if (name === 'form' && isHtmlElement(node)) {
         if (isOwned) {
           isOwned = false;
           stack.push(null);
@@ -131,7 +119,7 @@ export function serializeArray<T extends AnyNode>(
       if (this.options.xmlMode) {
         return this._make(elem).find(submittableSelector).toArray();
       }
-      return isHtml(elem) ? getFormControls(elem) : [];
+      return isHtmlElement(elem) ? getFormControls(elem) : [];
     }
     return this._make(elem).filter(submittableSelector).toArray();
   })
