@@ -3,25 +3,11 @@
  *   convenience methods for loading documents from various sources.
  */
 
-export * from './load-parse.js';
-export type {
-  AnyNode,
-  Cheerio,
-  CheerioAPI,
-  CheerioOptions,
-  Document,
-  Element,
-  HTMLParser2Options,
-  ParentNode,
-} from './slim.js';
-export { contains, merge } from './static.js';
-export type * from './types.js';
-
 import { finished, Writable } from 'node:stream';
 
 import {
-  DecodeStream,
   decodeBuffer,
+  DecodeStream,
   type SnifferOptions,
 } from 'encoding-sniffer';
 import * as htmlparser2 from 'htmlparser2';
@@ -41,6 +27,20 @@ import {
   flattenOptions,
   type InternalOptions,
 } from './options.js';
+
+export * from './load-parse.js';
+export type {
+  AnyNode,
+  Cheerio,
+  CheerioAPI,
+  CheerioOptions,
+  Document,
+  Element,
+  HTMLParser2Options,
+  ParentNode,
+} from './slim.js';
+export { contains, merge } from './static.js';
+export type * from './types.js';
 
 /**
  * Sniffs the encoding of a buffer, then creates a querying function bound to a
@@ -293,6 +293,7 @@ export async function fromURL(
         const opts: DecodeStreamOptions = {
           encoding,
           // Set XML mode based on the MIME type.
+          // oxlint-disable-next-line typescript/no-deprecated -- The caller's `xmlMode` below overrides this one, but not `xml`.
           xmlMode: mimeType.isXML(),
           baseURI,
           ...cheerioOptions,
