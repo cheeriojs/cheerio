@@ -63,6 +63,63 @@ function getFormControls(form: Element): Element[] {
 }
 
 /**
+ * Create a check for controls that a disabled fieldset disables, which
+ * `:enabled` does not look at. Controls inside the fieldset's first legend child
+ * stay enabled. Results for ancestors are cached, so that checking many
+ * controls visits each ancestor only once.
+ *
+ * @private
+ * @returns A function that checks if a fieldset ancestor disables a node.
+ * @see {@link https://html.spec.whatwg.org/multipage/form-elements.html#concept-fieldset-disabled}
+ */
+function createDisabledFieldsetCheck(): (node: AnyNode) => boolean {
+  const disabledAncestors = new Map<AnyNode, boolean>();
+  const firstLegends = new Map<Element, AnyNode | undefined>();
+
+  function isDisablingParent(parent: AnyNode, child: AnyNode): boolean {
+    if (
+      !isTag(parent) ||
+      parent.name !== 'fieldset' ||
+      parent.attribs['disabled'] === undefined ||
+      !isHtmlElement(parent)
+    ) {
+      return false;
+    }
+    if (!firstLegends.has(parent)) {
+      firstLegends.set(
+        parent,
+        parent.children.find(
+          (node) =>
+            isTag(node) && node.name === 'legend' && isHtmlElement(node),
+        ),
+      );
+    }
+    return child !== firstLegends.get(parent);
+  }
+
+  return (control) => {
+    const visited: AnyNode[] = [];
+    let isDisabled = false;
+    let child = control;
+    for (let { parent } = child; parent; { parent } = child) {
+      if (isDisablingParent(parent, child)) {
+        isDisabled = true;
+        break;
+      }
+      const cached = disabledAncestors.get(parent);
+      if (cached !== undefined) {
+        isDisabled = cached;
+        break;
+      }
+      visited.push(parent);
+      child = parent;
+    }
+    for (const node of visited) disabledAncestors.set(node, isDisabled);
+    return isDisabled;
+  };
+}
+
+/**
  * Encode a set of form elements as a string for submission.
  *
  * @category Forms
@@ -112,6 +169,7 @@ export function serializeArray<T extends AnyNode>(
   name: string;
   value: string;
 }[] {
+  const isInDisabledFieldset = createDisabledFieldsetCheck();
   // Resolve all form elements from either forms or collections of form elements
   return this.map((_, elem) => {
     if (isTag(elem) && elem.name === 'form') {
@@ -131,6 +189,9 @@ export function serializeArray<T extends AnyNode>(
         // And are either checked/don't have a checkable state
         ':matches([checked], :not(:checkbox, :radio))',
       // Convert each of the elements to its value(s)
+    )
+    .filter((_, elem) =>
+      this.options.xmlMode ? true : !isInDisabledFieldset(elem),
     )
     .map<
       AnyNode,
