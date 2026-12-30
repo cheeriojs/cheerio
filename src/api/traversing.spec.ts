@@ -1181,6 +1181,28 @@ describe('$(...)', () => {
       expect($fruits.filter($pear)).toHaveLength(2);
     });
 
+    it('should not rescan the selection for each input element', () => {
+      const rows = load('<li></li>'.repeat(512))('li');
+      const matches = rows.slice(256);
+      const first = matches[0];
+      let reads = 0;
+      Object.defineProperty(matches, 0, {
+        get() {
+          reads++;
+          return first;
+        },
+      });
+
+      const input = $([rows[511], ...rows, first]);
+      const result = input.filter(matches);
+      expect(result).toHaveLength(matches.length + 2);
+      expect(result[0]).toBe(rows[511]);
+      expect(result[1]).toBe(first);
+      expect(result.get(-1)).toBe(first);
+      // Four scans, then once for the index.
+      expect(reads).toBe(5);
+    });
+
     it('(element) : should reduce the set of matched elements to those that specified directly', () => {
       const $fruits = $('li');
       const pear = $('li.pear')[0];
@@ -1949,6 +1971,23 @@ describe('$(...)', () => {
   });
 
   describe('.is', () => {
+    it('should stop indexing the selection at the first match', () => {
+      const rows = load('<li></li>'.repeat(6))('li');
+      const matches = rows.slice(4);
+      const last = matches[1];
+      let reads = 0;
+      Object.defineProperty(matches, 1, {
+        get() {
+          reads++;
+          return last;
+        },
+      });
+
+      expect(rows.slice(0, 5).is(matches)).toBe(true);
+      // The four misses read the last item. The fifth lookup matches the first.
+      expect(reads).toBe(4);
+    });
+
     it('() : should return false', () => {
       expect($('li.apple').is()).toBe(false);
     });

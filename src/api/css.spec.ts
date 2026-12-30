@@ -50,6 +50,45 @@ describe('$(...)', () => {
       });
     });
 
+    it('(prop): should match property names case-insensitively', () => {
+      const el = cheerio('<li style="Color: blue; --Main-Color: red">');
+      expect(el.css('color')).toBe('blue');
+      expect(el.css('COLOR')).toBe('blue');
+      expect(el.css(['color'])).toStrictEqual({ color: 'blue' });
+      expect(el.css('--Main-Color')).toBe('red');
+      expect(el.css('--main-color')).toBeUndefined();
+      el.css('COLOR', 'green');
+      expect(el.attr('style')).toBe('--Main-Color: red; COLOR: green;');
+    });
+
+    it('folds only ASCII names', () => {
+      const el = cheerio('<li style="Color: red; bac\u{212A}ground: green">');
+      expect(el.css(['COLOR'])).toStrictEqual({ COLOR: 'red' });
+      expect(el.css('background')).toBeUndefined();
+    });
+
+    it('reads the last declaration in any spelling', () => {
+      const el = cheerio('<li style="top: 1px; Top: 2px; top: 3px">');
+      expect(el.css(['top', 'TOP'])).toStrictEqual({ top: '3px', TOP: '3px' });
+      expect(el.css()).toStrictEqual({ top: '3px', Top: '2px' });
+      el.css('Top', (_i, old) => `calc(${old} + 1px)`);
+      expect(el.attr('style')).toBe('Top: calc(3px + 1px);');
+    });
+
+    it('moves a property set in another spelling to the end of the style', () => {
+      const el = cheerio(
+        '<li style="margin-left: 1px; Margin-Left: 2px; margin: 3px">',
+      );
+      el.css('margin-left', '4px');
+      expect(el.attr('style')).toBe('margin: 3px; margin-left: 4px;');
+    });
+
+    it('(prop, ""): should unset every spelling', () => {
+      const el = cheerio('<li style="top: 1px; Top: 2px; margin: 0">');
+      el.css('TOP', '');
+      expect(el.attr('style')).toBe('margin: 0;');
+    });
+
     it('(prop, val): should set a css property', () => {
       const el = cheerio('<li style="margin: 0;"></li><li></li>');
       el.css('color', 'red');
@@ -136,6 +175,22 @@ describe('$(...)', () => {
         expect($el.eq(0).attr('style')).toBe('margin: 4px;');
         expect($el.eq(1).attr('style')).toBe('');
         expect($el.eq(2).attr('style')).toBe('margin: 2px;');
+      });
+
+      it('should keep a change that the function makes to the style', () => {
+        const $ = load('<li style="color: red; top: 1px">');
+        $('li').css('color', function () {
+          $(this).css({ height: '5px', top: '' });
+          return 'blue';
+        });
+        expect($('li').attr('style')).toBe('color: blue; height: 5px;');
+      });
+
+      it('should leave the style as written if there is no value', () => {
+        const el = cheerio('<li style="Color:red;color:blue"></li><li></li>');
+        el.css('color', () => undefined);
+        expect(el.eq(0).attr('style')).toBe('Color:red;color:blue');
+        expect(el.eq(1).attr('style')).toBeUndefined();
       });
     });
 

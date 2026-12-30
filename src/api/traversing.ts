@@ -268,7 +268,7 @@ export const parent: <T extends AnyNode>(
  *
  * ```js
  * $('.orange').parents().length;
- * //=> 2
+ * //=> 3
  * $('.orange').parents('#fruits').length;
  * //=> 1
  * ```
@@ -303,7 +303,7 @@ export const parents: <T extends AnyNode>(
  * @example
  *
  * ```js
- * $('.orange').parentsUntil('#food').length;
+ * $('.orange').parentsUntil('body').length;
  * //=> 1
  * ```
  *
@@ -620,7 +620,7 @@ export const children: <T extends AnyNode>(
  *
  * ```js
  * $('#fruits').contents().length;
- * //=> 3
+ * //=> 7
  * ```
  *
  * @returns The children.
@@ -686,7 +686,7 @@ export function each<T>(
  *   })
  *   .toArray()
  *   .join(' ');
- * //=> "apple orange pear"
+ * //=> "Apple Orange Pear"
  * ```
  *
  * @param fn - Function to execute.
@@ -729,7 +729,22 @@ function getFilterFn<T>(
     return (el, i) => (match as FilterFunction<T>).call(el, i, el);
   }
   if (isCheerio<T>(match)) {
-    return (el) => Array.prototype.includes.call(match, el);
+    // A few scans are cheaper than an index, and `.is()` often needs only one. After that, index each item only once.
+    let scans = 0;
+    let seen: Set<T> | undefined;
+    let next = 0;
+    return (el) => {
+      if (scans < 4) {
+        scans++;
+        return Array.prototype.includes.call(match, el);
+      }
+      seen ??= new Set<T>();
+      while (!seen.has(el)) {
+        if (next >= match.length) return false;
+        seen.add(match[next++]);
+      }
+      return true;
+    };
   }
   return (el) => match === el;
 }
@@ -947,12 +962,33 @@ export function has(
   this: Cheerio<AnyNode | Element>,
   selectorOrHaystack: string | Cheerio<Element> | Element,
 ): Cheerio<AnyNode | Element> {
-  return this.filter(
-    typeof selectorOrHaystack === 'string'
-      ? // Using the `:has` selector here short-circuits searches.
-        `:has(${selectorOrHaystack})`
-      : (_, el) => this._make(el).find(selectorOrHaystack).length > 0,
-  );
+  if (typeof selectorOrHaystack === 'string') {
+    // Using the `:has` selector here short-circuits searches.
+    return this.filter(`:has(${selectorOrHaystack})`);
+  }
+  if (this.length === 0) return this._make([]);
+  const haystack = isCheerio<Element>(selectorOrHaystack)
+    ? selectorOrHaystack
+    : [selectorOrHaystack];
+  // A walk stops at an ancestor an earlier walk marked, with all above it.
+  const ancestors = new Set<AnyNode>();
+  // Marking stops once every selected element is marked.
+  const unmarked = new Set<AnyNode>(this);
+  for (const elem of haystack) {
+    // An element does not contain itself, so its walk cannot mark it.
+    const self = unmarked.has(elem) ? 1 : 0;
+    // A selection built from a sparse array has vacant entries.
+    for (
+      let node = elem?.parent;
+      node && unmarked.size > self && !ancestors.has(node);
+      node = node.parent
+    ) {
+      ancestors.add(node);
+      unmarked.delete(node);
+    }
+    if (unmarked.size === 0) break;
+  }
+  return this.filter((_, el) => ancestors.has(el));
 }
 
 function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {
@@ -1099,9 +1135,12 @@ export function toArray<T>(this: Cheerio<T>): T[] {
  *
  * ```js
  * $('.pear').index();
- * //=> 2 $('.orange').index('li');
+ * //=> 2
+ *
+ * $('.orange').index('li');
  * //=> 1
- * $('.apple').index($('#fruit, li'));
+ *
+ * $('#fruits, li').index($('.apple'));
  * //=> 1
  * ```
  *

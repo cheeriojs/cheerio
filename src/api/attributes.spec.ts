@@ -188,11 +188,12 @@ describe('$(...)', () => {
         'x-on:click.prevent': 'd',
         '*ngIf': 'e',
       });
+      // HTML elements store new names lowercased, as `setAttribute()` does.
       expect($div.attr()).toEqual({
         '@click': 'a',
         ':class': 'c',
         'x-on:click.prevent': 'd',
-        '*ngIf': 'e',
+        '*ngif': 'e',
       });
     });
 
@@ -661,6 +662,78 @@ describe('$(...)', () => {
       expect($(undefined).prop('src')).toBeUndefined();
     });
 
+    it('("href") : should resolve all elements that reflect `href`', () => {
+      const $ = load(
+        `
+          <a id="1" href="a.html">link</a>
+          <area id="2" href="area.html">
+          <link id="3" href="style.css">
+          <base id="4" href="base.html">
+        `,
+        { baseURI: 'http://example.com/page/1' },
+      );
+
+      expect($('#1').prop('href')).toBe('http://example.com/page/a.html');
+      expect($('#2').prop('href')).toBe('http://example.com/page/area.html');
+      expect($('#3').prop('href')).toBe('http://example.com/page/style.css');
+      expect($('#4').prop('href')).toBe('http://example.com/page/base.html');
+
+      // XML elements reflect no URLs; `a` and `link` resolve all the same.
+      const $xml = load('<area href="area.html"/><a href="a.html"/>', {
+        baseURI: 'http://example.com/page/1',
+        xml: true,
+      });
+
+      expect($xml('area').prop('href')).toBe('area.html');
+      expect($xml('a').prop('href')).toBe('http://example.com/page/a.html');
+    });
+
+    it('("src") : should resolve all elements that reflect `src`', () => {
+      const $ = load(
+        `
+          <script id="1" src="app.js"></script>
+          <embed id="2" src="movie.swf">
+          <track id="3" src="subs.vtt">
+          <input id="4" type="image" src="button.png">
+          <video id="5" src="movie.mp4"></video>
+          <svg><script id="6" src="icon.js"></script></svg>
+          <script id="7" src="http://"></script>
+        `,
+        { baseURI: 'http://example.com/page/1' },
+      );
+
+      expect($('#1').prop('src')).toBe('http://example.com/page/app.js');
+      expect($('#2').prop('src')).toBe('http://example.com/page/movie.swf');
+      expect($('#3').prop('src')).toBe('http://example.com/page/subs.vtt');
+      expect($('#4').prop('src')).toBe('http://example.com/page/button.png');
+      expect($('#5').prop('src')).toBe('http://example.com/page/movie.mp4');
+      // An SVG `<script>` has no URL property.
+      expect($('#6').prop('src')).toBe('icon.js');
+      expect($('#7').prop('src')).toBe('http://');
+
+      // In HTML mode, every element htmlparser2 builds counts as HTML.
+      const $htmlparser2 = load('<script src="app.js"></script>', {
+        baseURI: 'http://example.com/page/1',
+        xml: { xmlMode: false },
+      });
+
+      expect($htmlparser2('script').prop('src')).toBe(
+        'http://example.com/page/app.js',
+      );
+
+      // XML elements reflect no URLs; `img` resolves all the same.
+      const $xml = load('<script src="app.js"/><img src="image.png"/>', {
+        baseURI: 'http://example.com/page/1',
+        xml: true,
+      });
+
+      expect($xml('script').prop('src')).toBe('app.js');
+      expect($xml('img').prop('src')).toBe('http://example.com/page/image.png');
+
+      $('#1').prop('namespace', null);
+      expect($('#1').prop('src')).toBe('app.js');
+    });
+
     it('("outerHTML") : should render properly', () => {
       const outerHtml = '<div><a></a></div>';
       const $a = $(outerHtml);
@@ -953,6 +1026,52 @@ describe('$(...)', () => {
       });
     });
 
+    it.each([
+      ['data-foo_bar', 'foo_bar'],
+      ['data-a.b', 'a.b'],
+      ['data-foo--1', 'foo--1'],
+      ['data-Ä_b', 'Ä_b'],
+      ['data-foo-', 'foo-'],
+    ])('() : should read %s as the key %s', (attr, key) => {
+      const html = `<div ${attr}="v"></div>`;
+
+      expect(Object.keys(load(html)('div').data())).toStrictEqual([key]);
+      expect(load(html)('div').data(key)).toBe('v');
+    });
+
+    it('() : should keep the key of data-__proto__ as an own property', () => {
+      const html = `<div data-__proto__='{"admin":true}'></div>`;
+
+      expect(Object.entries(load(html)('div').data())).toStrictEqual([
+        ['__proto__', { admin: true }],
+      ]);
+
+      const $el = load(html)('div');
+
+      expect($el.data('__proto__')).toStrictEqual({ admin: true });
+      expect($el.data()).not.toHaveProperty('admin');
+    });
+
+    it('(key, value), (map) : should store the key __proto__ as an own property', () => {
+      const $ = load('<a></a><b></b>');
+      $('a').data('__proto__', { admin: false });
+      Object.seal($('a').data());
+      $('a').data('__proto__', { admin: true });
+      $('a, b').data($('a').data());
+
+      expect(Object.entries($('b').data())).toStrictEqual([
+        ['__proto__', { admin: true }],
+      ]);
+    });
+
+    it('(map) : should copy only enumerable keys next to the key __proto__', () => {
+      const $a = load('<a></a>')('a');
+      const key = Symbol('key');
+      $a.data(Object.defineProperty({ [key]: 1 }, '__proto__', { value: 2 }));
+
+      expect($a.data()).toStrictEqual({ [key]: 1 });
+    });
+
     it('(key, value) : should skip text nodes', () => {
       const $text = load(mixedText);
       const $body = $text($text('body')[0].children);
@@ -1115,6 +1234,50 @@ describe('$(...)', () => {
       const element = $('select#multi').val(['1', '3', '4']);
       expect(element.val()).toHaveLength(3);
     });
+    it('(values): on checkboxes should check the matching values', () => {
+      const $boxes = load(
+        '<input type="checkbox" value="1" checked>' +
+          '<input type="checkbox" value="2">' +
+          '<input type="checkbox" value="3">',
+      )('input');
+      $boxes.val(['2', '3']);
+      expect(
+        $boxes.map((_, el) => el.attribs['checked'] !== undefined).get(),
+      ).toStrictEqual([false, true, true]);
+      // The value attributes themselves are left alone.
+      expect($boxes.map((_, el) => el.attribs['value']).get()).toStrictEqual([
+        '1',
+        '2',
+        '3',
+      ]);
+    });
+    it('(values): on radios should check the matching value', () => {
+      const $radios = load(
+        '<input type="radio" name="r" value="a">' +
+          '<input type="radio" name="r" value="b" checked>',
+      )('input');
+      $radios.val(['a']);
+      expect(
+        $radios.map((_, el) => el.attribs['checked'] !== undefined).get(),
+      ).toStrictEqual([true, false]);
+    });
+    it('(values): on a valueless checkbox should match "on"', () => {
+      const $box = load('<input type="checkbox">')('input');
+      $box.val(['on']);
+      expect($box.attr('checked')).toBeDefined();
+      $box.val([]);
+      expect($box.attr('checked')).toBeUndefined();
+    });
+    it('(undefined): on an input should keep the value attribute', () => {
+      const $input = load('<input value="a">')('input');
+      $input.val(undefined as unknown as string);
+      expect($input.attr('value')).toBe('a');
+    });
+    it('(values): should treat an uppercase CHECKBOX type as the getter does', () => {
+      const $ = load('<form><input type="CHECKBOX" name="c" checked></form>');
+      $('input').val(['on']);
+      expect($('form').serialize()).toBe('c=on');
+    });
     it('(value): on select should match numbers against option values', () => {
       const $select = load(
         '<select><option value="1">a</option><option value="2">b</option></select>',
@@ -1217,6 +1380,21 @@ describe('$(...)', () => {
       expect(withClass('foo').hasClass('')).toBe(false);
       expect(withClass('foo bar').hasClass('')).toBe(false);
       expect(withClass('foo bar').removeClass('foo').hasClass('')).toBe(false);
+    });
+  });
+
+  describe('class separators', () => {
+    it.each(['\v', '\u{A0}'])('should not split a class name on %j', (ch) => {
+      expect(load(`<p class="a${ch}b"></p>`)('p').hasClass('b')).toBe(false);
+    });
+
+    it('should keep a non-breaking space at either end of a class name', () => {
+      const $p = load('<p class="\u{A0}a"></p><p></p>')('p');
+
+      $p.removeClass('a').addClass('b\u{A0}');
+
+      expect($p.eq(0).attr('class')).toBe('\u{A0}a b\u{A0}');
+      expect($p.eq(1).attr('class')).toBe('b\u{A0}');
     });
   });
 
