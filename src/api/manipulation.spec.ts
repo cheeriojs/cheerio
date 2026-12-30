@@ -1594,7 +1594,7 @@ describe('$(...)', () => {
       );
       const children = $('p').contents().toArray();
       expect(children[0].prev).toBeNull();
-      expect(children[children.length - 1].next).toBeNull();
+      expect(children.at(-1)?.next).toBeNull();
       for (const child of children) {
         expect(child.parent).toBe(p);
       }
@@ -2775,7 +2775,7 @@ describe('$(...)', () => {
 
     it('( undefined ) : should act as an accessor', () => {
       const $div = $('<div>test</div>');
-      expect(typeof $div.text(undefined as never)).toBe('string');
+      expect($div.text(undefined as never)).toBeTypeOf('string');
       expect($div.text()).toBe('test');
     });
 

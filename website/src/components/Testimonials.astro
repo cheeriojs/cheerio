@@ -71,9 +71,9 @@ const tweets: Tweet[] = [
 
 // Split tweets into 3 columns for masonry-like layout
 const columns: Tweet[][] = [[], [], []];
-tweets.forEach((tweet, i) => {
+for (const [i, tweet] of tweets.entries()) {
   columns[i % 3].push(tweet);
-});
+}
 ---
 
 <section class="relative bg-white py-24 dark:bg-slate-900">
