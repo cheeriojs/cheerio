@@ -301,8 +301,8 @@ describe('$(...)', () => {
         },
         {
           name: 'inside unquoted url() arguments, which have no comments',
-          style: 'background: URL(a/*; b: c); color: red',
-          expected: { background: 'URL(a/*; b: c)', color: 'red' },
+          style: 'background: URL(a]}/*; b: c); color: red',
+          expected: { background: 'URL(a]}/*; b: c)', color: 'red' },
         },
         {
           name: 'inside unquoted url() arguments with an escaped name',
@@ -349,9 +349,9 @@ describe('$(...)', () => {
           expected: { x: 'f(g(a); b: c)', color: 'red' },
         },
         {
-          name: 'inside braces',
-          style: '--x: { a: b; c: d }; color: red',
-          expected: { '--x': '{ a: b; c: d }', color: 'red' },
+          name: 'inside nested braces and brackets',
+          style: '--x: { [a: b; c: d]; e: f }; color: red',
+          expected: { '--x': '{ [a: b; c: d]; e: f }', color: 'red' },
         },
         {
           name: 'inside square brackets',
