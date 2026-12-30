@@ -377,9 +377,10 @@ describe('$(...)', () => {
     });
 
     it('(element), (selection) : should stop at any of the elements', () => {
-      const $li = $('li');
-      expect(names($li.first().nextUntil($li[2]))).toBe('orange');
-      expect($li.first().nextUntil($li.slice(1))).toHaveLength(0);
+      const $ = load(food);
+      const $ends = $('.pear, .sweetcorn');
+      expect(names($('.apple').nextUntil($ends[0]))).toBe('orange');
+      expect(names($('.apple, .carrot').nextUntil($ends))).toBe('orange');
     });
 
     it('(function) : should reset the index for each starting element', () => {
@@ -506,9 +507,10 @@ describe('$(...)', () => {
     });
 
     it('(element), (selection) : should stop at any of the elements', () => {
-      const $li = $('li');
-      expect(names($li.last().prevUntil($li[0]))).toBe('orange');
-      expect($li.last().prevUntil($li.slice(0, 2))).toHaveLength(0);
+      const $ = load(food);
+      const $ends = $('.apple, .carrot');
+      expect(names($('.pear').prevUntil($ends[0]))).toBe('orange');
+      expect(names($('.pear, .sweetcorn').prevUntil($ends))).toBe('orange');
     });
 
     it('(function) : should reset the index for each starting element', () => {
@@ -540,9 +542,10 @@ describe('$(...)', () => {
     });
 
     it('(cheerio) : test filtering with cheerio object', () => {
-      const $li = $('li');
-      const $firstTwo = $li.slice(0, 2);
-      expect(names($li.eq(0).siblings($firstTwo))).toBe('orange');
+      $ = load(food);
+      const $filter = $('.orange, .sweetcorn');
+      const $siblings = $('.apple, .carrot').siblings($filter);
+      expect(names($siblings)).toBe('orange sweetcorn');
     });
   });
 

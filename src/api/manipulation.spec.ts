@@ -492,8 +492,6 @@ describe('$(...)', () => {
         name: 'the first of several elements',
         wrapper: () => '<b></b><p></p>',
       },
-      { name: 'the returned markup', wrapper: () => () => '<b></b>' },
-      { name: 'the returned selection', wrapper: () => () => $('<b></b>') },
     ])('should wrap each element with $name', ({ wrapper }) => {
       $('.apple, .pear').wrap(wrapper());
 
@@ -622,16 +620,20 @@ describe('$(...)', () => {
       expect(removed.children('i').text()).toBe('onetwo');
     });
 
-    it('(fn) : should pass the index and element, and the element as `this`', () => {
+    it('(fn) : should wrap each element with the wrapper returned for it', () => {
       const $children = $fruits.children();
       const calls: unknown[] = [];
+      const wrappers = ['<b></b>', $('<i></i>'), ''];
 
       $children.wrap(function (...args) {
         calls.push([this, ...args]);
-        return '';
+        return wrappers[args[0]];
       });
 
       expect(calls).toStrictEqual($children.get().map((el, i) => [el, i, el]));
+      expect($fruits.html()).toBe(
+        '<b><li class="apple">Apple</li></b><i><li class="orange">Orange</li></i><li class="pear">Pear</li>',
+      );
     });
   });
 
@@ -694,16 +696,20 @@ describe('$(...)', () => {
       );
     });
 
-    it('(fn) : should pass the index and element, and the element as `this`', () => {
+    it('(fn) : should wrap the contents of each element with the wrapper returned for it', () => {
       const $children = $fruits.children();
       const calls: unknown[] = [];
+      const wrappers = ['<b></b>', $('<i></i>'), ''];
 
       $children.wrapInner(function (...args) {
         calls.push([this, ...args]);
-        return '<b></b>';
+        return wrappers[args[0]];
       });
 
       expect(calls).toStrictEqual($children.get().map((el, i) => [el, i, el]));
+      expect($fruits.html()).toBe(
+        '<li class="apple"><b>Apple</b></li><li class="orange"><i>Orange</i></li><li class="pear">Pear</li>',
+      );
     });
 
     it('(html) : should only worry about the first tag children', () => {
@@ -858,14 +864,6 @@ describe('$(...)', () => {
         name: 'several arguments',
         append: () => $fruits.append($('<b></b>')[0], null as never, '<i></i>'),
       },
-      {
-        name: 'the returned markup',
-        append: () => $fruits.append(() => '<b></b><i></i>'),
-      },
-      {
-        name: 'the returned selection',
-        append: () => $fruits.append(() => $('<b></b><i></i>')),
-      },
     ])('should add $name as last children', ({ append }) => {
       const before = $fruits.html();
 
@@ -900,17 +898,21 @@ describe('$(...)', () => {
       expect($apples[1]).toBe($originalApple[0]);
     });
 
-    it('(fn) : should pass the index and content, and the element as `this`', () => {
+    it('(fn) : should append the content returned for each element', () => {
       const $children = $fruits.children();
       const calls: unknown[] = [];
+      const added = ['<b></b>', $('<i></i>'), ''];
 
       $children.append(function (...args) {
         calls.push([this, ...args]);
-        return this;
+        return added[args[0]];
       });
 
       expect(calls).toStrictEqual(
         ['Apple', 'Orange', 'Pear'].map((html, i) => [$children[i], i, html]),
+      );
+      expect($fruits.html()).toBe(
+        '<li class="apple">Apple<b></b></li><li class="orange">Orange<i></i></li><li class="pear">Pear</li>',
       );
     });
 
@@ -939,7 +941,7 @@ describe('$(...)', () => {
       const before = $fruits.html();
       const pear = $('.pear');
 
-      $fruits.prepend('<b></b><i></i>', $('<u></u>').remove());
+      $fruits.prepend('<b></b>', $('<i></i><u></u>').remove().get());
       expect($fruits.html()).toBe(`<b></b><i></i><u></u>${before}`);
 
       $fruits.prepend(pear);
@@ -965,17 +967,21 @@ describe('$(...)', () => {
       expect($apples[1]).toBe($originalApple[0]);
     });
 
-    it('(fn) : should pass the index and content, and the element as `this`', () => {
+    it('(fn) : should prepend the content returned for each element', () => {
       const $children = $fruits.children();
       const calls: unknown[] = [];
+      const added = ['<b></b>', $('<i></i>'), ''];
 
       $children.prepend(function (...args) {
         calls.push([this, ...args]);
-        return this;
+        return added[args[0]];
       });
 
       expect(calls).toStrictEqual(
         ['Apple', 'Orange', 'Pear'].map((html, i) => [$children[i], i, html]),
+      );
+      expect($fruits.html()).toBe(
+        '<li class="apple"><b></b>Apple</li><li class="orange"><i></i>Orange</li><li class="pear">Pear</li>',
       );
     });
 
@@ -1066,13 +1072,11 @@ describe('$(...)', () => {
       }
     });
 
-    it('(Array) : should add all elements in the array as next sibling', () => {
-      const more = $(
-        '<li class="plum">Plum</li><li class="grape">Grape</li>',
-      ).get();
-      $('.apple').after(more);
-      expect($fruits.children().eq(1).hasClass('plum')).toBe(true);
-      expect($fruits.children().eq(2).hasClass('grape')).toBe(true);
+    it('(Array, html) : should add all elements as next siblings', () => {
+      $('.apple').after($('<b></b><i></i>').get(), '<u></u>');
+      expect($fruits.html()).toBe(
+        '<li class="apple">Apple</li><b></b><i></i><u></u><li class="orange">Orange</li><li class="pear">Pear</li>',
+      );
     });
 
     it('(existing Node) : should update original direct siblings', () => {
@@ -1245,13 +1249,11 @@ describe('$(...)', () => {
       expect($plum.next()).toHaveLength(0);
     });
 
-    it('(Array) : should add all elements in the array as previous sibling', () => {
-      const more = $(
-        '<li class="plum">Plum</li><li class="grape">Grape</li>',
-      ).get();
-      $('.apple').before(more);
-      expect($fruits.children().eq(0).hasClass('plum')).toBe(true);
-      expect($fruits.children().eq(1).hasClass('grape')).toBe(true);
+    it('(Array, html) : should add all elements as previous siblings', () => {
+      $('.orange').before($('<b></b><i></i>').get(), '<u></u>');
+      expect($fruits.html()).toBe(
+        '<li class="apple">Apple</li><b></b><i></i><u></u><li class="orange">Orange</li><li class="pear">Pear</li>',
+      );
     });
 
     it('(fn) : should pass the index and content, and the element as `this`', () => {
@@ -1380,14 +1382,6 @@ describe('$(...)', () => {
         name: 'markup',
         replace: () => $('.orange').replaceWith('<b></b><i></i>'),
       },
-      {
-        name: 'the returned markup',
-        replace: () => $('.orange').replaceWith(() => '<b></b><i></i>'),
-      },
-      {
-        name: 'the returned selection',
-        replace: () => $('.orange').replaceWith(() => $('<b></b><i></i>')),
-      },
     ])('should replace the element with $name', ({ replace }) => {
       const [orange] = replace();
 
@@ -1430,16 +1424,18 @@ describe('$(...)', () => {
       expect($.html($src)).toBe('<b>a b c d</b>');
     });
 
-    it('(fn) : should pass the index and element, and the element as `this`', () => {
+    it('(fn) : should replace each element with the content returned for it', () => {
       const $children = $fruits.children();
       const calls: unknown[] = [];
+      const replacements = ['<b></b>', $('<i></i>'), ''];
 
       $children.replaceWith(function (...args) {
         calls.push([this, ...args]);
-        return '<b></b>';
+        return replacements[args[0]];
       });
 
       expect(calls).toStrictEqual($children.get().map((el, i) => [el, i, el]));
+      expect($fruits.html()).toBe('<b></b><i></i>');
     });
 
     it('($(...)) : should remove from root element', () => {

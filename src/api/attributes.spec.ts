@@ -247,10 +247,11 @@ describe('$(...)', () => {
       },
     );
 
-    it('(key) : should get the value of names that only contain a boolean one', () => {
+    it('(key) : should get and remove names that only contain a boolean one', () => {
       const $el = $('<a data-checked="yes" checkedby="me"></a>');
       expect($el.attr('data-checked')).toBe('yes');
       expect($el.attr('checkedby')).toBe('me');
+      expect($el.removeAttr('data-checked checkedby').attr()).toEqual({});
     });
 
     it('(map) : should remove attributes with null values', () => {
@@ -1266,7 +1267,9 @@ describe('$(...)', () => {
     );
 
     it('(class) : should skip text nodes', () => {
-      expect($(mixedText).toggleClass('x').last().attr('class')).toBe('x');
+      expect($.html($(mixedText).toggleClass('x'))).toBe(
+        '<a class="x">1</a>TEXT<b class="x">2</b>',
+      );
     });
 
     it('(class true) : should add only one instance of class', () => {
