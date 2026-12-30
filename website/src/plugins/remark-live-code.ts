@@ -1,7 +1,7 @@
 import type { Code, Parent, Root } from 'mdast';
 import { visit } from 'unist-util-visit';
 
-const whitespaceRe = /\s+/;
+const whitespaceRe = /\s+/u;
 
 interface MdxJsxAttribute {
   type: 'mdxJsxAttribute';
