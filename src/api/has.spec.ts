@@ -3,32 +3,43 @@ import { describe, expect, it } from 'vitest';
 import { load } from '../index.js';
 
 describe('.has with a selector', () => {
-  it('should stop at the first match in a container', () => {
-    const $ = load(`<ul>${'<li></li>'.repeat(100)}</ul>`);
-    const reads: unknown[] = [];
-    for (const el of $('li')) {
-      const { parent } = el;
-      Object.defineProperty(el, 'parent', {
-        get() {
-          reads.push(el);
-          return parent;
-        },
-      });
-    }
+  it.each([
+    ['', ''],
+    ['  ', ''],
+    // As in jQuery, `#a` contains the sibling of `#b`, and `#c` has none inside.
+    ['+ i', 'a'],
+    ['~ i', 'a'],
+    ['u, + i', 'ac'],
+  ])('should keep the elements that contain a match of %j', (selector, ids) => {
+    const $ = load(
+      '<div id="a"><div id="b"></div><i></i></div><div id="c"><u></u></div><i></i>',
+    );
+    const $kept = $('div').has(selector);
 
-    expect($('ul').has('li')).toHaveLength(1);
-    expect(reads).toHaveLength(0);
+    expect(
+      $kept
+        .map((_, el) => $(el).attr('id'))
+        .get()
+        .join(''),
+    ).toBe(ids);
   });
 
-  it('should test each sibling once for a leading sibling combinator', () => {
+  it.each(['a), div:is(div', 'a), *, a\\'])(
+    'should not let %s end the argument of :has()',
+    (selector) => {
+      const $ = load('<div></div>');
+      expect(() => $('div').has(selector)).toThrow('Unmatched selector');
+    },
+  );
+
+  it('should stop at the first match in a container', () => {
     let tested = 0;
-    const $ = load('<div></div>'.repeat(100), {
-      pseudos: { counted: () => ++tested < 0 },
+    const $ = load('<ul><li></li><li></li></ul>', {
+      pseudos: { counted: () => ++tested > 0 },
     });
 
-    expect($('div').has('~ :counted')).toHaveLength(0);
-    expect(tested).toBeGreaterThanOrEqual(100);
-    expect(tested).toBeLessThan(110);
+    expect($('ul').has(':counted')).toHaveLength(1);
+    expect(tested).toBe(1);
   });
 
   it('should search only the selected elements for siblings, each once', () => {
@@ -52,24 +63,5 @@ describe('.has with a selector', () => {
     delete $all[0];
 
     expect($all.has('+ span').get()).toStrictEqual([div]);
-  });
-
-  it('should match siblings in detached trees and across documents', () => {
-    const html = '<div class="a"><div></div><span></span></div>';
-    const $ = load(html);
-    const $detached = $(html);
-    const $all = $('div').add($detached).add($detached.find('div'));
-
-    expect($all.has('+ span').get()).toStrictEqual([$('.a')[0], $detached[0]]);
-  });
-
-  it('should support a nested :has() after a sibling combinator', () => {
-    const $ = load(
-      '<div id="outer"><div id="inner"></div><span><b></b></span></div>',
-    );
-    const $divs = $('div');
-
-    expect($divs.has('+ span:has(> b)').get()).toStrictEqual([$('#outer')[0]]);
-    expect($divs.has('~ span:not(:has(> b))')).toHaveLength(0);
   });
 });

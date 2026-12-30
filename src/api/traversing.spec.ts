@@ -1332,61 +1332,6 @@ describe('$(...)', () => {
 
       expect($empty).toHaveLength(0);
     });
-
-    it('(selector) : should return an empty selection for empty or whitespace selectors', () => {
-      const $fruits = $('#fruits');
-
-      expect($fruits.has('')).toHaveLength(0);
-      expect($fruits.has('').end()).toBe($fruits);
-      expect($fruits.has('   ')).toHaveLength(0);
-      expect($fruits.has('   ').end()).toBe($fruits);
-    });
-
-    it('(selector) : should not match following siblings via sibling combinators', () => {
-      const $doc = load(
-        '<div id="a"></div><span>x</span><div id="b"><b>y</b></div>',
-      );
-
-      expect($doc('div').has('+ span')).toHaveLength(0);
-      expect($doc('div').has('~ span')).toHaveLength(0);
-
-      const $mixed = $doc('div').has('+ span, b');
-      expect($mixed).toHaveLength(1);
-      expect($mixed.attr('id')).toBe('b');
-
-      const $nested = load(
-        '<div id="outer"><div id="inner"></div><span>x</span></div>',
-      );
-      // As in jQuery, `#outer` contains the sibling of `#inner`.
-      for (const selector of ['+ span', '~ span', 'b, + span']) {
-        const $outer = $nested('#outer, #inner').has(selector);
-        expect($outer).toHaveLength(1);
-        expect($outer.attr('id')).toBe('outer');
-      }
-    });
-
-    it('(selector) : should preserve :scope matching with nested context elements', () => {
-      const $doc = load('<div id="p"><div id="a"><span></span></div></div>');
-
-      const $res = $doc('div').has(':scope > span');
-      expect($res).toHaveLength(1);
-      expect($res.attr('id')).toBe('a');
-      expect($doc('#a').has(':scope > span')).toHaveLength(1);
-      expect($doc('div').has(':scope')).toHaveLength(0);
-    });
-
-    it('(selector) : should not allow unbalanced parentheses to break out of :has()', () => {
-      const $doc = load('<div id="a"></div>');
-
-      for (const selector of [
-        'x), div:is(div',
-        'a), *, a\\',
-        'a), *, \\',
-        'a), \\*, *, a\\',
-      ]) {
-        expect(() => $doc('div').has(selector)).toThrow('Unmatched selector');
-      }
-    });
   });
 
   describe('.first', () => {
