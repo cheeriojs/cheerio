@@ -84,7 +84,7 @@ console.log(JSON.stringify($('li').text()));
 console.log(JSON.stringify($('li').text().trim()));
 ```
 
-Note that `.prop('innerText')` does *not* help here — it skips `<script>` and
+Note that `.prop('innerText')` does _not_ help here — it skips `<script>` and
 `<style>` content, but it preserves whitespace just like `text()` does.
 
 ## `text()` on many elements runs them together
@@ -97,7 +97,11 @@ selection when you want them separately:
 const $ = cheerio.load('<ul><li>One</li><li>Two</li><li>Three</li></ul>');
 
 console.log($('li').text()); // 'OneTwoThree'
-console.log($('li').map((i, el) => $(el).text()).get());
+console.log(
+  $('li')
+    .map((i, el) => $(el).text())
+    .get(),
+);
 ```
 
 ## `$.html()` gives me `<html><head></head><body>…`
@@ -124,7 +128,7 @@ changes.
 ## Selectors that work in the browser fail here
 
 Cheerio supports jQuery's positional extensions (`:first`, `:last`, `:eq(n)`),
-which are *not* valid CSS. The reverse also holds: pseudo-classes that depend on
+which are _not_ valid CSS. The reverse also holds: pseudo-classes that depend on
 rendering or user state mean nothing in a document that is never rendered — but
 they don't all fail the same way, which matters when you're debugging.
 
