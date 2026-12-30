@@ -7,6 +7,7 @@
 import * as select from 'cheerio-select';
 import { parse, SelectorType } from 'css-what';
 import { type AnyNode, Document } from 'domhandler';
+import { removeSubsets } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
 
@@ -70,12 +71,7 @@ function findContaining(
   // A match counts only inside a selected element, so the search starts at the
   // selected elements that no other one contains. They go into a document, as
   // cheerio-select compares all roots of a list with each other.
-  const outermost = [...scope].filter((node): node is AnyNode => {
-    if (node === undefined) return false; // A hole in the selection.
-    let { parent } = node;
-    while (parent && !scope.has(parent)) ({ parent } = parent);
-    return !parent;
-  });
+  const outermost = removeSubsets(context.filter(Boolean)); // Without holes.
 
   const matches = select.select(selector, [new Document(outermost)], {
     ...selection.options,
