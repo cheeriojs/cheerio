@@ -63,30 +63,60 @@ function getFormControls(form: Element): Element[] {
 }
 
 /**
- * Check if a disabled fieldset disables a control, which `:enabled` does not
- * look at. Controls inside the fieldset's first legend child stay enabled.
+ * Create a check for controls that a disabled fieldset disables, which
+ * `:enabled` does not look at. Controls inside the fieldset's first legend child
+ * stay enabled. Results for ancestors are cached, so that checking many
+ * controls visits each ancestor only once.
  *
  * @private
- * @param control - The control.
- * @returns Whether a fieldset ancestor disables the control.
+ * @returns A function that checks if a fieldset ancestor disables a node.
  * @see {@link https://html.spec.whatwg.org/multipage/form-elements.html#concept-fieldset-disabled}
  */
-function isInDisabledFieldset(control: AnyNode): boolean {
-  let child = control;
-  for (let { parent } = child; parent; { parent } = child) {
+function createDisabledFieldsetCheck(): (node: AnyNode) => boolean {
+  const disabledAncestors = new Map<AnyNode, boolean>();
+  const firstLegends = new Map<Element, AnyNode | undefined>();
+
+  function isDisablingParent(parent: AnyNode, child: AnyNode): boolean {
     if (
-      isTag(parent) &&
-      parent.name === 'fieldset' &&
-      parent.attribs['disabled'] !== undefined &&
-      isHtmlElement(parent) &&
-      child !==
-        parent.children.find((node) => isTag(node) && node.name === 'legend')
+      !isTag(parent) ||
+      parent.name !== 'fieldset' ||
+      parent.attribs['disabled'] === undefined ||
+      !isHtmlElement(parent)
     ) {
-      return true;
+      return false;
     }
-    child = parent;
+    if (!firstLegends.has(parent)) {
+      firstLegends.set(
+        parent,
+        parent.children.find(
+          (node) =>
+            isTag(node) && node.name === 'legend' && isHtmlElement(node),
+        ),
+      );
+    }
+    return child !== firstLegends.get(parent);
   }
-  return false;
+
+  return (control) => {
+    const visited: AnyNode[] = [];
+    let isDisabled = false;
+    let child = control;
+    for (let { parent } = child; parent; { parent } = child) {
+      if (isDisablingParent(parent, child)) {
+        isDisabled = true;
+        break;
+      }
+      const cached = disabledAncestors.get(parent);
+      if (cached !== undefined) {
+        isDisabled = cached;
+        break;
+      }
+      visited.push(parent);
+      child = parent;
+    }
+    for (const node of visited) disabledAncestors.set(node, isDisabled);
+    return isDisabled;
+  };
 }
 
 /**
@@ -139,6 +169,7 @@ export function serializeArray<T extends AnyNode>(
   name: string;
   value: string;
 }[] {
+  const isInDisabledFieldset = createDisabledFieldsetCheck();
   // Resolve all form elements from either forms or collections of form elements
   return this.map((_, elem) => {
     if (isTag(elem) && elem.name === 'form') {

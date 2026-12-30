@@ -149,6 +149,19 @@ describe('$(...)', () => {
       expect($('form').serialize()).toBe('first-legend=1&enabled=5');
     });
 
+    it('() : should only exempt an HTML legend from a disabled fieldset', () => {
+      const $ = cheerio.load(`<form><fieldset disabled>
+        <legend><input name="html" value="1"></legend>
+        <svg><legend><foreignObject><input name="svg" value="2"></foreignObject></legend></svg>
+      </fieldset></form>`);
+      const $svgLegend = $('svg > legend');
+      expect($svgLegend).toHaveLength(1);
+      $('fieldset').prepend($svgLegend);
+      expect($('form').serializeArray()).toStrictEqual([
+        { name: 'html', value: '1' },
+      ]);
+    });
+
     it('() : should get controls in a disabled fieldset in XML', () => {
       const $ = cheerio.load(
         '<form><fieldset disabled=""><input name="a" value="1"/></fieldset></form>',
