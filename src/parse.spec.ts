@@ -283,7 +283,7 @@ describe('parse', () => {
       expect(childNodes[2].lastChild).toBeNull();
     });
 
-    it('Should parse less than or equal sign sign', () => {
+    it('should parse less than or equal sign sign', () => {
       const root = parse('<i>A</i><=<i>B</i>', defaultOpts, false, null);
       const { childNodes } = root;
 
@@ -300,7 +300,7 @@ describe('parse', () => {
       );
     });
 
-    it('Should ignore unclosed CDATA', () => {
+    it('should ignore unclosed CDATA', () => {
       const root = parse(
         '<a></a><script>foo //<![CDATA[ bar</script><b></b>',
         defaultOpts,
@@ -318,7 +318,7 @@ describe('parse', () => {
       expect(childNodes[2].tagName).toBe('b');
     });
 
-    it('Should add <head> to documents', () => {
+    it('should add <head> to documents', () => {
       const root = parse('<html></html>', defaultOpts, true, null);
       const childNodes = root.childNodes as Element[];
 
@@ -326,7 +326,7 @@ describe('parse', () => {
       expect(childNodes[0].childNodes[0]).toHaveProperty('tagName', 'head');
     });
 
-    it('Should implicitly create <tr> around <td>', () => {
+    it('should implicitly create <tr> around <td>', () => {
       const root = parse(
         '<table><td>bar</td></tr></table>',
         defaultOpts,
@@ -346,7 +346,7 @@ describe('parse', () => {
       expect(td.childNodes[0]).toHaveProperty('data', 'bar');
     });
 
-    it('Should parse custom tag <line>', () => {
+    it('should parse custom tag <line>', () => {
       const root = parse('<line>test</line>', defaultOpts, false, null);
       const childNodes = root.childNodes as Element[];
 
@@ -355,7 +355,7 @@ describe('parse', () => {
       expect(childNodes[0].childNodes[0]).toHaveProperty('data', 'test');
     });
 
-    it('Should properly parse misnested table tags', () => {
+    it('should properly parse misnested table tags', () => {
       const root = parse(
         '<tr><td>i1</td></tr><tr><td>i2</td></td></tr><tr><td>i3</td></td></tr>',
         defaultOpts,
@@ -377,7 +377,7 @@ describe('parse', () => {
       }
     });
 
-    it('Should correctly parse data url attributes', () => {
+    it('should correctly parse data url attributes', () => {
       const html =
         '<div style=\'font-family:"butcherman-caps"; src:url(data:font/opentype;base64,AAEA...);\'></div>';
       const expectedAttr =
@@ -388,21 +388,21 @@ describe('parse', () => {
       expect(childNodes[0].attribs).toHaveProperty('style', expectedAttr);
     });
 
-    it('Should treat <xmp> tag content as text', () => {
+    it('should treat <xmp> tag content as text', () => {
       const root = parse('<xmp><h2></xmp>', defaultOpts, false, null);
       const childNodes = root.childNodes as Element[];
 
       expect(childNodes[0].childNodes[0]).toHaveProperty('data', '<h2>');
     });
 
-    it('Should correctly parse malformed numbered entities', () => {
+    it('should correctly parse malformed numbered entities', () => {
       const root = parse('<p>z&#</p>', defaultOpts, false, null);
       const childNodes = root.childNodes as Element[];
 
       expect(childNodes[0].childNodes[0]).toHaveProperty('data', 'z&#');
     });
 
-    it('Should correctly parse mismatched headings', () => {
+    it('should correctly parse mismatched headings', () => {
       const root = parse('<h2>Test</h3><div></div>', defaultOpts, false, null);
       const { childNodes } = root;
 
@@ -411,7 +411,7 @@ describe('parse', () => {
       expect(childNodes[1]).toHaveProperty('tagName', 'div');
     });
 
-    it('Should correctly parse tricky <pre> content', () => {
+    it('should correctly parse tricky <pre> content', () => {
       const root = parse(
         '<pre>\nA <- factor(A, levels = c("c","a","b"))\n</pre>',
         defaultOpts,
@@ -437,7 +437,7 @@ describe('parse', () => {
       );
       const location = root.children[0].sourceCodeLocation;
 
-      expect(typeof location).toBe('object');
+      expect(location).toBeTypeOf('object');
       expect(location?.endOffset).toBe(12);
     });
   });

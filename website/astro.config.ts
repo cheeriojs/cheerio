@@ -18,9 +18,9 @@ import { remarkPageTitle } from './src/plugins/remark-page-title.ts';
  * The live editors install cheerio from npm. Pin them to the version this site
  * documents, so the examples can't drift from the docs when a new release ships.
  */
-const cheerioVersion = JSON.parse(
+const { version: cheerioVersion } = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
-).version;
+) as { version: string };
 
 export default defineConfig({
   site: 'https://cheerio.js.org',

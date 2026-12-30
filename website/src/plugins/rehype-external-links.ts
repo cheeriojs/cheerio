@@ -2,13 +2,11 @@ import type { Element, Root } from 'hast';
 import { visit } from 'unist-util-visit';
 
 function visitExternalLink(node: Element): void {
-  if (
-    !(
-      node.tagName === 'a' &&
-      node.properties?.href &&
-      typeof node.properties.href === 'string'
-    )
-  ) {
+  if (!(
+    node.tagName === 'a' &&
+    node.properties?.href &&
+    typeof node.properties.href === 'string'
+  )) {
     return;
   }
 

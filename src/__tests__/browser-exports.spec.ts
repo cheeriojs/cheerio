@@ -15,7 +15,7 @@ const pkg = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
 ) as PackageJson;
 
-const esmBuild = /^\.\/dist\/esm\//;
+const esmBuild = /^\.\/dist\/esm\//u;
 
 /**
  * Resolves an `exports` value the way Node and bundlers do: the first key
@@ -64,4 +64,17 @@ describe.each([
     expect(resolve(value, ['browser', 'require'])).toBe(pkg.browser);
     expect(resolve(value, ['import'])).not.toBe(pkg.browser);
   });
+
+  it.each(['import', 'require'])(
+    'resolves React Native %s of . to the browser build and its types',
+    (mode) => {
+      const value = exportsMap['.'];
+
+      for (const field of ['default', 'types']) {
+        expect(resolve(value, ['react-native', mode, field])).toBe(
+          resolve(value, ['browser', mode, field]),
+        );
+      }
+    },
+  );
 });
