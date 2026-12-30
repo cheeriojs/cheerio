@@ -28,11 +28,9 @@ describe('$.extract', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    expectTypeOf($root.extract({ foo: 'bar' })).toEqualTypeOf<{
-      foo: string | undefined;
-    }>();
-    const simpleExtract = $root.extract({ foo: 'bar' });
-    expect(simpleExtract).toStrictEqual({ foo: undefined });
+    const result = $root.extract({ foo: 'bar' });
+    expectTypeOf(result).toEqualTypeOf<{ foo: string | undefined }>();
+    expect(result).toStrictEqual({ foo: undefined });
   });
 
   it('should keep `__proto__` as an own result key', () => {
@@ -81,36 +79,21 @@ describe('$.extract', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    expectTypeOf(
-      $root.extract({
-        red: { selector: '.red' },
-        sel: { selector: '.sel' },
-      }),
-    ).toEqualTypeOf<RedSelObject>();
-    expect(
-      $root.extract({
-        red: { selector: '.red' },
-        sel: { selector: '.sel' },
-      }),
-    ).toStrictEqual({ red: 'Four', sel: 'Three' });
+    const result = $root.extract({
+      red: { selector: '.red' },
+      sel: { selector: '.sel' },
+    });
+    expectTypeOf(result).toEqualTypeOf<RedSelObject>();
+    expect(result).toStrictEqual({ red: 'Four', sel: 'Three' });
   });
 
   it('should extract multiple values for selectors', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    expectTypeOf(
-      $root.extract({
-        red: ['.red'],
-        sel: ['.sel'],
-      }),
-    ).toEqualTypeOf<{ red: string[]; sel: string[] }>();
-    const multipleExtract = $root.extract({
-      red: ['.red'],
-      sel: ['.sel'],
-    });
-    expectTypeOf(multipleExtract).toEqualTypeOf<RedSelMultipleObject>();
-    expect(multipleExtract).toStrictEqual({
+    const result = $root.extract({ red: ['.red'], sel: ['.sel'] });
+    expectTypeOf(result).toEqualTypeOf<RedSelMultipleObject>();
+    expect(result).toStrictEqual({
       red: ['Four', 'Five', 'Nine'],
       sel: ['Three', 'Nine', 'Eleven'],
     });
@@ -120,34 +103,26 @@ describe('$.extract', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    expectTypeOf(
-      $root.extract({
-        red: { selector: '.red', value: 'outerHTML' },
-        sel: { selector: '.sel', value: 'tagName' },
-      }),
-    ).toEqualTypeOf<RedSelObject>();
-    expect(
-      $root.extract({
-        red: { selector: '.red', value: 'outerHTML' },
-        sel: { selector: '.sel', value: 'tagName' },
-      }),
-    ).toStrictEqual({ red: '<li class="red">Four</li>', sel: 'LI' });
+    const result = $root.extract({
+      red: { selector: '.red', value: 'outerHTML' },
+      sel: { selector: '.sel', value: 'tagName' },
+    });
+    expectTypeOf(result).toEqualTypeOf<RedSelObject>();
+    expect(result).toStrictEqual({
+      red: '<li class="red">Four</li>',
+      sel: 'LI',
+    });
   });
 
   it('should extract multiple custom properties for selectors', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    expectTypeOf(
-      $root.extract({
-        red: [{ selector: '.red', value: 'outerHTML' }],
-      }),
-    ).toEqualTypeOf<{ red: string[] }>();
-    expect(
-      $root.extract({
-        red: [{ selector: '.red', value: 'outerHTML' }],
-      }),
-    ).toStrictEqual({
+    const result = $root.extract({
+      red: [{ selector: '.red', value: 'outerHTML' }],
+    });
+    expectTypeOf(result).toEqualTypeOf<{ red: string[] }>();
+    expect(result).toStrictEqual({
       red: [
         '<li class="red">Four</li>',
         '<li class="red">Five</li>',
@@ -160,70 +135,44 @@ describe('$.extract', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    expectTypeOf(
-      $root.extract({
-        red: {
-          selector: '.red',
-          value: (el, key) => `${key}=${$(el).text()}`,
-        },
-      }),
-    ).toEqualTypeOf<{ red: string | undefined }>();
-    expect(
-      $root.extract({
-        red: {
-          selector: '.red',
-          value: (el, key) => `${key}=${$(el).text()}`,
-        },
-      }),
-    ).toStrictEqual({ red: 'red=Four' });
+    const result = $root.extract({
+      red: {
+        selector: '.red',
+        value: (el, key) => `${key}=${$(el).text()}`,
+      },
+    });
+    expectTypeOf(result).toEqualTypeOf<{ red: string | undefined }>();
+    expect(result).toStrictEqual({ red: 'red=Four' });
   });
 
   it('should correctly type check custom extraction functions returning non-string values', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    expectTypeOf(
-      $root.extract({
-        red: {
-          selector: '.red',
-          value: (el) => $(el).text().length,
-        },
-      }),
-    ).toEqualTypeOf<{ red: number | undefined }>();
-    expect(
-      $root.extract({
-        red: {
-          selector: '.red',
-          value: (el) => $(el).text().length,
-        },
-      }),
-    ).toStrictEqual({ red: 4 });
+    const result = $root.extract({
+      red: {
+        selector: '.red',
+        value: (el) => $(el).text().length,
+      },
+    });
+    expectTypeOf(result).toEqualTypeOf<{ red: number | undefined }>();
+    expect(result).toStrictEqual({ red: 4 });
   });
 
   it('should extract multiple values using custom extraction functions', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    expectTypeOf(
-      $root.extract({
-        red: [
-          {
-            selector: '.red',
-            value: (el, key) => `${key}=${$(el).text()}`,
-          },
-        ],
-      }),
-    ).toEqualTypeOf<{ red: string[] }>();
-    expect(
-      $root.extract({
-        red: [
-          {
-            selector: '.red',
-            value: (el, key) => `${key}=${$(el).text()}`,
-          },
-        ],
-      }),
-    ).toStrictEqual({ red: ['red=Four', 'red=Five', 'red=Nine'] });
+    const result = $root.extract({
+      red: [
+        {
+          selector: '.red',
+          value: (el, key) => `${key}=${$(el).text()}`,
+        },
+      ],
+    });
+    expectTypeOf(result).toEqualTypeOf<{ red: string[] }>();
+    expect(result).toStrictEqual({ red: ['red=Four', 'red=Five', 'red=Nine'] });
   });
 
   it('should preserve arrays returned by custom extraction functions', () => {
@@ -261,32 +210,16 @@ describe('$.extract', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    expectTypeOf(
-      $root.extract({
-        section: {
-          selector: 'ul:nth(1)',
-          value: {
-            red: '.red',
-            sel: '.blue',
-          },
-        },
-      }),
-    ).toEqualTypeOf<{
-      section: { red: string | undefined; sel: string | undefined } | undefined;
-    }>();
-    const subExtractObject = $root.extract({
+    const result = $root.extract({
       section: {
         selector: 'ul:nth(1)',
-        value: {
-          red: '.red',
-          sel: '.blue',
-        },
+        value: { red: '.red', sel: '.blue' },
       },
     });
-    expectTypeOf(subExtractObject).toEqualTypeOf<{
+    expectTypeOf(result).toEqualTypeOf<{
       section: RedSelObject | undefined;
     }>();
-    expect(subExtractObject).toStrictEqual({
+    expect(result).toStrictEqual({
       section: {
         red: 'Five',
         sel: 'Seven',
@@ -298,34 +231,21 @@ describe('$.extract', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
-    expectTypeOf(
-      $root.extract({
-        section: {
-          selector: 'ul:nth(1)',
-          value: {
-            red: {
-              selector: '.red',
-              value: (el) => $(el).text().length,
-            },
+    const result = $root.extract({
+      section: {
+        selector: 'ul:nth(1)',
+        value: {
+          red: {
+            selector: '.red',
+            value: (el) => $(el).text().length,
           },
         },
-      }),
-    ).toEqualTypeOf<{
+      },
+    });
+    expectTypeOf(result).toEqualTypeOf<{
       section: { red: number | undefined } | undefined;
     }>();
-    expect(
-      $root.extract({
-        section: {
-          selector: 'ul:nth(1)',
-          value: {
-            red: {
-              selector: '.red',
-              value: (el) => $(el).text().length,
-            },
-          },
-        },
-      }),
-    ).toStrictEqual({
+    expect(result).toStrictEqual({
       section: {
         red: 4,
       },
