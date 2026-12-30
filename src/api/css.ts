@@ -250,6 +250,9 @@ const rCssRun = new RegExp(
 /** What can hide a semicolon: quotes, escapes, comments, and parentheses. */
 const rHidesSemicolon = /["'\\]|\/\*|\([^();]*[;(]/;
 
+/** The name of a custom property, which can have comments before it. */
+const rCustomProperty = /(?:^|\*\/\s*)--/;
+
 /**
  * Split a `style` attribute into declarations at the semicolons outside
  * strings, comments and parentheses.
@@ -312,10 +315,10 @@ function parse(
 
   for (const str of splitDeclarations(styles)) {
     const n = str.indexOf(':');
-    // If there is no :, add to the previous item's value
+    // If there is no :, add to the previous item's value, unless that is blank
     if (n === -1) {
       const trimmed = str.trimEnd();
-      if (trimmed.length > 0 && key !== undefined) {
+      if (trimmed.length > 0 && key !== undefined && obj[key] !== '') {
         obj[key] += `;${trimmed}`;
       }
       continue;
@@ -324,7 +327,7 @@ function parse(
     const name = str.slice(0, n).trim();
     const value = str.slice(n + 1).trim();
     // Only a custom property can have a blank value. Browsers ignore the rest.
-    if (name === '' || (value === '' && !name.startsWith('--'))) {
+    if (name === '' || (value === '' && !rCustomProperty.test(name))) {
       key = undefined;
       continue;
     }

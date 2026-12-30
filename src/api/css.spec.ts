@@ -160,6 +160,18 @@ describe('$(...)', () => {
       );
     });
 
+    it('(prop): should keep a blank custom property after a comment', () => {
+      const el = cheerio('<li style="/*note*/--a: ;color:red">');
+      expect(el.css('top', '0').attr('style')).toBe(
+        '/*note*/--a: ; color: red; top: 0;',
+      );
+    });
+
+    it('(prop): should not add to a blank custom property', () => {
+      const el = cheerio('<li style="--a:;foo;color:red">');
+      expect(el.css()).toStrictEqual({ '--a': '', color: 'red' });
+    });
+
     it('(prop): should return undefined for unmatched elements', () => {
       const $ = load('<li style="color:;position:absolute;">');
       expect($('ul').css('background-image')).toBeUndefined();
