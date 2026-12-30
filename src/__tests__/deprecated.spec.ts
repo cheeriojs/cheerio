@@ -13,7 +13,7 @@ describe('deprecated APIs', () => {
       // #1674 - merge, wont accept Cheerio object
       it('should be a able merge array and cheerio object', () => {
         const ret = cheerio.merge<unknown>(cheerio(), ['elem1', 'elem2']);
-        expect(typeof ret).toBe('object');
+        expect(ret).toBeTypeOf('object');
         expect(ret).toHaveLength(2);
       });
     });
@@ -27,7 +27,7 @@ describe('deprecated APIs', () => {
     });
   });
 
-  describe('Cheerio function', () => {
+  describe('cheerio function', () => {
     it('.load', () => {
       const $1 = cheerio.load(fruits);
       const $2 = $1.load('<div><p>Some <a>text</a>.</p></div>');

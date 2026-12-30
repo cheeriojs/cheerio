@@ -15,8 +15,8 @@ import { isHtmlElement } from '../constants.js';
  */
 const submittableTags = new Set(['input', 'select', 'textarea', 'keygen']);
 const submittableSelector = [...submittableTags].join(',');
-const r20 = /%20/g;
-const rCRLF = /\r\n|[\r\n]/g;
+const r20 = /%20/gu;
+const rCRLF = /\r\n|[\r\n]/gu;
 
 /**
  * Check whether a node is an HTML `<template>`. Its contents are a tree of their
@@ -67,6 +67,7 @@ function getFormControls(
  * @param controls - Has the selected forms as keys, and receives their controls.
  * @param ids - The IDs of the selected forms.
  */
+// oxlint-disable-next-line max-statements -- One walk over the document whose steps share all of this state.
 function findControls(
   form: Element,
   controls: Map<Element, Element[] | undefined>,

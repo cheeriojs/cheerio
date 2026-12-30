@@ -363,7 +363,7 @@ function uniqueSplice(
     prev.next = newElems[0] ?? next;
   }
   if (next) {
-    next.prev = newElems[newElems.length - 1] ?? prev;
+    next.prev = newElems.at(-1) ?? prev;
   }
   return array.splice(spliceIdx, spliceCount, ...newElems);
 }

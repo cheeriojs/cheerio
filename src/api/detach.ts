@@ -10,6 +10,7 @@ import { type AnyNode, Document, type ParentNode } from 'domhandler';
  * @param index - Insertion index in `parent`'s children.
  * @returns The insertion index once the nodes have left `parent`.
  */
+// oxlint-disable-next-line max-statements -- One pass over the nodes and a cleanup that share their counters.
 export function detach(
   nodes: ArrayLike<AnyNode>,
   parent?: ParentNode,
