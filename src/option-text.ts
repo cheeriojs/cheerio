@@ -49,5 +49,7 @@ export function getOptionText(option: Element): string {
       }
     }
   }
-  return text.replace(/[\t\n\f\r ]{2,}|[\t\n\f\r]/g, ' ').replace(/^ | $/g, '');
+  return text
+    .replace(/[\t\n\f\r ]{2,}|[\t\n\f\r]/gu, ' ')
+    .replace(/^ | $/gu, '');
 }
