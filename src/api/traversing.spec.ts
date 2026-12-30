@@ -756,6 +756,14 @@ describe('$(...)', () => {
     });
   });
 
+  it('.siblings should skip holes in the selection', () => {
+    const $holes = $('li', food);
+    const $dense = $holes.not('.apple, .orange');
+    delete $holes[0];
+    delete $holes[1];
+    expect($holes.siblings().get()).toStrictEqual($dense.siblings().get());
+  });
+
   describe('.parentsUntil', () => {
     beforeEach(() => {
       $ = load(food);
