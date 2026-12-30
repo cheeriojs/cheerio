@@ -4,11 +4,11 @@ import { type CheerioOptions, load } from './index.js';
 
 describe('text of an option without a value', () => {
   it.each([
-    [{}, 'A B'],
-    [{ xml: true }, ' A  B '],
+    [{}, 'A B', ' A  B '],
+    [{ xml: true }, ' A  B ', 'A B'],
   ])(
     'should be the same for getters, setters and serializeArray() with %j',
-    (options, value) => {
+    (options, value, otherSpelling) => {
       const $ = load(
         '<form><select name="letters"><option>C</option><option selected> A  B </option></select></form>',
         options,
@@ -16,12 +16,15 @@ describe('text of an option without a value', () => {
       const $option = $('option').eq(1);
 
       expect($option.attr('value')).toBe(value);
+      expect($option.prop('value')).toBe(value);
       expect($('select').val()).toBe(value);
       expect($('form').serializeArray()).toStrictEqual([
         { name: 'letters', value },
       ]);
 
-      $('select').val('C').val(value);
+      $('select').val(otherSpelling);
+      expect($option.is(':selected')).toBe(false);
+      $('select').val(value);
       expect($option.is(':selected')).toBe(true);
     },
   );
