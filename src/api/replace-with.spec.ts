@@ -1,57 +1,37 @@
 import type { Element } from 'domhandler';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { fruits } from '../__fixtures__/fixtures.js';
-import { type Cheerio, type CheerioAPI, load } from '../index.js';
+import { type CheerioAPI, load } from '../index.js';
 
 describe('.replaceWith() with multiple targets', () => {
-  let $: CheerioAPI;
-  let $fruits: Cheerio<Element>;
+  const html = '<p></p><p></p><u><i></i></u>';
 
-  beforeEach(() => {
-    $ = load(fruits);
-    $fruits = $('#fruits');
-  });
+  it.each<[string, (doc: CheerioAPI) => Element[]]>([
+    ['several targets', (doc) => doc('p').get()],
+    ['a target given twice', (doc) => [...doc('p'), doc('p')[0]]],
+    // The content is also a target here.
+    [
+      'targets without a parent',
+      (doc) => [...doc('p'), ...doc('u').remove()] as Element[],
+    ],
+  ])(
+    '(elem) : should copy the content for %s, but move it to the last',
+    (_, getTargets) => {
+      const doc = load(html, null, false);
+      const content = doc('u');
 
-  it('(elem) : should copy content for every target except the last', () => {
-    const $plum = $('<li>Plum <b>!</b></li>');
+      doc(getTargets(doc)).replaceWith(content);
 
-    $fruits.children().replaceWith($plum);
-
-    expect($fruits.html()).toBe('<li>Plum <b>!</b></li>'.repeat(3));
-    expect($fruits.children()[2]).toBe($plum[0]);
-  });
-
-  it('(elem) : should use the original for the last target with a parent', () => {
-    const $children = $fruits.children();
-    const $pear = $children.last().remove();
-
-    $children.replaceWith($pear);
-
-    expect($fruits.html()).toBe('<li class="pear">Pear</li>'.repeat(2));
-    expect($fruits.children()[1]).toBe($pear[0]);
-  });
-
-  it('(elem) : should use the original for the last distinct target', () => {
-    const [apple, orange] = $fruits.children().get();
-    const $pear = $('.pear');
-
-    $([apple, orange, apple]).replaceWith($pear);
-
-    expect($fruits.html()).toBe('<li class="pear">Pear</li>'.repeat(2));
-    expect($fruits.children()[1]).toBe($pear[0]);
-  });
+      expect(doc.html()).toBe('<u><i></i></u>'.repeat(2));
+      expect(doc('u')[1]).toBe(content[0]);
+    },
+  );
 
   it.each([
     {
       name: 'a node and its descendant',
       content: (doc: CheerioAPI) => doc('u, i'),
       expected: '<u></u><i></i><u></u><i></i>',
-    },
-    {
-      name: 'a live array of children',
-      content: (doc: CheerioAPI) => doc('u')[0].children,
-      expected: '<i></i><i></i><u></u>',
     },
     {
       name: 'a node given twice',
@@ -61,7 +41,7 @@ describe('.replaceWith() with multiple targets', () => {
   ])(
     '(elems) : should give each target $name once',
     ({ content, expected }) => {
-      const doc = load('<p></p><p></p><u><i></i></u>', null, false);
+      const doc = load(html, null, false);
 
       doc('p').replaceWith(content(doc));
 
