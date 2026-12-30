@@ -9,10 +9,11 @@ describe('.has with a selector', () => {
     // As in jQuery, `#a` contains the sibling of `#b`, and `#c` has none inside.
     ['+ i', 'a'],
     ['~ i', 'a'],
+    [':scope > b', 'b'],
     ['u, + i', 'ac'],
   ])('should keep the elements that contain a match of %j', (selector, ids) => {
     const $ = load(
-      '<div id="a"><div id="b"></div><i></i></div><div id="c"><u></u></div><i></i>',
+      '<div id="a"><div id="b"><b></b></div><i></i></div><div id="c"><u></u></div><i></i>',
     );
     const $kept = $('div').has(selector);
 
