@@ -1,17 +1,17 @@
-name: 'CodeQL'
+name: "CodeQL"
 
 on:
   push:
     branches:
       - main
-      - '!dependabot/**'
+      - "!dependabot/**"
   pull_request:
     # The branches below must be a subset of the branches above
     branches:
       - main
-      - '!dependabot/**'
+      - "!dependabot/**"
   schedule:
-    - cron: '0 0 * * 0'
+    - cron: "0 0 * * 0"
 
 permissions:
   contents: read
@@ -27,14 +27,14 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@24c54180a607b1449ed407dd24f251e4e9147c8d # v4
+        uses: github/codeql-action/init@v4.39.7
         with:
-          languages: 'javascript'
+          languages: "javascript"
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@24c54180a607b1449ed407dd24f251e4e9147c8d # v4
+        uses: github/codeql-action/analyze@v4.39.7

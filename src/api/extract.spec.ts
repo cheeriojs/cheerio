@@ -1,4 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
+
 import * as fixtures from '../__fixtures__/fixtures.js';
 import { load } from '../load-parse.js';
 
@@ -31,6 +32,30 @@ describe('$.extract', () => {
     }>();
     const simpleExtract = $root.extract({ foo: 'bar' });
     expect(simpleExtract).toStrictEqual({ foo: undefined });
+  });
+
+  it('should keep `__proto__` as an own result key', () => {
+    const $ = load(fixtures.eleven);
+    const $root = $.root();
+    const map: Record<string, string | [string]> = {
+      ['__proto__']: ['.red'] as [string],
+    };
+
+    const result = $root.extract(map);
+    expect(Object.getOwnPropertyDescriptor(result, '__proto__')).toStrictEqual({
+      value: ['Four', 'Five', 'Nine'],
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+
+    const scalar = $root.extract({ ['__proto__']: '.sel' });
+    expect(Object.getOwnPropertyDescriptor(scalar, '__proto__')).toStrictEqual({
+      value: 'Three',
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   });
 
   it('should extract values for existing selectors', () => {
@@ -198,6 +223,37 @@ describe('$.extract', () => {
         ],
       }),
     ).toStrictEqual({ red: ['red=Four', 'red=Five', 'red=Nine'] });
+  });
+
+  it('should preserve arrays returned by custom extraction functions', () => {
+    const $ = load(fixtures.eleven);
+    const extracted = $.extract({
+      red: [
+        {
+          selector: '.red',
+          value: (el, key) => [key, $(el).text()],
+        },
+      ],
+    });
+
+    expectTypeOf(extracted).toEqualTypeOf<{ red: string[][] }>();
+    expect(extracted).toStrictEqual({
+      red: [
+        ['red', 'Four'],
+        ['red', 'Five'],
+        ['red', 'Nine'],
+      ],
+    });
+  });
+
+  it('should omit nullish callback results while keeping other falsy values', () => {
+    const $ = load('<i></i><i></i><i></i><i></i><i></i>');
+    const values = [null, undefined, 0, false, ''];
+    let index = 0;
+
+    expect(
+      $.extract({ values: [{ selector: 'i', value: () => values[index++] }] }),
+    ).toStrictEqual({ values: [0, false, ''] });
   });
 
   it('should extract nested objects based on selectors', () => {
