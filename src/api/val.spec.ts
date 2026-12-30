@@ -30,6 +30,14 @@ describe('.val(value) on mixed form controls', () => {
     },
   );
 
+  it('ignores null when the first select is single', () => {
+    const $ = load(
+      '<select></select><select multiple><option selected>a</option></select>',
+    );
+    $('select').val(null as never);
+    expect($('option').is('[selected]')).toBe(true);
+  });
+
   it('sets values when the selection starts with a non-element node', () => {
     const $ = load(
       '<div>text<input value="old"><textarea>old</textarea></div>',

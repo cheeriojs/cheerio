@@ -1107,9 +1107,12 @@ export function val<T extends AnyNode>(
     }
     case 'select': {
       if (!querying) {
+        if (typeof value === 'object' && !hasAttrib(element, 'multiple')) {
+          return this;
+        }
         // A number reaches several selects in one call.
         return domEach(this, (el) => {
-          if (isTag(el) && el.name === 'select') {
+          if (el && isTag(el) && el.name === 'select') {
             setSelected(el, value as string | string[]);
           }
         });

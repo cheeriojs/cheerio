@@ -13,19 +13,17 @@ import { text } from '../static.js';
 // Elements whose options do not belong to the select around them.
 const rListBoundary = /^(?:datalist|hr|select|template)$/;
 
-interface ListedOption {
-  option: Element;
-  isEnabled: boolean;
-}
-
 /**
- * Finds the options that belong to a select, including disabled ones.
+ * Visits the options that belong to a select in document order, including
+ * disabled ones.
  *
  * @param select - The select.
- * @returns The options in document order, each with whether it is enabled.
+ * @param visit - Called with each option and the optgroup it is in.
  */
-function listOptions(select: Element): ListedOption[] {
-  const options: ListedOption[] = [];
+function eachOption(
+  select: Element,
+  visit: (option: Element, group: Element | undefined) => void,
+): void {
   /*
    * An optgroup goes back on the stack below its children, so meeting it
    * again closes it. An optgroup inside another is not in the list.
@@ -37,9 +35,7 @@ function listOptions(select: Element): ListedOption[] {
     if (node === group) {
       group = undefined;
     } else if (node.name === 'option' && isHtmlElement(node)) {
-      const isDisabled =
-        hasAttrib(node, 'disabled') || (group && hasAttrib(group, 'disabled'));
-      options.push({ option: node, isEnabled: !isDisabled });
+      visit(node, group);
     } else if (
       node === select ||
       (node.name === 'optgroup' ? !group : !rListBoundary.test(node.name))
@@ -53,7 +49,6 @@ function listOptions(select: Element): ListedOption[] {
       }
     }
   }
-  return options;
 }
 
 /**
@@ -67,7 +62,11 @@ export function selectedOptions(select: Element): Element[] {
   const { multiple, size } = select.attribs;
   let chosen: Element[] | undefined;
   let firstEnabled: Element | undefined;
-  for (const { option, isEnabled } of listOptions(select)) {
+  eachOption(select, (option, group) => {
+    const isEnabled = !(
+      hasAttrib(option, 'disabled') ||
+      (group && hasAttrib(group, 'disabled'))
+    );
     if (hasAttrib(option, 'selected')) {
       // The last selected option of a single select wins, even if disabled.
       if (!chosen || multiple === undefined) chosen = [];
@@ -75,7 +74,7 @@ export function selectedOptions(select: Element): Element[] {
     } else if (isEnabled) {
       firstEnabled ??= option;
     }
-  }
+  });
 
   // A single select with a one-row display defaults to an option.
   // oxlint-disable-next-line unicorn/prefer-number-coercion -- HTML reads the leading digits of `size`.
@@ -85,21 +84,18 @@ export function selectedOptions(select: Element): Element[] {
 
 /**
  * Selects the options with the given values, or only the first of them in a
- * single select, and deselects the others. An array leaves a single select as
- * it is.
+ * single select, and deselects the others.
  *
  * @param select - The select.
  * @param value - The value or values.
  */
 export function setSelected(select: Element, value: string | string[]): void {
   const isSingle = select.attribs['multiple'] === undefined;
-  if (isSingle && typeof value === 'object') return;
-
   // Coerce to strings, so numbers passed from JavaScript still match.
   const values =
     typeof value === 'object' ? value.map(String) : [String(value)];
   let canSelect = true;
-  for (const { option } of listOptions(select)) {
+  eachOption(select, (option) => {
     // Without a `value` attribute, an option's value is its text.
     if (
       canSelect &&
@@ -110,5 +106,5 @@ export function setSelected(select: Element, value: string | string[]): void {
     } else {
       delete option.attribs['selected'];
     }
-  }
+  });
 }

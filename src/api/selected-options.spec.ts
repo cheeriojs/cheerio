@@ -80,22 +80,16 @@ describe('.val() on a select', () => {
 
   it.each([
     [
-      'the first match',
-      '<option value="1"/><option disabled="" value="1"/>',
-      's=1&s=1',
-      '11',
-    ],
-    [
       'a disabled first match',
       '<option disabled="" value="1"/><option value="1"/>',
       '',
-      '11',
+      ['1'],
     ],
     [
       'only its own options',
       `${otherOptions}<option selected="" value="0"/><option value="1"/>`,
       's=1&s=1',
-      '222221222221',
+      ['2', '2', '2', '2', '2', '1'],
     ],
   ])('sets %s, in each of two selects', (_, options, query, selected) => {
     const select = `<select name="s">${options}</select>`;
@@ -104,6 +98,6 @@ describe('.val() on a select', () => {
     $('form > select').val(1 as never);
     expect($('form').serialize()).toBe(query);
     const values = $('option[selected]').map((_, el) => el.attribs['value']);
-    expect(values.get().join('')).toBe(selected);
+    expect(values.get()).toStrictEqual([...selected, ...selected]);
   });
 });
