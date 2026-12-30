@@ -10,7 +10,7 @@ import { hasAttrib } from 'domutils';
 import { isHtmlElement } from '../constants.js';
 
 // Elements whose options do not belong to the select around them.
-const rListBoundary = /^(?:datalist|hr|template)$/;
+const rListBoundary = /^(?:datalist|hr|select|template)$/;
 
 /**
  * Lists the enabled options that are selected, or the one that a select shows
@@ -46,7 +46,8 @@ export function selectedOptions(element: Element): Element[] {
         firstEnabled ??= node;
       }
     } else if (
-      node.name === 'optgroup' ? !group : !rListBoundary.test(node.name)
+      node === element ||
+      (node.name === 'optgroup' ? !group : !rListBoundary.test(node.name))
     ) {
       if (node.name === 'optgroup') {
         group = node;

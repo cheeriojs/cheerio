@@ -1107,9 +1107,8 @@ export function val<T extends AnyNode>(
     }
     case 'select': {
       if (!querying) {
-        if (this.attr('multiple') == null && typeof value === 'object') {
-          return this;
-        }
+        const single = this.attr('multiple') == null;
+        if (single && typeof value === 'object') return this;
 
         const options = this.find('option');
         options.removeAttr('selected');
@@ -1127,6 +1126,8 @@ export function val<T extends AnyNode>(
           const optionValue = el.attribs['value'] ?? text(el.children);
           if (values.includes(optionValue)) {
             el.attribs['selected'] = '';
+            // The first match wins. A number can be set on several selects.
+            if (single && this.length === 1) break;
           }
         }
 

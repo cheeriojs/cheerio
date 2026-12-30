@@ -58,7 +58,8 @@ describe('.val() on a select', () => {
       '<optgroup><optgroup><option selected="" value="a"/></optgroup></optgroup>' +
         '<datalist><option selected="" value="b"/></datalist>' +
         '<hr><option selected="" value="c"/></hr>' +
-        '<template><option selected="" value="d"/></template>',
+        '<template><option selected="" value="d"/></template>' +
+        '<select><option selected="" value="e"/></select>',
       '',
       'z',
       true,
@@ -74,5 +75,18 @@ describe('.val() on a select', () => {
     expect($('form').serializeArray()).toStrictEqual(
       [value ?? []].flat().map((item) => ({ name: 's', value: item })),
     );
+  });
+
+  it('selects the first of several options with the same value', () => {
+    const $ = load(
+      '<select><option value="a"><option disabled value="a"></select>',
+    );
+    expect($('select').val('a').val()).toBe('a');
+  });
+
+  it('sets a number on several selects', () => {
+    const $ = load('<select><option value="1"></select>'.repeat(2));
+    $('select').val(1 as never);
+    expect($('option[selected]')).toHaveLength(2);
   });
 });
