@@ -194,6 +194,22 @@ describe('$(...)', () => {
       expect(el.css()).toStrictEqual({ color: 'red', width: '1px' });
     });
 
+    it.each(['{a;b:;c}', '[a;b:;c]', '{a:b;c:(d;e:);f:g}'])(
+      '(prop): should keep a custom property of %s',
+      (value) => {
+        const el = cheerio(`<li style="--a:${value};color:red">`);
+        expect(el.css('--a')).toBe(value);
+        expect(el.css('top', '0').attr('style')).toBe(
+          `--a: ${value}; color: red; top: 0;`,
+        );
+      },
+    );
+
+    it('(prop): should keep a custom property whose escape ends with CRLF', () => {
+      const el = cheerio('<li>').attr('style', '\\2d\r\n-a: ;color:red');
+      expect(el.css()).toStrictEqual({ '\\2d\r\n-a': '', color: 'red' });
+    });
+
     it('(prop): should not add to a blank custom property', () => {
       const el = cheerio('<li style="--a:;foo;color:red">');
       expect(el.css()).toStrictEqual({ '--a': '', color: 'red' });
