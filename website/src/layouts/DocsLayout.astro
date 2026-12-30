@@ -40,7 +40,7 @@ const normalizedPath = currentPath.endsWith('/')
 const currentIndex = allPages.findIndex((p) => p.href === normalizedPath);
 const prevPage = currentIndex > 0 ? allPages[currentIndex - 1] : null;
 const nextPage =
-  currentIndex >= 0 && currentIndex < allPages.length - 1
+  currentIndex !== -1 && currentIndex < allPages.length - 1
     ? allPages[currentIndex + 1]
     : null;
 ---
