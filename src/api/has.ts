@@ -10,12 +10,14 @@ import { type AnyNode, Document } from 'domhandler';
 
 import type { Cheerio } from '../cheerio.js';
 
+/* oxlint-disable typescript/no-unsafe-class-instance-assignment, typescript/no-unsafe-enum-assignment -- Cheerio-select 2 types nodes with domhandler 5's classes and enum. They match ours structurally. */
+
 /**
  * Selectors that may mean something else as the argument of `:has()`: blank ones,
  * those with a sibling combinator, and those where a `)` comes before a `(` or a
  * `\`, as it could end the argument.
  */
-const reNeedsParse = /^\s*$|[+~]|\)[^()]*[(\\]/;
+const reNeedsParse = /^\s*$|[+~]|\)[^()]*[(\\]/u;
 
 /**
  * Creates a filter for the elements that have a descendant matching a selector.

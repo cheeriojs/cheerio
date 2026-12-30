@@ -97,7 +97,7 @@
     "prepublishOnly": "npm run build",
     "test": "npm run lint && npm run test:vi",
     "test:vi": "vitest run",
-    "update-sponsors": "tsx scripts/fetch-sponsors.mts"
+    "update-sponsors": "node scripts/fetch-sponsors.ts"
   },
   "dependencies": {
     "cheerio-select": "^2.1.0",
@@ -136,7 +136,7 @@
   },
   "lint-staged": {
     "*.{js,mjs,mts,ts,tsx}": [
-      "oxlint --fix -c oxlint.staged.config.mjs",
+      "oxlint --fix -c oxlint.staged.config.ts",
       "oxfmt"
     ],
     "*.{astro,css,json,md,mdx,svg,yaml,yml}": "oxfmt --no-error-on-unmatched-pattern"

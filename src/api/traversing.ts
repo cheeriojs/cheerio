@@ -21,12 +21,11 @@ import {
 } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
-import { contains } from '../static.js';
 import type { AcceptedFilters, FilterFunction } from '../types.js';
 import { domEach, isCheerio } from '../utils.js';
 import { hasFilter } from './has.js';
 
-const reContextSelector = /^\s*(?:[+~]|:scope\b)/;
+const reContextSelector = /^\s*(?:[+~]|:scope\b)/u;
 
 /**
  * Get the descendants of each element in the current set of matched elements,
@@ -55,14 +54,33 @@ export function find<T extends AnyNode>(
   }
 
   if (typeof selectorOrHaystack !== 'string') {
+    if (this.length === 0) return this._make([]);
     const haystack = isCheerio(selectorOrHaystack)
       ? selectorOrHaystack.toArray()
       : [selectorOrHaystack];
 
-    const context = this.toArray();
+    // Whether a node or one of its ancestors is in the context.
+    const inside = new Map<AnyNode, boolean>();
+    for (let i = 0; i < this.length; i++) inside.set(this[i], true);
+    // A lone context node is not inside itself; with several, another can contain it.
+    const lone = inside.size === 1 ? this[0] : undefined;
 
     return this._make(
-      haystack.filter((elem) => context.some((node) => contains(node, elem))),
+      haystack.filter((elem) => {
+        // A selection built from a sparse array has vacant entries.
+        if (!elem || elem === lone) return false;
+        let node = elem.parent;
+        while (node && !inside.has(node)) node = node.parent;
+        const found = node !== null && inside.get(node) === true;
+        for (
+          let above = elem.parent;
+          above && above !== node;
+          above = above.parent
+        ) {
+          inside.set(above, found);
+        }
+        return found;
+      }),
     );
   }
 
@@ -152,9 +170,17 @@ function _getMatcher<P>(
 }
 
 /** Matcher that adds multiple elements for each entry in the input. */
-const _matcher = _getMatcher((fn: (elem: AnyNode) => Element[], elems) =>
-  elems.toArray().flatMap((elem) => fn(elem)),
-);
+const _matcher = _getMatcher((fn: (elem: AnyNode) => Element[], elems) => {
+  // `fn` returns a new array, so the later matches can go into the first one.
+  const matched = elems.length > 0 && 0 in elems ? fn(elems[0]) : [];
+  for (let i = 1; i < elems.length; i++) {
+    // Skip holes in the selection.
+    if (i in elems) {
+      for (const match of fn(elems[i])) matched.push(match);
+    }
+  }
+  return matched;
+});
 
 /** Matcher that adds at most one element for each entry in the input. */
 const _singleMatcher = _getMatcher(
