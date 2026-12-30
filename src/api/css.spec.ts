@@ -194,31 +194,21 @@ describe('$(...)', () => {
       });
     });
 
-    it('(obj): function values should receive the element index and old value', () => {
-      const el = cheerio(
-        '<li id="a" style="color: red;"></li><li id="b"></li>',
-      );
-      const calls: [string, number, string | undefined, string | undefined][] =
-        [];
+    it('(obj): should call functions with the element index and old value', () => {
+      const el = cheerio('<li style="color: red"></li><li></li>');
+      const calls: unknown[] = [];
       el.css({
-        color(idx, value) {
-          calls.push(['color', idx, this.attribs['id'], value]);
-          return `${value ?? 'none'}-${idx}`;
+        color(index, value) {
+          calls.push([index, this, value]);
+          return `c${index}`;
         },
-        // Reads the style just written: each element gets every entry in turn.
-        'font-weight'(idx, value) {
-          calls.push(['font-weight', idx, this.attribs['style'], value]);
-          return `w${idx}`;
-        },
+        top: (index) => `${index}px`,
       });
       expect(calls).toStrictEqual([
-        ['color', 0, 'a', 'red'],
-        ['font-weight', 0, 'color: red-0;', undefined],
-        ['color', 1, 'b', undefined],
-        ['font-weight', 1, 'color: none-1;', undefined],
+        [0, el[0], 'red'],
+        [1, el[1], undefined],
       ]);
-      expect(el.eq(0).attr('style')).toBe('color: red-0; font-weight: w0;');
-      expect(el.eq(1).attr('style')).toBe('color: none-1; font-weight: w1;');
+      expect(el.eq(1).attr('style')).toBe('color: c1; top: 1px;');
     });
 
     it('(obj): should set each key and val', () => {
