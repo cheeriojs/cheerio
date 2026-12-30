@@ -154,6 +154,56 @@ describe('$(...)', () => {
         expect($selection[0]).toBe(q('.carrot')[0]);
         expect($selection[1]).toBe(q('.sweetcorn')[0]);
       });
+      it('reads the parent of each node below the context twice', () => {
+        const n = 1000;
+        // Three spans share each `p`, so later walks stop at a `p` already seen.
+        const $doc = load(
+          '<div><p><span></span><span></span><span></span></p></div>'.repeat(n),
+        );
+        const $divs = $doc('div');
+        const $spans = $doc('span');
+        const counts = { reads: 0 };
+        for (const node of $doc('div, p, span')) {
+          const { parent } = node;
+          Object.defineProperty(node, 'parent', {
+            get() {
+              counts.reads++;
+              return parent;
+            },
+          });
+        }
+        expect($divs.find($spans)).toHaveLength(3 * n);
+        // 3n spans and n `p`s: once to search, once to record the answer.
+        expect(counts.reads).toBe(2 * 4 * n);
+        counts.reads = 0;
+        expect($doc('nothing').find($spans)).toHaveLength(0);
+        expect(counts.reads).toBe(0);
+      });
+      it('does not read above a node searched for inside itself', () => {
+        const $doc = load('<article><section><p></p></section></article>');
+        const [article] = $doc('article').toArray();
+        let reads = 0;
+        const { parent } = article;
+        Object.defineProperty(article, 'parent', {
+          get() {
+            reads++;
+            return parent;
+          },
+        });
+        const $section = $doc('section');
+        expect($section.find($section)).toHaveLength(0);
+        // Another context node can still contain it.
+        expect($doc([$section[0], article]).find($section)).toHaveLength(1);
+        expect(reads).toBe(0);
+      });
+      it('skips vacant entries', () => {
+        const q = load(food);
+        const entries: Element[] = [];
+        entries[1] = q('.carrot')[0];
+        expect(q('#vegetables').find(q(entries)).toArray()).toStrictEqual([
+          entries[1],
+        ]);
+      });
     });
 
     describe('(node) :', () => {
