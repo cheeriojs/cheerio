@@ -22,6 +22,7 @@ import { update as updateDOM } from '../parse.js';
 import { text as staticText } from '../static.js';
 import type { AcceptedElems, BasicAcceptedElems } from '../types.js';
 import { domEach, isCheerio, isHtml } from '../utils.js';
+import { detach } from './detach.js';
 
 /**
  * Create an array of nodes, recursing into arrays and parsing strings if
@@ -342,19 +343,8 @@ function uniqueSplice(
     if (kept !== newElems.length) newElems.length = kept;
   }
 
-  /*
-   * Before splicing in new elements, ensure they do not already appear in the
-   * current array.
-   */
-  for (const node of newElems) {
-    if (node.parent === parent) {
-      const prevIdx = array.indexOf(node);
-      if (prevIdx !== -1 && spliceIdx > prevIdx) {
-        spliceIdx--;
-      }
-    }
-    removeElement(node);
-  }
+  // Detaching moves the index back past nodes that leave `array` before it.
+  spliceIdx = detach(newElems, parent, spliceIdx);
 
   const prev = spliceIdx === 0 ? null : array[spliceIdx - 1];
   const next =
@@ -373,7 +363,7 @@ function uniqueSplice(
     prev.next = newElems[0] ?? next;
   }
   if (next) {
-    next.prev = newElems[newElems.length - 1] ?? prev;
+    next.prev = newElems.at(-1) ?? prev;
   }
   return array.splice(spliceIdx, spliceCount, ...newElems);
 }
@@ -1078,10 +1068,7 @@ export function remove<T extends AnyNode>(
   // Filter if we have selector
   const elems = selector ? this.filter(selector) : this;
 
-  domEach(elems, (el) => {
-    removeElement(el);
-    el.prev = el.next = el.parent = null;
-  });
+  detach(elems);
 
   return this;
 }

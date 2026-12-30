@@ -15,19 +15,20 @@ import { setOwnValue } from './own-property.js';
 import { selectedOptions, setSelected } from './selected-options.js';
 
 /** Class names are separated by ASCII whitespace only, as in HTML. */
-const rspace = /[\t\n\f\r ]+/;
+const rspace = /[\t\n\f\r ]+/u;
 const dataAttrPrefix = 'data-';
 /** In `dataset` keys, a hyphen followed by an ASCII lowercase letter. */
-const rdashAlpha = /-([a-z])/g;
+const rdashAlpha = /-([a-z])/gu;
 
 // Attributes that are booleans
 const rboolean =
+  // oxlint-disable-next-line require-unicode-regexp -- With `u`, `i` would also match ſ as s and the Kelvin sign as k.
   /^(?:autofocus|autoplay|async|checked|controls|defer|disabled|hidden|loop|multiple|open|readonly|required|scoped|selected)$/i;
 // Matches strings that look like JSON objects or arrays
-const rbrace = /^{[\s\S]*}$|^\[[\s\S]*]$/;
+const rbrace = /^\{[\s\S]*\}$|^\[[\s\S]*\]$/u;
 
 // Characters the DOM's `setAttribute` rejects in names: NUL, ASCII whitespace, `/`, `=` or `>`.
-const rinvalidAttrName = /[\0\t\n\f\r />=]/;
+const rinvalidAttrName = /[\0\t\n\f\r />=]/u;
 
 /**
  * Checks whether the DOM's `setAttribute` accepts `name`.
@@ -63,7 +64,7 @@ const urlAttributeElements: Record<'href' | 'src', Set<string>> = {
   ]),
 };
 
-const rupperCase = /[A-Z]+/g;
+const rupperCase = /[A-Z]+/gu;
 const rnonAscii = /[^\0-\u{7F}]/u;
 
 /**
@@ -294,6 +295,7 @@ export function attr<T extends AnyNode>(
   this: Cheerio<T>,
   values: Record<string, string | null | undefined>,
 ): Cheerio<T>;
+// oxlint-disable-next-line max-statements, max-lines-per-function -- Each form of the setter has its own loop, which checks a name once for all elements.
 export function attr<T extends AnyNode>(
   this: Cheerio<T>,
   name?: string | Record<string, string | null | undefined>,
@@ -317,7 +319,7 @@ export function attr<T extends AnyNode>(
           const old: unknown = el.attribs[key];
           // A clone's record inherits `constructor`, which is no attribute.
           const attrib = typeof old === 'string' ? old : undefined;
-          const next = value.call(el, i, attrib as string);
+          const next = value.call(el, i, attrib!);
           setAttr(el, name, next, isValidName, this.options.xmlMode, lower);
         }
       });
@@ -602,6 +604,7 @@ export function prop<T extends AnyNode>(
  * @returns The property's value.
  */
 export function prop<T extends AnyNode>(this: Cheerio<T>, name: string): string;
+// oxlint-disable-next-line max-statements, max-lines-per-function -- One case per computed property, then a loop for each form of the setter, which checks a name once for all elements.
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
   name: string | Record<string, string | Element[keyof Element] | boolean>,
@@ -1113,7 +1116,7 @@ export function val<T extends AnyNode>(
         // A number reaches several selects in one call.
         return domEach(this, (el) => {
           if (el && isTag(el) && el.name === 'select') {
-            setSelected(el, value as string | string[]);
+            setSelected(el, value!);
           }
         });
       }

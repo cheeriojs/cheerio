@@ -11,7 +11,7 @@ import { isHtmlElement } from '../constants.js';
 import { text } from '../static.js';
 
 // Elements whose options do not belong to the select around them.
-const rListBoundary = /^(?:datalist|hr|select|template)$/;
+const rListBoundary = /^(?:datalist|hr|select|template)$/u;
 
 /**
  * Visits the options that belong to a select in document order, including
