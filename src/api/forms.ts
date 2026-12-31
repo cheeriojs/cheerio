@@ -31,6 +31,28 @@ function isTemplate(node: AnyNode): boolean {
 }
 
 /**
+ * Get the root of the tree that decides which controls a form owns: its document,
+ * the template around it, or the topmost node of a removed tree.
+ *
+ * @private
+ * @param form - The form.
+ * @param roots - The roots of the nodes passed so far, so that forms with common
+ *   ancestors climb them once. Not needed for a single form.
+ * @returns The root.
+ */
+function getOwnerRoot(form: Element, roots?: Map<AnyNode, AnyNode>): AnyNode {
+  const path: AnyNode[] = [];
+  let node: AnyNode = form;
+  while (!roots?.has(node) && node.parent && !isTemplate(node)) {
+    if (roots) path.push(node);
+    node = node.parent;
+  }
+  const root = roots?.get(node) ?? node;
+  for (const passed of path) roots?.set(passed, root);
+  return root;
+}
+
+/**
  * Get the controls that the selected HTML forms own, in tree order. In a
  * document, a control with a `form` attribute belongs to the first element with
  * that ID, if that is an HTML form. Other controls belong to their nearest HTML
@@ -51,9 +73,10 @@ function getFormControls(
       if (node.attribs['id']) ids.add(node.attribs['id']);
     }
   }
+  const roots = controls.size > 1 ? new Map<AnyNode, AnyNode>() : undefined;
   // One walk finds the controls of all selected forms in its tree.
   for (const [form, found] of controls) {
-    if (!found) findControls(form, controls, ids);
+    if (!found) findControls(form, getOwnerRoot(form, roots), controls, ids);
   }
   return controls;
 }
@@ -64,18 +87,18 @@ function getFormControls(
  *
  * @private
  * @param form - The form.
+ * @param root - The root of the form's tree.
  * @param controls - Has the selected forms as keys, and receives their controls.
  * @param ids - The IDs of the selected forms.
  */
 // oxlint-disable-next-line max-statements -- One walk over the document whose steps share all of this state.
 function findControls(
   form: Element,
+  root: AnyNode,
   controls: Map<Element, Element[] | undefined>,
   ids: Set<string>,
 ): void {
   // Browsers ignore `form` attributes in removed elements and in templates.
-  let root: AnyNode = form;
-  while (root.parent && !isTemplate(root)) root = root.parent;
   const document = isDocument(root) ? root : undefined;
 
   const firstById = new Map<string, Element>();
