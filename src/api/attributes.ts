@@ -426,6 +426,8 @@ function setProp(
   isValidName: boolean,
   lower?: string,
 ) {
+  // As in jQuery, `undefined` leaves the property unchanged.
+  if (value === undefined) return;
   if (name === 'tagName' || name === 'nodeName') return;
   if (name in el && name !== 'name' && name !== 'type') {
     // @ts-expect-error Overriding value

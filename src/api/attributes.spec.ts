@@ -1854,3 +1854,15 @@ describe('$(...)', () => {
     });
   });
 });
+
+describe('prop undefined regression', () => {
+  it('leaves prop unchanged when value is undefined', () => {
+    const $ = cheerio.load('<input type="checkbox" title="Terms" checked>');
+    $('input').prop('title', () => undefined);
+    expect($('input').attr('title')).toBe('Terms');
+    $('input').prop('checked', () => undefined);
+    expect($('input').prop('checked')).toBe(true);
+    $('input').prop({ title: undefined });
+    expect($('input').attr('title')).toBe('Terms');
+  });
+});
