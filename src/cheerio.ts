@@ -112,12 +112,17 @@ export abstract class Cheerio<T> implements ArrayLike<T> {
    *
    * @private
    * @param dom - DOM to render.
+   * @param options - Options for rendering. Defaults to this instance's.
    * @returns The rendered DOM.
    */
-  abstract _render(dom: AnyNode | ArrayLike<AnyNode>): string;
+  abstract _render(
+    dom: AnyNode | ArrayLike<AnyNode>,
+    options?: InternalOptions,
+  ): string;
 }
 
 /** Public Cheerio collection interface exposed by the module. */
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- Object.assign below installs the methods that the merged interface declares.
 export interface Cheerio<T> extends MethodsType, Iterable<T> {
   cheerio: '[cheerio object]';
 

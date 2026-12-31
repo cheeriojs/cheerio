@@ -75,8 +75,8 @@ const currentPath = Astro.url.pathname;
       <button
         type="button"
         class="inline-flex items-center justify-center rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 md:hidden dark:text-slate-400 dark:hover:bg-slate-800"
-        aria-label="Open menu"
-        id="mobile-menu-button"
+        aria-label="Menu"
+        popovertarget="mobile-menu"
       >
         <svg
           class="h-5 w-5"
@@ -95,10 +95,11 @@ const currentPath = Astro.url.pathname;
     </div>
   </div>
 
-  <!-- Mobile menu -->
+  <!-- Mobile menu, over the page. It scrolls if the window is too short for it. -->
   <div
     id="mobile-menu"
-    class="hidden border-t border-slate-200 bg-white md:hidden dark:border-slate-800 dark:bg-slate-900"
+    popover
+    class="top-16 max-h-[calc(100dvh-4rem)] w-full border-y border-slate-200 bg-white md:hidden dark:border-slate-800 dark:bg-slate-900"
   >
     <div class="space-y-1 px-4 pb-4 pt-2">
       {navItems.map((item) => (
@@ -119,28 +120,17 @@ const currentPath = Astro.url.pathname;
 </nav>
 
 <script>
-  // Mobile menu toggle — re-bind after each View Transition navigation.
-  // Use a global guard to ensure the swap listener is registered only once,
-  // avoiding duplicate handlers when the script re-executes on navigations.
-  function initMobileMenu() {
-    const menuButton = document.getElementById('mobile-menu-button');
-    const mobileMenu = document.getElementById('mobile-menu');
-
-    if (menuButton && mobileMenu) {
-      // Clone and replace to remove any previously attached listeners
-      const freshButton = menuButton.cloneNode(true) as HTMLElement;
-      menuButton.replaceWith(freshButton);
-      freshButton.addEventListener('click', () => {
-        mobileMenu.classList.toggle('hidden');
-      });
+  // A click outside the mobile menu closes it. Also close it when the keyboard
+  // moves the focus out of the menu.
+  document.addEventListener('focusin', ({ target }) => {
+    if (
+      !(target as Element).closest(
+        '#mobile-menu, [popovertarget="mobile-menu"]',
+      )
+    ) {
+      document.getElementById('mobile-menu')?.hidePopover();
     }
-  }
-
-  initMobileMenu();
-  if (!window.__cheerio_mobile_menu_swap) {
-    window.__cheerio_mobile_menu_swap = true;
-    document.addEventListener('astro:after-swap', initMobileMenu);
-  }
+  });
 </script>
 
 <script>

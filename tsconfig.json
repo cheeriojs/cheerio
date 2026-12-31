@@ -6,9 +6,11 @@
     "moduleResolution": "node16",
     "lib": ["ES2022"],
     "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true,
     "outDir": "dist",
+
+    /* Scripts import each other as `.ts`, and Node.js runs them by removing their types. */
+    "rewriteRelativeImportExtensions": true,
+    "erasableSyntaxOnly": true,
 
     /* Strict Type-Checking Options */
     "strict": true,
