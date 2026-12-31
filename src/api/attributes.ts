@@ -596,7 +596,11 @@ export function prop<T extends AnyNode>(
     | string
     | boolean
     | null
-    | ((this: Element, i: number, prop: string) => string | boolean),
+    | ((
+        this: Element,
+        i: number,
+        prop: string,
+      ) => string | boolean | undefined),
 ): Cheerio<T>;
 /**
  * Get a property of an element.
