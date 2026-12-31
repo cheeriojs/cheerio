@@ -227,6 +227,7 @@ describe('$(...)', () => {
 
     describe('(prop, function):', () => {
       let $el: Cheerio<Element>;
+
       beforeEach(() => {
         const $ = load(
           '<div style="margin: 0px;"></div><div style="margin: 1px;"></div><div style="margin: 2px;">',

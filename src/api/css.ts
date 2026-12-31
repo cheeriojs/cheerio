@@ -100,7 +100,7 @@ export function css<T extends AnyNode>(
 function foldName(name: string): string {
   return name.startsWith('--') || name === name.toLowerCase()
     ? name
-    : name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+    : name.replace(/[A-Z]+/gu, (letters) => letters.toLowerCase());
 }
 
 /**
@@ -234,6 +234,7 @@ const urlName =
  * and at-keyword tokens, and `<!--` is a CDO token that ends the name before it.
  * A run may end early: without a limit, V8 throws after some million tokens.
  */
+// oxlint-disable-next-line require-unicode-regexp -- With `u`, an emoji would end a name, so `😀url(` would read as a URL.
 const rCssRun = new RegExp(
   String.raw`[;()[\]{}]?(?:${[
     String.raw`"(?:[^"\\\n\f\r]+|${hexEscape}|\\(?:\r\n|[^]))*"?`,
@@ -248,7 +249,7 @@ const rCssRun = new RegExp(
 );
 
 /** What can hide a semicolon: quotes, escapes, comments, and brackets. */
-const rHidesSemicolon = /["'\\[{]|\/\*|\([^();]*[;(]/;
+const rHidesSemicolon = /["'\\[{]|\/\*|\([^();]*[;(]/u;
 
 /** The brackets that can hold semicolons, with the ones that close them. */
 const closingBrackets: Record<string, string> = {
@@ -259,7 +260,7 @@ const closingBrackets: Record<string, string> = {
 
 /** Two hyphens at the start of a name, each of which can be escaped. */
 const rCustomProperty =
-  /^(?:\\?-|\\(?:00002d|0{0,3}2d(?![\da-f]))(?:\r\n|\s)?){2}/i;
+  /^(?:\\?-|\\(?:00002d|0{0,3}2d(?![\da-f]))(?:\r\n|\s)?){2}/iu;
 
 /**
  * Remove the comments at the start of a trimmed name or value.
@@ -272,7 +273,7 @@ function skipComments(str: string): string {
   while (str.startsWith('/*')) {
     const end = str.indexOf('*/', 2);
     if (end === -1) break;
-    str = str.slice(end + 2).replace(/^[\t\n\f\r ]+/, '');
+    str = str.slice(end + 2).replace(/^[\t\n\f\r ]+/u, '');
   }
   return str;
 }
