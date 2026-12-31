@@ -552,25 +552,23 @@ describe('$(...)', () => {
 
     it('(key, function) : should keep the prop when the function returns undefined', () => {
       const $links = $('<a title="A"></a><a title="B"></a><a></a>');
-      $links.prop('title', ((i: number) => (i === 0 ? 'new' : undefined)) as (
-        i: number,
-      ) => string);
+      $links.prop('title', (i) => (i === 0 ? 'new' : undefined));
       expect($links.map((_, el) => $(el).attr('title')).get()).toStrictEqual([
         'new',
         'B',
       ]);
       expect($links.eq(2).attr('title')).toBeUndefined();
 
-      checkbox.prop('checked', (() => undefined) as never);
+      checkbox.prop('checked', () => undefined);
       expect(checkbox.prop('checked')).toBe(true);
 
       const attribs = $links.prop('attribs');
-      $links.prop('attribs', (() => undefined) as never);
+      $links.prop('attribs', () => undefined);
       expect($links.prop('attribs')).toBe(attribs);
     });
 
     it('(map) : should keep props whose value is undefined', () => {
-      const map = { title: undefined, checked: undefined, id: 'new' } as never;
+      const map = { title: undefined, checked: undefined, id: 'new' };
       const html = '<input type="checkbox" title="A" checked>';
 
       for (const $inputs of [$(html), $(html + html)]) {

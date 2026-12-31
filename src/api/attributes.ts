@@ -541,7 +541,8 @@ export function prop<T extends AnyNode, K extends keyof Element>(
  * Set a property of an element.
  *
  * @param name - Name of the property.
- * @param value - Value to set the property to.
+ * @param value - Value to set the property to. If it is a function that returns
+ *   `undefined` for an element, that element's property stays as it is.
  * @returns The instance itself.
  */
 export function prop<T extends AnyNode, K extends keyof Element>(
@@ -575,7 +576,8 @@ export function prop<T extends AnyNode, K extends keyof Element>(
  * });
  * ```
  *
- * @param map - Object of properties to set.
+ * @param map - Object of properties to set. Those with the value `undefined` stay
+ *   as they are.
  * @returns The instance itself.
  */
 export function prop<T extends AnyNode>(
@@ -586,7 +588,8 @@ export function prop<T extends AnyNode>(
  * Set a property of an element.
  *
  * @param name - Name of the property.
- * @param value - Value to set the property to.
+ * @param value - Value to set the property to. If it is a function that returns
+ *   `undefined` for an element, that element's property stays as it is.
  * @returns The instance itself.
  */
 export function prop<T extends AnyNode>(
@@ -596,7 +599,11 @@ export function prop<T extends AnyNode>(
     | string
     | boolean
     | null
-    | ((this: Element, i: number, prop: string) => string | boolean),
+    | ((
+        this: Element,
+        i: number,
+        prop: string,
+      ) => string | boolean | undefined),
 ): Cheerio<T>;
 /**
  * Get a property of an element.
