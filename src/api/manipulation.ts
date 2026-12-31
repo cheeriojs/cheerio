@@ -68,7 +68,7 @@ export function _makeDomArray<T extends AnyNode>(
         }
       }
 
-      result.push(...this._makeDomArray(el, clone));
+      for (const node of this._makeDomArray(el, clone)) result.push(node);
     }
 
     return result;
@@ -364,6 +364,14 @@ function uniqueSplice(
   }
   if (next) {
     next.prev = newElems.at(-1) ?? prev;
+  }
+  // As arguments of one call, this many nodes could exceed the engine's limit.
+  if (newElems.length > 10_000) {
+    const tail = array.splice(spliceIdx + spliceCount);
+    const removed = array.splice(spliceIdx);
+    for (const node of newElems) array.push(node);
+    for (const node of tail) array.push(node);
+    return removed;
   }
   return array.splice(spliceIdx, spliceCount, ...newElems);
 }
@@ -919,7 +927,7 @@ export function insertAfter<T extends AnyNode>(
      * contain `parent`.
      */
     uniqueSplice(siblings, index + 1, 0, clonedSelf, parent, true);
-    clones.push(...clonedSelf);
+    for (const node of clonedSelf) clones.push(node);
   }
 
   return this._make(clones);
@@ -1035,7 +1043,7 @@ export function insertBefore<T extends AnyNode>(
      * contain `parent`.
      */
     uniqueSplice(siblings, index, 0, clonedSelf, parent, true);
-    clones.push(...clonedSelf);
+    for (const node of clonedSelf) clones.push(node);
   });
 
   return this._make(clones);
