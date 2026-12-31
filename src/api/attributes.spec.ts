@@ -1397,6 +1397,20 @@ describe('$(...)', () => {
       expect(withClass('foo-bar').hasClass('foo-ba')).toBe(false);
     });
 
+    it('should match a list of names regardless of whitespace in the attribute', () => {
+      expect(withClass('foo  bar').hasClass('foo bar')).toBe(true);
+      expect(withClass('foo\tbar').hasClass('foo bar')).toBe(true);
+      expect(withClass(' foo\n bar ').hasClass('foo bar')).toBe(true);
+      expect(withClass('foo bar').hasClass('bar foo')).toBe(false);
+      expect(withClass('foo  bar').hasClass('foo  bar')).toBe(false);
+      expect(withClass('foo\tbar').hasClass('foo\tbar')).toBe(false);
+      expect(withClass('foo barbaz').hasClass('foo bar')).toBe(false);
+      expect(withClass('foo\u00A0bar baz').hasClass('foo\u00A0bar baz')).toBe(
+        true,
+      );
+      expect(withClass('foo\u00A0bar baz').hasClass('bar baz')).toBe(false);
+    });
+
     it('should check multiple classes', () => {
       // Add a class
       $('.apple').addClass('red');
@@ -1472,6 +1486,17 @@ describe('$(...)', () => {
       expect($('.apple').hasClass('red')).toBe(true);
       expect($('.apple').hasClass('tasty')).toBe(true);
     });
+
+    it.each([
+      ['a\tb\nc', 'b d', 'a\tb\nc d'],
+      ['a ', ' b', 'a b'],
+    ])(
+      '(class) : should add missing classes after one space: %j, %j',
+      (before, added, after) => {
+        const $p = load('<p></p>')('p').attr('class', before);
+        expect($p.addClass(added).attr('class')).toBe(after);
+      },
+    );
 
     it('(fn) : should add classes returned from the function', () => {
       const $fruits = $('#fruits').children().add($('#fruits'));
