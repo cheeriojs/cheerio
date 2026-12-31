@@ -1,4 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
+
 import * as fixtures from '../__fixtures__/fixtures.js';
 import { load } from '../load-parse.js';
 
@@ -17,6 +18,7 @@ describe('$.extract', () => {
     const $ = load(fixtures.eleven);
     const $root = $.root();
 
+    // oxlint-disable-next-line typescript/no-generated-empty-object-type -- The type for no selectors is under test.
     expectTypeOf($root.extract({})).toEqualTypeOf<Record<never, never>>();
     const emptyExtract = $root.extract({});
     expect(emptyExtract).toStrictEqual({});
@@ -31,6 +33,30 @@ describe('$.extract', () => {
     }>();
     const simpleExtract = $root.extract({ foo: 'bar' });
     expect(simpleExtract).toStrictEqual({ foo: undefined });
+  });
+
+  it('should keep `__proto__` as an own result key', () => {
+    const $ = load(fixtures.eleven);
+    const $root = $.root();
+    const map: Record<string, string | [string]> = {
+      ['__proto__']: ['.red'] as [string],
+    };
+
+    const result = $root.extract(map);
+    expect(Object.getOwnPropertyDescriptor(result, '__proto__')).toStrictEqual({
+      value: ['Four', 'Five', 'Nine'],
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+
+    const scalar = $root.extract({ ['__proto__']: '.sel' });
+    expect(Object.getOwnPropertyDescriptor(scalar, '__proto__')).toStrictEqual({
+      value: 'Three',
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   });
 
   it('should extract values for existing selectors', () => {

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { cheerio, eleven, food } from './__fixtures__/fixtures.js';
 import type { CheerioAPI } from './index.js';
+import { load as loadSlim } from './slim.js';
 
 describe('cheerio', () => {
   describe('.html', () => {
@@ -51,10 +53,106 @@ describe('cheerio', () => {
       );
     });
 
+    it('(<cheerio>, <opts>) : applies options to a Cheerio selection', () => {
+      const $ = cheerio.load('<p>x<br>y</p>', null, false);
+      const $p = $('p');
+
+      expect($.html($p, { xml: true })).toBe('<p>x<br/>y</p>');
+      expect($p.toString()).toBe('<p>x<br>y</p>');
+    });
+
+    it('(<cheerio>, <opts>) : keeps the options of a selection from another document', () => {
+      const $ = cheerio.load('<p>x</p>', null, false);
+      const $other = cheerio.load(
+        '<p>&amp;<br></p>',
+        { xml: { decodeEntities: false } },
+        false,
+      );
+      const $p = $other('p');
+      const { options } = $p;
+
+      expect($.html($p, { xml: { selfClosingTags: false } })).toBe(
+        '<p>&amp;<br></br></p>',
+      );
+      expect($.xml($p)).toBe('<p>&amp;<br/></p>');
+      expect($p.options).toBe(options);
+      expect($p.find('br')).toHaveLength(1);
+
+      // The other way around, the options of `$other` don't apply.
+      expect($other.html($('<p>&amp;</p>'), { xml: true })).toBe(
+        '<p>&amp;</p>',
+      );
+    });
+
+    it('(<cheerio>, <opts>) : keeps the renderer of a slim selection', () => {
+      const $p = loadSlim('<p>a<br>b</p>', null, false)('p');
+
+      expect(cheerio.html($p, {})).toBe('<p>a<br>b</p>');
+      expect(cheerio.xml($p)).toBe('<p>a<br/>b</p>');
+    });
+
+    it.each([{ xml: true }, { xmlMode: true }])(
+      '(<cheerio>, <opts>) : renders a selection like its node after loading with %o',
+      (loadOptions) => {
+        const $ = cheerio.load('<p>x<br>y</p>', loadOptions, false);
+        const $p = $('p');
+
+        expect($.html($p, { xmlMode: false })).toBe('<p>x<br>y</p>');
+        expect($.html($p[0], { xmlMode: false })).toBe('<p>x<br>y</p>');
+      },
+    );
+
+    it.each([{ xmlMode: false }, { xml: false }])(
+      '(%o) : renders a document loaded with `xml: true` as HTML',
+      (options) => {
+        const $ = cheerio.load('<style>a < b && c > d</style><p>x<br>y</p>', {
+          xml: true,
+        });
+        const expected = '<style>a < b && c > d</style><p>x<br>y</p>';
+
+        expect($.html(options)).toBe(expected);
+        expect($.html($('style, p'), options)).toBe(expected);
+        expect($.html()).toBe(
+          '<style>a &lt; b &amp;&amp; c &gt; d</style><p>x<br>y</br></p>',
+        );
+
+        const $raw = cheerio.load('<p>a &copy; b<br>c</p>', {
+          xml: { decodeEntities: false },
+        });
+        expect($raw.html(options)).toBe('<p>a &copy; b<br>c</p>');
+      },
+    );
+
     it('() : does not crash with `null` as `this` value', () => {
       const { html } = cheerio;
       expect(html.call(null as never)).toBe('');
       expect(html.call(null as never, '#nothing')).toBe('');
+    });
+  });
+
+  describe('.xml', () => {
+    it('(<cheerio>) : renders a Cheerio selection as XML', () => {
+      const $ = cheerio.load('<div><br></div>', null, false);
+      const $div = $('div');
+
+      expect($.xml($div)).toBe('<div><br/></div>');
+      expect($div.toString()).toBe('<div><br></div>');
+    });
+
+    it('(<cheerio>) : renders as XML after loading with `xml: { xmlMode: false }`', () => {
+      const $ = cheerio.load(
+        '<p>x<br>y &copy;</p>',
+        { xml: { xmlMode: false, decodeEntities: false } },
+        false,
+      );
+
+      expect($.xml()).toBe('<p>x<br/>y &copy;</p>');
+      expect($.xml($('p'))).toBe('<p>x<br/>y &copy;</p>');
+    });
+
+    it('() : does not crash with `null` as `this` value', () => {
+      const { xml } = cheerio;
+      expect(xml.call(null as never)).toBe('');
     });
   });
 
@@ -84,14 +182,14 @@ describe('cheerio', () => {
       const $ = cheerio.load(
         '<a>This is <div>a child with <span>another child and <!-- a comment --> not a comment</span> followed by <em>one last child</em> and some final</div> text.</a>',
       );
-      expect(cheerio.text($.root())).toBe(
+      expect($.text()).toBe(
         'This is a child with another child and  not a comment followed by one last child and some final text.',
       );
     });
 
-    it('(cheerio object) : should not omit script tags', () => {
+    it('() : should not omit script tags', () => {
       const $ = cheerio.load('<script>console.log("test")</script>');
-      expect(cheerio.text($.root())).toBe('console.log("test")');
+      expect($.text()).toBe('console.log("test")');
     });
 
     it('(cheerio object) : should omit style tags', () => {
@@ -111,22 +209,22 @@ describe('cheerio', () => {
     const $ = cheerio.load('');
 
     it('() : returns null', () => {
-      expect($.parseHTML()).toBe(null);
+      expect($.parseHTML()).toBeNull();
     });
 
     it('(null) : returns null', () => {
-      expect($.parseHTML(null)).toBe(null);
+      expect($.parseHTML(null)).toBeNull();
     });
 
     it('("") : returns null', () => {
-      expect($.parseHTML('')).toBe(null);
+      expect($.parseHTML('')).toBeNull();
     });
 
     it('(largeHtmlString) : parses large HTML strings', () => {
       const html = '<div></div>'.repeat(10);
       const nodes = $.parseHTML(html);
 
-      expect(nodes.length).toBe(10);
+      expect(nodes).toHaveProperty('length', 10);
       expect(nodes).toBeInstanceOf(Array);
     });
 
@@ -174,7 +272,7 @@ describe('cheerio', () => {
     it('(garbageInput) : should not cause an error', () => {
       expect(
         $.parseHTML('<#if><tr><p>This is a test.</p></tr><#/if>'),
-      ).toBeTruthy();
+      ).toBeInstanceOf(Array);
     });
 
     it('(text) : should return an array that is not effected by DOM manipulation methods', () => {
@@ -213,7 +311,7 @@ describe('cheerio', () => {
     const $ = cheerio.load('');
 
     it('should be a function', () => {
-      expect(typeof $.merge).toBe('function');
+      expect($.merge).toBeTypeOf('function');
     });
 
     it('(arraylike, arraylike) : should modify the first array, but not the second', () => {
@@ -221,7 +319,7 @@ describe('cheerio', () => {
       const arr2 = [4, 5, 6];
 
       const ret = $.merge(arr1, arr2);
-      expect(typeof ret).toBe('object');
+      expect(ret).toBeTypeOf('object');
       expect(Array.isArray(ret)).toBe(true);
       expect(ret).toBe(arr1);
       expect(arr1).toHaveLength(6);
@@ -251,15 +349,15 @@ describe('cheerio', () => {
     });
 
     it('(?, ?) : should gracefully reject invalid inputs', () => {
-      expect($.merge([4], 3 as never)).toBeFalsy();
-      expect($.merge({} as never, {} as never)).toBeFalsy();
-      expect($.merge([], {} as never)).toBeFalsy();
-      expect($.merge({} as never, [])).toBeFalsy();
+      expect($.merge([4], 3 as never)).toBeUndefined();
+      expect($.merge({} as never, {} as never)).toBeUndefined();
+      expect($.merge([], {} as never)).toBeUndefined();
+      expect($.merge({} as never, [])).toBeUndefined();
       const fakeArray1 = { length: 3, 0: 'a', 1: 'b', 3: 'd' };
-      expect($.merge(fakeArray1, [])).toBeFalsy();
-      expect($.merge([], fakeArray1)).toBeFalsy();
-      expect($.merge({ length: '7' } as never, [])).toBeFalsy();
-      expect($.merge({ length: -1 }, [])).toBeFalsy();
+      expect($.merge(fakeArray1, [])).toBeUndefined();
+      expect($.merge([], fakeArray1)).toBeUndefined();
+      expect($.merge({ length: '7' } as never, [])).toBeUndefined();
+      expect($.merge({ length: -1 }, [])).toBeUndefined();
     });
 
     it('(?, ?) : should no-op on invalid inputs', () => {

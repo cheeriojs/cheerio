@@ -1,15 +1,16 @@
 {
   "extends": "astro/tsconfigs/strict",
   "compilerOptions": {
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["./src/*"]
     },
     "jsx": "react-jsx",
     "jsxImportSource": "react",
     "resolveJsonModule": true,
     "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    /* Node.js runs the scripts by removing their types. */
+    "erasableSyntaxOnly": true
   },
-  "include": ["src", ".astro", "*.json", "*.mjs"]
+  "include": ["src", ".astro", "*.json", "*.ts", "scripts"]
 }

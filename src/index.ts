@@ -3,6 +3,31 @@
  *   convenience methods for loading documents from various sources.
  */
 
+import { finished, Writable } from 'node:stream';
+
+import {
+  decodeBuffer,
+  DecodeStream,
+  type SnifferOptions,
+} from 'encoding-sniffer';
+import * as htmlparser2 from 'htmlparser2';
+import { adapter as htmlparser2Adapter } from 'parse5-htmlparser2-tree-adapter';
+import { ParserStream as Parse5Stream } from 'parse5-parser-stream';
+/*
+ * `undici` is only needed by `fromURL`, and importing it costs around 60ms and
+ * 8MB of heap. It is therefore loaded lazily, the same way `node:http` does it.
+ */
+import type * as undici from 'undici';
+import { MIMEType } from 'whatwg-mimetype';
+
+import { load } from './load-parse.js';
+import type { CheerioAPI } from './load.js';
+import {
+  type CheerioOptions,
+  flattenOptions,
+  type InternalOptions,
+} from './options.js';
+
 export * from './load-parse.js';
 export type {
   AnyNode,
@@ -16,29 +41,6 @@ export type {
 } from './slim.js';
 export { contains, merge } from './static.js';
 export type * from './types.js';
-
-import { finished, Writable } from 'node:stream';
-import {
-  DecodeStream,
-  decodeBuffer,
-  type SnifferOptions,
-} from 'encoding-sniffer';
-import * as htmlparser2 from 'htmlparser2';
-import { adapter as htmlparser2Adapter } from 'parse5-htmlparser2-tree-adapter';
-import { ParserStream as Parse5Stream } from 'parse5-parser-stream';
-/*
- * `undici` is only needed by `fromURL`, and importing it costs around 60ms and
- * 8MB of heap. It is therefore loaded lazily, the same way `node:http` does it.
- */
-import type * as undici from 'undici';
-import { MIMEType } from 'whatwg-mimetype';
-import type { CheerioAPI } from './load.js';
-import { load } from './load-parse.js';
-import {
-  type CheerioOptions,
-  flattenOptions,
-  type InternalOptions,
-} from './options.js';
 
 /**
  * Sniffs the encoding of a buffer, then creates a querying function bound to a
@@ -64,7 +66,7 @@ export function loadBuffer(
 ): CheerioAPI {
   const opts = flattenOptions(options);
   const str = decodeBuffer(buffer, {
-    defaultEncoding: opts?.xmlMode ? 'utf8' : 'windows-1252',
+    defaultEncoding: opts.xmlMode ? 'utf8' : 'windows-1252',
     ...options.encoding,
   });
 
@@ -72,10 +74,10 @@ export function loadBuffer(
 }
 
 function _stringStream(
-  options: InternalOptions | undefined,
+  options: InternalOptions,
   cb: (err: Error | null | undefined, $: CheerioAPI) => void,
 ): Writable {
-  if (options?._useHtmlParser2) {
+  if (options._useHtmlParser2) {
     const parser = htmlparser2.createDocumentStream(
       (err, document) => cb(err, load(document, options)),
       options,
@@ -98,7 +100,6 @@ function _stringStream(
     });
   }
 
-  options ??= {};
   options.treeAdapter ??= htmlparser2Adapter;
 
   if (options.scriptingEnabled !== false) {
@@ -174,7 +175,7 @@ export function decodeStream(
   const opts = flattenOptions(cheerioOptions);
 
   // Set the default encoding to UTF-8 for XML mode
-  encoding.defaultEncoding ??= opts?.xmlMode ? 'utf8' : 'windows-1252';
+  encoding.defaultEncoding ??= opts.xmlMode ? 'utf8' : 'windows-1252';
 
   const decodeStream = new DecodeStream(encoding);
   const loadStream = _stringStream(opts, cb);
@@ -187,11 +188,12 @@ export function decodeStream(
 type UndiciStreamOptions = Omit<
   undici.Dispatcher.RequestOptions<unknown>,
   'path'
->;
+> &
+  undici.interceptors.RedirectInterceptorOpts;
 
 /** Options accepted by {@link fromURL}. */
 export interface CheerioRequestOptions extends DecodeStreamOptions {
-  /** The options passed to `undici`'s `stream` method. */
+  /** The options passed to `undici`'s `stream` method and redirect interceptor. */
   requestOptions?: UndiciStreamOptions;
 }
 
@@ -206,7 +208,8 @@ const defaultRequestOptions: UndiciStreamOptions = {
 /**
  * `fromURL` loads a document from a URL.
  *
- * By default, redirects are allowed and non-2xx responses are rejected.
+ * By default, up to five redirects are followed, including redirects to other
+ * origins, and non-2xx responses are rejected.
  *
  * @category Loading
  * @example
@@ -232,7 +235,7 @@ export async function fromURL(
   } = options;
   let undiciStream: Promise<undici.Dispatcher.StreamData<unknown>> | undefined;
 
-  const { Client, errors, interceptors } = await import('undici');
+  const { Agent, errors, interceptors } = await import('undici');
 
   // Add headers if none were supplied.
   const urlObject = typeof url === 'string' ? new URL(url) : url;
@@ -240,10 +243,14 @@ export async function fromURL(
     headers: defaultRequestOptions.headers,
     path: urlObject.pathname + urlObject.search,
     ...requestOptions,
+    origin: urlObject.origin,
   };
 
+  // One connection per origin, so a redirect within an origin reuses it.
+  const agent = new Agent({ connections: 1 });
+
   const promise = new Promise<CheerioAPI>((resolve, reject) => {
-    undiciStream = new Client(urlObject.origin)
+    undiciStream = agent
       .compose(interceptors.redirect({ maxRedirections: 5 }))
       .stream(streamOptions, (res) => {
         if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -286,6 +293,7 @@ export async function fromURL(
         const opts: DecodeStreamOptions = {
           encoding,
           // Set XML mode based on the MIME type.
+          // oxlint-disable-next-line typescript/no-deprecated -- The caller's `xmlMode` below overrides this one, but not `xml`.
           xmlMode: mimeType.isXML(),
           baseURI,
           ...cheerioOptions,
@@ -295,8 +303,11 @@ export async function fromURL(
       });
   });
 
-  // Let's make sure the request is completed before returning the promise.
-  await undiciStream;
-
-  return promise;
+  try {
+    // Let's make sure the request is completed before returning the promise.
+    await undiciStream;
+    return await promise;
+  } finally {
+    await agent.close();
+  }
 }

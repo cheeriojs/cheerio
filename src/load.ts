@@ -1,5 +1,6 @@
 import type { AnyNode, Document, Element, ParentNode } from 'domhandler';
 import { ElementType } from 'htmlparser2';
+
 import { Cheerio } from './cheerio.js';
 import {
   type CheerioOptions,
@@ -111,7 +112,9 @@ export interface CheerioAPI extends StaticType {
  *
  * @param parse - Parser used to convert input into a document.
  * @param render - Renderer used to serialize nodes back to markup.
+ * @returns A load function that uses the supplied parser and renderer.
  */
+// oxlint-disable-next-line max-lines-per-function -- All of it is `load`, which uses this parser and renderer.
 export function getLoad(
   parse: Cheerio<AnyNode>['_parse'],
   render: (
@@ -133,6 +136,7 @@ export function getLoad(
    * @returns The loaded document.
    * @see {@link https://cheerio.js.org/docs/basics/loading#load} for additional usage information.
    */
+  // oxlint-disable-next-line max-lines-per-function -- The class and `initialize` share the root and options of this document.
   return function load(
     content: string | AnyNode | AnyNode[] | Buffer,
     options?: CheerioOptions | null,
@@ -181,7 +185,7 @@ export function getLoad(
         return cheerio;
       }
 
-      _parse(
+      override _parse(
         content: string | Document | AnyNode | AnyNode[] | Buffer,
         options: InternalOptions,
         isDocument: boolean,
@@ -190,8 +194,11 @@ export function getLoad(
         return parse(content, options, isDocument, context);
       }
 
-      _render(dom: AnyNode | ArrayLike<AnyNode>): string {
-        return render(dom, this.options);
+      _render(
+        dom: AnyNode | ArrayLike<AnyNode>,
+        options = this.options,
+      ): string {
+        return render(dom, options);
       }
     }
 
@@ -237,10 +244,12 @@ export function getLoad(
                 selector
               : undefined;
 
-      const instance = new LoadedCheerio(elements, rootInstance, options);
-
       if (elements) {
-        return instance as Cheerio<Result>;
+        return new LoadedCheerio(
+          elements,
+          rootInstance,
+          options,
+        ) as Cheerio<Result>;
       }
 
       if (typeof selector !== 'string') {
@@ -250,7 +259,7 @@ export function getLoad(
       // We know that our selector is a string now.
       let search = selector;
 
-      const searchContext: Cheerio<AnyNode> | undefined = context
+      const searchContext: Cheerio<AnyNode> = context
         ? // If we don't have a context, maybe we have a root, from loading
           typeof context === 'string'
           ? isHtml(context)
@@ -272,9 +281,6 @@ export function getLoad(
                 options,
               )
         : rootInstance;
-
-      // If we still don't have a context, return
-      if (!searchContext) return instance as Cheerio<Result>;
 
       /*
        * #id, .class, tag

@@ -1,6 +1,7 @@
 import type { AnyNode, Element } from 'domhandler';
 import { parseDocument } from 'htmlparser2';
 import { describe, expect, it } from 'vitest';
+
 import { cheerio, food, fruits, noscript } from './__fixtures__/fixtures.js';
 import type { Cheerio } from './index.js';
 
@@ -18,7 +19,7 @@ function testAppleSelect($apple: ArrayLike<Element>) {
   expect($apple).toHaveLength(1);
   const apple = $apple[0];
   expect(apple.parentNode).toHaveProperty('tagName', 'ul');
-  expect(apple.prev).toBe(null);
+  expect(apple.prev).toBeNull();
   expect((apple.next as Element).attribs).toHaveProperty('class', 'orange');
   expect(apple.childNodes).toHaveLength(1);
   expect(apple.childNodes[0]).toHaveProperty('data', 'Apple');
@@ -67,19 +68,16 @@ describe('cheerio', () => {
     expect($script[0].childNodes).toHaveLength(0);
   });
 
-  // eslint-disable-next-line vitest/expect-expect
   it('should be able to select .apple with only a context', () => {
     const $apple = cheerio('.apple', fruits);
     testAppleSelect($apple);
   });
 
-  // eslint-disable-next-line vitest/expect-expect
   it('should be able to select .apple with a node as context', () => {
     const $apple = cheerio('.apple', cheerio(fruits)[0]);
     testAppleSelect($apple);
   });
 
-  // eslint-disable-next-line vitest/expect-expect
   it('should be able to select .apple with only a root', () => {
     const $apple = cheerio('.apple', null, fruits);
     testAppleSelect($apple);
@@ -124,19 +122,16 @@ describe('cheerio', () => {
     });
   });
 
-  // eslint-disable-next-line vitest/expect-expect
   it('should be able to do: cheerio("#fruits .apple")', () => {
     const $apple = cheerio('#fruits .apple', fruits);
     testAppleSelect($apple);
   });
 
-  // eslint-disable-next-line vitest/expect-expect
   it('should be able to do: cheerio("li.apple")', () => {
     const $apple = cheerio('li.apple', fruits);
     testAppleSelect($apple);
   });
 
-  // eslint-disable-next-line vitest/expect-expect
   it('should be able to select by attributes', () => {
     const $apple = cheerio('li[class=apple]', fruits);
     testAppleSelect($apple);
@@ -222,20 +217,17 @@ describe('cheerio', () => {
 
   it('(extended Array) should not interfere with prototype methods (issue #119)', () => {
     const extended: AnyNode[] = [];
-    // @ts-expect-error - Ignore for testing
-    extended.find =
-      // @ts-expect-error - Ignore for testing
-      extended.children =
-      // @ts-expect-error - Ignore for testing
-      extended.each =
-        () => {
-          /* Ignore */
-        };
+    Object.assign(extended, {
+      find: () => undefined,
+      children: () => undefined,
+      each: () => undefined,
+    });
     const $empty = cheerio(extended);
+    const $plain = cheerio([]);
 
-    expect($empty.find).toBe(cheerio.prototype.find);
-    expect($empty.children).toBe(cheerio.prototype.children);
-    expect($empty.each).toBe(cheerio.prototype.each);
+    expect($empty.find).toBe($plain.find);
+    expect($empty.children).toBe($plain.children);
+    expect($empty.each).toBe($plain.each);
   });
 
   it('cheerio.html(null) should return a "" string', () => {
@@ -245,13 +237,13 @@ describe('cheerio', () => {
   it('should set html(number) as a string', () => {
     const $elem = cheerio('<div>');
     $elem.html(123 as never);
-    expect(typeof $elem.text()).toBe('string');
+    expect($elem.text()).toBeTypeOf('string');
   });
 
   it('should set text(number) as a string', () => {
     const $elem = cheerio('<div>');
     $elem.text(123 as never);
-    expect(typeof $elem.text()).toBe('string');
+    expect($elem.text()).toBeTypeOf('string');
   });
 
   describe('.load', () => {
@@ -263,8 +255,9 @@ describe('cheerio', () => {
 
     // Issue #1092
     it('should handle a character `)` in `:contains` selector', () => {
-      const result =
-        cheerio.load('<p>)aaa</p>')(String.raw`:contains('\)aaa')`);
+      const result = cheerio.load('<p>)aaa</p>')(
+        String.raw`:contains('\)aaa')`,
+      );
       expect(result).toHaveLength(3);
       expect(result.first().prop('tagName')).toBe('HTML');
       expect(result.eq(1).prop('tagName')).toBe('BODY');
@@ -381,7 +374,7 @@ describe('cheerio', () => {
 
         const $div = $('div');
 
-        expect(typeof $div.myPlugin).toBe('function');
+        expect($div.myPlugin).toBeTypeOf('function');
         expect($div.myPlugin().context).toBe($div);
         expect($div.myPlugin(1, 2, 3).args).toStrictEqual([1, 2, 3]);
       });
@@ -397,7 +390,7 @@ describe('cheerio', () => {
 
         const $div = $('div');
 
-        expect(typeof $div.myPlugin).toBe('function');
+        expect($div.myPlugin).toBeTypeOf('function');
         expect($div.myPlugin().context).toBe($div);
         expect($div.myPlugin(1, 2, 3).args).toStrictEqual([1, 2, 3]);
       });
@@ -460,7 +453,7 @@ describe('cheerio', () => {
         const result = cheerio.load(noscript, options)('noscript');
         expect(result).toHaveLength(1);
         expect(result[0]).toHaveProperty('sourceCodeLocation');
-        expect(typeof result[0].sourceCodeLocation).toBe('object');
+        expect(result[0].sourceCodeLocation).toBeTypeOf('object');
       }
     });
   });

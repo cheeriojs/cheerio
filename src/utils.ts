@@ -1,3 +1,8 @@
+import type { AnyNode } from 'domhandler';
+
+import type { Cheerio } from './cheerio.js';
+import { asciiUppercase } from './constants.js';
+
 export {
   hasChildren,
   isCDATA,
@@ -7,9 +12,6 @@ export {
   isTag,
   isText,
 } from 'domhandler';
-
-import type { AnyNode } from 'domhandler';
-import type { Cheerio } from './cheerio.js';
 
 /**
  * Checks if an object is a Cheerio instance.
@@ -36,7 +38,7 @@ export function isCheerio<T>(
  * @returns String in camel case notation.
  */
 export function camelCase(str: string): string {
-  return str.replace(/[._-](\w|$)/g, (_, x) => (x as string).toUpperCase());
+  return str.replace(/[._-](\w|$)/gu, (_, x) => (x as string).toUpperCase());
 }
 
 /**
@@ -49,7 +51,7 @@ export function camelCase(str: string): string {
  * @returns String in "CSS case".
  */
 export function cssCase(str: string): string {
-  return str.replace(/[A-Z]/g, '-$&').toLowerCase();
+  return str.replace(asciiUppercase, '-$&').toLowerCase();
 }
 
 /**

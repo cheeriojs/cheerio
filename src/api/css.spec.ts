@@ -1,5 +1,6 @@
 import type { Element } from 'domhandler';
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { cheerio, mixedText } from '../__fixtures__/fixtures.js';
 import { type Cheerio, load } from '../index.js';
 
@@ -47,6 +48,45 @@ describe('$(...)', () => {
         margin: '1px',
         color: 'blue',
       });
+    });
+
+    it('(prop): should match property names case-insensitively', () => {
+      const el = cheerio('<li style="Color: blue; --Main-Color: red">');
+      expect(el.css('color')).toBe('blue');
+      expect(el.css('COLOR')).toBe('blue');
+      expect(el.css(['color'])).toStrictEqual({ color: 'blue' });
+      expect(el.css('--Main-Color')).toBe('red');
+      expect(el.css('--main-color')).toBeUndefined();
+      el.css('COLOR', 'green');
+      expect(el.attr('style')).toBe('--Main-Color: red; COLOR: green;');
+    });
+
+    it('folds only ASCII names', () => {
+      const el = cheerio('<li style="Color: red; bac\u{212A}ground: green">');
+      expect(el.css(['COLOR'])).toStrictEqual({ COLOR: 'red' });
+      expect(el.css('background')).toBeUndefined();
+    });
+
+    it('reads the last declaration in any spelling', () => {
+      const el = cheerio('<li style="top: 1px; Top: 2px; top: 3px">');
+      expect(el.css(['top', 'TOP'])).toStrictEqual({ top: '3px', TOP: '3px' });
+      expect(el.css()).toStrictEqual({ top: '3px', Top: '2px' });
+      el.css('Top', (_i, old) => `calc(${old} + 1px)`);
+      expect(el.attr('style')).toBe('Top: calc(3px + 1px);');
+    });
+
+    it('moves a property set in another spelling to the end of the style', () => {
+      const el = cheerio(
+        '<li style="margin-left: 1px; Margin-Left: 2px; margin: 3px">',
+      );
+      el.css('margin-left', '4px');
+      expect(el.attr('style')).toBe('margin: 3px; margin-left: 4px;');
+    });
+
+    it('(prop, ""): should unset every spelling', () => {
+      const el = cheerio('<li style="top: 1px; Top: 2px; margin: 0">');
+      el.css('TOP', '');
+      expect(el.attr('style')).toBe('margin: 0;');
     });
 
     it('(prop, val): should set a css property', () => {
@@ -110,6 +150,7 @@ describe('$(...)', () => {
 
     describe('(prop, function):', () => {
       let $el: Cheerio<Element>;
+
       beforeEach(() => {
         const $ = load(
           '<div style="margin: 0px;"></div><div style="margin: 1px;"></div><div style="margin: 2px;">',
@@ -136,6 +177,22 @@ describe('$(...)', () => {
         expect($el.eq(1).attr('style')).toBe('');
         expect($el.eq(2).attr('style')).toBe('margin: 2px;');
       });
+
+      it('should keep a change that the function makes to the style', () => {
+        const $ = load('<li style="color: red; top: 1px">');
+        $('li').css('color', function () {
+          $(this).css({ height: '5px', top: '' });
+          return 'blue';
+        });
+        expect($('li').attr('style')).toBe('color: blue; height: 5px;');
+      });
+
+      it('should leave the style as written if there is no value', () => {
+        const el = cheerio('<li style="Color:red;color:blue"></li><li></li>');
+        el.css('color', () => undefined);
+        expect(el.eq(0).attr('style')).toBe('Color:red;color:blue');
+        expect(el.eq(1).attr('style')).toBeUndefined();
+      });
     });
 
     it('(obj): should set each key and val', () => {
@@ -154,11 +211,200 @@ describe('$(...)', () => {
         });
       });
 
+      it.each([
+        {
+          name: 'inside a quoted url() argument (#5410)',
+          style: `background:url("data:image/svg+xml;utf8,<svg fill='rgb(0,0,0)' xmlns='http://www.w3.org/2000/svg'/>"); color: red`,
+          expected: {
+            background: `url("data:image/svg+xml;utf8,<svg fill='rgb(0,0,0)' xmlns='http://www.w3.org/2000/svg'/>")`,
+            color: 'red',
+          },
+        },
+        {
+          name: 'inside double-quoted strings',
+          style: 'content: "a; b: c"; width: 1px',
+          expected: { content: '"a; b: c"', width: '1px' },
+        },
+        {
+          name: 'inside single-quoted strings',
+          style: "content: 'a; b: c'; width: 1px",
+          expected: { content: "'a; b: c'", width: '1px' },
+        },
+        {
+          name: 'at escaped quotes inside strings',
+          style: String.raw`content: 'it\'s; a: b'; width: 1px`,
+          expected: { content: String.raw`'it\'s; a: b'`, width: '1px' },
+        },
+        {
+          name: 'at escaped CRLF newlines inside strings',
+          style: 'content: "a\\\r\n; b: c"; color: red',
+          expected: { content: '"a\\\r\n; b: c"', color: 'red' },
+        },
+        {
+          name: 'after hex escapes ending in a newline inside strings',
+          style: 'content: "a\\41\n; b: c"; color: red',
+          expected: { content: '"a\\41\n; b: c"', color: 'red' },
+        },
+        {
+          name: 'after hex escapes ending in CRLF inside strings',
+          style: 'content: "a\\41\r\n; b: c"; color: red',
+          expected: { content: '"a\\41\r\n; b: c"', color: 'red' },
+        },
+        {
+          name: 'inside comments',
+          style: 'color: red /* a; b: c */; width: 1px',
+          expected: { color: 'red /* a; b: c */', width: '1px' },
+        },
+        {
+          name: 'inside a function whose name ends in url',
+          style: 'background: myurl(a /* ) */; b: c); color: red',
+          expected: { background: 'myurl(a /* ) */; b: c)', color: 'red' },
+        },
+        {
+          name: 'inside a function named 1url',
+          style: String.raw`background: \31 url(a /* ) */; b: c); color: red`,
+          expected: {
+            background: String.raw`\31 url(a /* ) */; b: c)`,
+            color: 'red',
+          },
+        },
+        {
+          name: 'inside a function named x:url',
+          style: String.raw`background: x\:url(a /* ) */; b: c); color: red`,
+          expected: {
+            background: String.raw`x\:url(a /* ) */; b: c)`,
+            color: 'red',
+          },
+        },
+        {
+          name: 'inside parentheses after the hash token #url',
+          style: 'background: #url(a /* ) */; b: c); color: red',
+          expected: { background: '#url(a /* ) */; b: c)', color: 'red' },
+        },
+        {
+          name: 'inside parentheses after the at-keyword @url',
+          style: 'background: @url(a /* ) */; b: c); color: red',
+          expected: { background: '@url(a /* ) */; b: c)', color: 'red' },
+        },
+        {
+          name: 'inside a function named --url after an escaped <',
+          style: String.raw`background: \<!--url(a /* ) */; b: c); color: red`,
+          expected: {
+            background: String.raw`\<!--url(a /* ) */; b: c)`,
+            color: 'red',
+          },
+        },
+        {
+          name: 'inside a function named \u{FFFD}url (a NUL)',
+          style: 'background: \0\\75rl(a /* ) */; b: c); color: red',
+          expected: { background: '\0\\75rl(a /* ) */; b: c)', color: 'red' },
+        },
+        {
+          name: 'inside unquoted url() arguments, which have no comments',
+          style: 'background: URL(a/*; b: c); color: red',
+          expected: { background: 'URL(a/*; b: c)', color: 'red' },
+        },
+        {
+          name: 'inside unquoted url() arguments with an escaped name',
+          style: String.raw`background: \75r\6c(a/*; b: c); color: red`,
+          expected: {
+            background: String.raw`\75r\6c(a/*; b: c)`,
+            color: 'red',
+          },
+        },
+        {
+          name: 'inside url() after an escaped backslash',
+          style: String.raw`background: \\:\75rl(a/*; b: c); color: red`,
+          expected: {
+            background: String.raw`\\:\75rl(a/*; b: c)`,
+            color: 'red',
+          },
+        },
+        {
+          name: 'inside url() after an escaped backslash and <!--',
+          style: String.raw`background: \\<!--url(a/*; b: c); color: red`,
+          expected: {
+            background: String.raw`\\<!--url(a/*; b: c)`,
+            color: 'red',
+          },
+        },
+        {
+          name: 'at escapes inside unquoted url() arguments',
+          style: String.raw`background: url(a\)/*; b: c); color: red`,
+          expected: { background: String.raw`url(a\)/*; b: c)`, color: 'red' },
+        },
+        {
+          name: 'at escaped semicolons',
+          style: String.raw`content: \;; width: 1px`,
+          expected: { content: String.raw`\;`, width: '1px' },
+        },
+        {
+          name: 'inside parentheses',
+          style: 'x: f(a; b: c); color: red',
+          expected: { x: 'f(a; b: c)', color: 'red' },
+        },
+        {
+          name: 'inside nested parentheses',
+          style: 'x: f(g(a); b: c); color: red',
+          expected: { x: 'f(g(a); b: c)', color: 'red' },
+        },
+      ])('should not split declarations $name', ({ style, expected }) => {
+        const el = cheerio('<div></div>').attr('style', style);
+        expect(el.css(Object.keys(expected))).toStrictEqual(expected);
+        // Setting another property writes these declarations back unchanged.
+        const declarations = Object.entries(expected).map(
+          ([prop, value]) => `${prop}: ${value};`,
+        );
+        expect(el.css('top', '0').attr('style')).toBe(
+          `${declarations.join(' ')} top: 0;`,
+        );
+      });
+
+      it('should read url() after <!-- as a URL token', () => {
+        const el = cheerio('<div></div>').attr(
+          'style',
+          '--x:<!--url(foo/*bar);color:red',
+        );
+        expect(el.css('color')).toBe('red');
+        expect(el.css('--x', '0').attr('style')).toBe('--x: 0; color: red;');
+      });
+
+      it.each([
+        ['an unquoted url()', `url(data:image/png;base64,${'A'.repeat(1e7)})`],
+        ['commas', ','.repeat(1e7)],
+      ])('should read 10 million characters of %s', (_, value) => {
+        const el = cheerio('<div></div>').attr(
+          'style',
+          `--x:${value};color:red;--y:";color:blue"`,
+        );
+        expect(el.css('color')).toBe('red');
+      });
+
+      it.each([
+        ['name of 10 million characters', `""${'A'.repeat(1e7)}`],
+        ['string with 10 million escapes', `"${String.raw`\"`.repeat(1e7)}"`],
+      ])('should not throw for a %s', (_, value) => {
+        const el = cheerio('<div></div>').attr(
+          'style',
+          `--x:${value};color:red`,
+        );
+        expect(el.css('color')).toBe('red');
+      });
+
+      it('should end a string at an unescaped newline', () => {
+        // Pins that an unterminated string does not swallow later declarations.
+        const el = cheerio('<div></div>').attr(
+          'style',
+          'content: "a\n; color: red',
+        );
+        expect(el.css('color')).toBe('red');
+      });
+
       it('should add malformed values to previous field (#1134)', () => {
         const el = cheerio(
           '<button style="background-image: url(data:image/png;base64,iVBORw0KGgo)"></button>',
         );
-        expect(el.css('background-image')).toStrictEqual(
+        expect(el.css('background-image')).toBe(
           'url(data:image/png;base64,iVBORw0KGgo)',
         );
       });

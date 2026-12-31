@@ -4,7 +4,8 @@ import {
   Document,
   type ParentNode,
 } from 'domhandler';
-import { removeElement } from 'domutils';
+
+import { detach } from './api/detach.js';
 import type { InternalOptions } from './options.js';
 
 /**
@@ -96,9 +97,7 @@ export function update(
     const node = arr[i];
 
     // Cleanly remove existing nodes from their previous structures.
-    if (node.parent && node.parent.children !== arr) {
-      removeElement(node);
-    }
+    if (node.parent && node.parent.children !== arr) detach(arr);
 
     if (parent) {
       node.prev = arr[i - 1] || null;

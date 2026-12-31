@@ -16,11 +16,13 @@ import {
   Text,
 } from 'domhandler';
 import { removeElement } from 'domutils';
+
 import type { Cheerio } from '../cheerio.js';
 import { update as updateDOM } from '../parse.js';
 import { text as staticText } from '../static.js';
 import type { AcceptedElems, BasicAcceptedElems } from '../types.js';
 import { domEach, isCheerio, isHtml } from '../utils.js';
+import { detach } from './detach.js';
 
 /**
  * Create an array of nodes, recursing into arrays and parsing strings if
@@ -341,19 +343,8 @@ function uniqueSplice(
     if (kept !== newElems.length) newElems.length = kept;
   }
 
-  /*
-   * Before splicing in new elements, ensure they do not already appear in the
-   * current array.
-   */
-  for (const node of newElems) {
-    if (node.parent === parent) {
-      const prevIdx = array.indexOf(node);
-      if (prevIdx !== -1 && spliceIdx > prevIdx) {
-        spliceIdx--;
-      }
-    }
-    removeElement(node);
-  }
+  // Detaching moves the index back past nodes that leave `array` before it.
+  spliceIdx = detach(newElems, parent, spliceIdx);
 
   const prev = spliceIdx === 0 ? null : array[spliceIdx - 1];
   const next =
@@ -372,7 +363,7 @@ function uniqueSplice(
     prev.next = newElems[0] ?? next;
   }
   if (next) {
-    next.prev = newElems[newElems.length - 1] ?? prev;
+    next.prev = newElems.at(-1) ?? prev;
   }
   return array.splice(spliceIdx, spliceCount, ...newElems);
 }
@@ -498,6 +489,26 @@ export const prepend: <T extends AnyNode>(
   uniqueSplice(children, 0, 0, dom, parent);
 });
 
+/**
+ * Move nodes to the end of the innermost element of a wrapper.
+ *
+ * @param nodes - The nodes to move. Becomes the `children` array of `target`.
+ * @param target - The innermost element; it has no child elements.
+ */
+function moveIntoWrapper(nodes: AnyNode[], target: ParentNode): void {
+  if (target.children.length > 0) {
+    // Keep text and comments, but not the content fragment of a template.
+    const kept = target.children.filter((child) => !isDocument(child));
+    // Put them first in the same array, so `updateDOM` finds the moved nodes in place.
+    for (const node of kept) nodes.push(node);
+    for (let i = nodes.length - 1; i >= kept.length; i--) {
+      nodes[i] = nodes[i - kept.length];
+    }
+    for (let i = 0; i < kept.length; i++) nodes[i] = kept[i];
+  }
+  updateDOM(nodes, target);
+}
+
 function _wrap(
   insert: (
     el: AnyNode,
@@ -509,20 +520,32 @@ function _wrap(
     this: Cheerio<T>,
     wrapper: AcceptedElems<AnyNode>,
   ) {
+    // An empty selection does not parse the selector, so it cannot throw.
+    if (this.length === 0) return this;
+
     const lastIdx = this.length - 1;
     const lastParent = this.parents().last();
+    const isSelector = typeof wrapper === 'string' && !isHtml(wrapper);
+    // Removed elements use the loaded document. A document target has no fallback.
+    const context: Cheerio<AnyNode> | null =
+      isSelector &&
+      lastParent.length === 0 &&
+      this.is((_, el) => !isDocument(el))
+        ? this._root
+        : lastParent;
+    const template = isSelector
+      ? context?.find(wrapper).first().clone()
+      : undefined;
+    if (isSelector && !template?.length) return this;
 
     for (let i = 0; i < this.length; i++) {
       const el = this[i];
-      const wrapperContext: Cheerio<AnyNode> | null =
-        lastParent.length > 0 || isDocument(el) ? lastParent : this._root;
+      if (template && lastParent.length === 0 && isDocument(el)) continue;
 
       const wrap =
         typeof wrapper === 'function'
           ? wrapper.call(el, i, el)
-          : typeof wrapper === 'string' && !isHtml(wrapper)
-            ? wrapperContext?.find(wrapper).clone()
-            : wrapper;
+          : (template ?? wrapper);
 
       const [wrapperDom] = this._makeDomArray(wrap, i < lastIdx);
 
@@ -567,30 +590,13 @@ function _wrap(
  * @example
  *
  * ```js
- * const redFruit = $('<div class="red-fruit"></div>');
- * $('.apple').wrap(redFruit);
- *
- * //=> <ul id="fruits">
- * //     <div class="red-fruit">
- * //      <li class="apple">Apple</li>
- * //     </div>
- * //     <li class="orange">Orange</li>
- * //     <li class="plum">Plum</li>
- * //   </ul>
- *
  * const healthy = $('<div class="healthy"></div>');
- * $('li').wrap(healthy);
- *
+ * $('.apple, .pear').wrap(healthy);
+ * $('#fruits').prop('outerHTML');
  * //=> <ul id="fruits">
- * //     <div class="healthy">
- * //       <li class="apple">Apple</li>
- * //     </div>
- * //     <div class="healthy">
- * //       <li class="orange">Orange</li>
- * //     </div>
- * //     <div class="healthy">
- * //        <li class="plum">Plum</li>
- * //     </div>
+ * //     <div class="healthy"><li class="apple">Apple</li></div>
+ * //     <li class="orange">Orange</li>
+ * //     <div class="healthy"><li class="pear">Pear</li></div>
  * //   </ul>
  * ```
  *
@@ -607,7 +613,7 @@ export const wrap: <T extends AnyNode>(
   const { parent } = el;
   const index = parent ? parent.children.indexOf(el) : 0;
 
-  updateDOM([el], elInsertLocation);
+  moveIntoWrapper([el], elInsertLocation);
   if (parent) {
     /*
      * The previous operation removed the current element from `parent.children`,
@@ -631,30 +637,13 @@ export const wrap: <T extends AnyNode>(
  * @example
  *
  * ```js
- * const redFruit = $('<div class="red-fruit"></div>');
- * $('.apple').wrapInner(redFruit);
- *
- * //=> <ul id="fruits">
- * //     <li class="apple">
- * //       <div class="red-fruit">Apple</div>
- * //     </li>
- * //     <li class="orange">Orange</li>
- * //     <li class="pear">Pear</li>
- * //   </ul>
- *
  * const healthy = $('<div class="healthy"></div>');
- * $('li').wrapInner(healthy);
- *
+ * $('.apple, .pear').wrapInner(healthy);
+ * $('#fruits').prop('outerHTML');
  * //=> <ul id="fruits">
- * //     <li class="apple">
- * //       <div class="healthy">Apple</div>
- * //     </li>
- * //     <li class="orange">
- * //       <div class="healthy">Orange</div>
- * //     </li>
- * //     <li class="pear">
- * //       <div class="healthy">Pear</div>
- * //     </li>
+ * //     <li class="apple"><div class="healthy">Apple</div></li>
+ * //     <li class="orange">Orange</li>
+ * //     <li class="pear"><div class="healthy">Pear</div></li>
  * //   </ul>
  * ```
  *
@@ -668,7 +657,7 @@ export const wrapInner: <T extends AnyNode>(
   wrapper: AcceptedElems<AnyNode>,
 ) => Cheerio<T> = _wrap((el, elInsertLocation, wrapperDom) => {
   if (!hasChildren(el)) return;
-  updateDOM(el.children, elInsertLocation);
+  moveIntoWrapper(el.children, elInsertLocation);
   updateDOM(wrapperDom, el);
 });
 
@@ -849,7 +838,7 @@ export function after<T extends AnyNode>(
   const lastIdx = this.length - 1;
 
   return domEach(this, (el, i) => {
-    if (!(hasChildren(el) && el.parent)) {
+    if (!el.parent) {
       return;
     }
 
@@ -862,7 +851,8 @@ export function after<T extends AnyNode>(
 
     const domSrc =
       typeof elems[0] === 'function'
-        ? elems[0].call(el, i, this._render(el.children))
+        ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
+          elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
     const dom = this._makeDomArray(domSrc, i < lastIdx);
@@ -966,7 +956,7 @@ export function before<T extends AnyNode>(
   const lastIdx = this.length - 1;
 
   return domEach(this, (el, i) => {
-    if (!(hasChildren(el) && el.parent)) {
+    if (!el.parent) {
       return;
     }
 
@@ -979,7 +969,8 @@ export function before<T extends AnyNode>(
 
     const domSrc =
       typeof elems[0] === 'function'
-        ? elems[0].call(el, i, this._render(el.children))
+        ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
+          elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
     const dom = this._makeDomArray(domSrc, i < lastIdx);
@@ -1077,10 +1068,7 @@ export function remove<T extends AnyNode>(
   // Filter if we have selector
   const elems = selector ? this.filter(selector) : this;
 
-  domEach(elems, (el) => {
-    removeElement(el);
-    el.prev = el.next = el.parent = null;
-  });
+  detach(elems);
 
   return this;
 }
@@ -1305,6 +1293,9 @@ export function toString<T extends AnyNode>(this: Cheerio<T>): string {
  * Get the combined text contents of each element in the set of matched
  * elements, including their descendants.
  *
+ * Like `textContent`, this adds nothing between elements: `<p>a</p><p>b</p>`
+ * gives `ab`. The browser's `HTMLElement.innerText` would add line breaks.
+ *
  * @category Manipulation
  * @example
  *
@@ -1312,10 +1303,8 @@ export function toString<T extends AnyNode>(this: Cheerio<T>): string {
  * $('.orange').text();
  * //=> Orange
  *
- * $('ul').text();
- * //=>  Apple
- * //    Orange
- * //    Pear
+ * $('li').text();
+ * //=> AppleOrangePear
  * ```
  *
  * @returns The text contents of the collection.
@@ -1330,8 +1319,8 @@ export function text<T extends AnyNode>(this: Cheerio<T>): string;
  * @example
  *
  * ```js
- * $('.orange').text('Orange');
- * //=> <div class="orange">Orange</div>
+ * $('.orange').text('Tangerine').prop('outerHTML');
+ * //=> <li class="orange">Tangerine</li>
  * ```
  *
  * @param str - The text to set as the content of each matched element.

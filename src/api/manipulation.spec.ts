@@ -1,5 +1,6 @@
 import type { AnyNode, Element, ParentNode } from 'domhandler';
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import {
   divcontainers,
   fruits,
@@ -236,12 +237,12 @@ describe('$(...)', () => {
       const doc = load(
         `${'<div>'.repeat(length)}<p></p><section>${'<span>'.repeat(length)}${'</span>'.repeat(length)}</section>${'</div>'.repeat(length)}`,
       );
-      let reads = 0;
+      const counts = { reads: 0 };
       for (const div of doc('div').toArray()) {
         let { parent } = div;
         Object.defineProperty(div, 'parent', {
           get() {
-            reads++;
+            counts.reads++;
             return parent;
           },
           set(value: ParentNode | null) {
@@ -252,7 +253,7 @@ describe('$(...)', () => {
 
       move(doc);
 
-      expect(reads).toBeLessThan(10 * length);
+      expect(counts.reads).toBeLessThan(10 * length);
     });
 
     it.each([
@@ -274,12 +275,12 @@ describe('$(...)', () => {
           `<main>${'<div>'.repeat(length)}${'</div>'.repeat(length)}</main>${'<section>'.repeat(length)}<p></p>${'</section>'.repeat(length)}`,
         );
         const divs = doc('div').toArray();
-        let reads = 0;
+        const counts = { reads: 0 };
         for (const section of doc('section').toArray()) {
           let { parent } = section;
           Object.defineProperty(section, 'parent', {
             get() {
-              reads++;
+              counts.reads++;
               return parent;
             },
             set(value: ParentNode | null) {
@@ -290,7 +291,7 @@ describe('$(...)', () => {
 
         move(doc);
 
-        expect(reads).toBeLessThanOrEqual(length);
+        expect(counts.reads).toBeLessThanOrEqual(length);
         const nodes = doc(inserted).toArray();
         expect(nodes).toHaveLength(length);
         expect(nodes.every((node, i) => node === divs[i])).toBe(true);
@@ -322,12 +323,12 @@ describe('$(...)', () => {
         const length = 1000;
         const doc = load('<div><p></p><p></p>'.repeat(length));
         const divs = doc('div').toArray();
-        let reads = 0;
+        const counts = { reads: 0 };
         for (const div of divs) {
           let { parent } = div;
           Object.defineProperty(div, 'parent', {
             get() {
-              reads++;
+              counts.reads++;
               return parent;
             },
             set(value: ParentNode | null) {
@@ -338,7 +339,7 @@ describe('$(...)', () => {
 
         for (const div of divs) move(doc, doc(div).children('p'));
 
-        expect(reads).toBeLessThanOrEqual(length);
+        expect(counts.reads).toBeLessThanOrEqual(length);
         expect(doc('b')).toHaveLength(inserted * length);
       },
     );
@@ -349,12 +350,12 @@ describe('$(...)', () => {
       const doc = load(
         `<a><b><i><i><i><i></i></i></i></i></b></a><u></u><section>${'<span>'.repeat(length)}${'</span>'.repeat(length)}</section>${'<w>'.repeat(length)}<t></t>${'</w>'.repeat(length)}`,
       );
-      let reads = 0;
+      const counts = { reads: 0 };
       for (const w of doc('w').toArray()) {
         let { parent } = w;
         Object.defineProperty(w, 'parent', {
           get() {
-            reads++;
+            counts.reads++;
             return parent;
           },
           set(value: ParentNode | null) {
@@ -365,19 +366,19 @@ describe('$(...)', () => {
 
       doc('i:empty, u, t').replaceWith(doc('a, b'));
 
-      expect(reads).toBeLessThan(10);
+      expect(counts.reads).toBeLessThan(10);
       expect(doc('t')).toHaveLength(0);
     });
 
     it('should check the wrappers of nested elements in linear work', () => {
       const length = 1000;
       const doc = load(`${'<div>'.repeat(length)}<i></i>`);
-      let reads = 0;
+      const counts = { reads: 0 };
       for (const div of doc('div').toArray()) {
         let { children } = div;
         Object.defineProperty(div, 'children', {
           get() {
-            reads++;
+            counts.reads++;
             return children;
           },
           set(value: AnyNode[]) {
@@ -389,7 +390,7 @@ describe('$(...)', () => {
       doc('div').wrap('<s></s>');
 
       // The cycle check walks the wrapper's descendants through `children`.
-      expect(reads).toBeLessThan(10 * length);
+      expect(counts.reads).toBeLessThan(10 * length);
       expect(doc('s > div')).toHaveLength(length);
     });
 
@@ -575,6 +576,30 @@ describe('$(...)', () => {
       expect($('b>.apple')).toHaveLength(1);
     });
 
+    it('(html) : should keep the text and comments of the innermost element', () => {
+      const $test = load('<p>1</p><p>2</p>', null, false);
+      $test('p').wrap('<div>a<b>b<!--c--></b>d</div>');
+
+      expect($test.html()).toBe(
+        '<div>a<b>b<!--c--><p>1</p></b>d</div><div>a<b>b<!--c--><p>2</p></b>d</div>',
+      );
+
+      const p = $test('p')[0];
+      const comment = $test('b')[0].children[1];
+      expect(p.prev).toBe(comment);
+      expect(comment.next).toBe(p);
+      expect(p.next).toBeNull();
+    });
+
+    it('(html) : should not keep the content fragment of a template', () => {
+      const $test = load('<p>1</p>', null, false);
+      $test('p').wrap('<template></template>');
+
+      expect($test('template').contents().toArray()).toStrictEqual(
+        $test('p').toArray(),
+      );
+    });
+
     it('(selector) : wraps the content with a copy of the first matched element', () => {
       $('.apple').wrap('.orange, .pear');
 
@@ -586,6 +611,62 @@ describe('$(...)', () => {
       expect($oranges.eq(0).children()[0]).toBe($('.apple')[0]);
       expect($('.apple').parent()[0]).toBe($oranges[0]);
       expect($oranges.eq(1).children()).toHaveLength(0);
+    });
+
+    it('(selector) : should search for the wrapper once', () => {
+      const n = 200;
+      let calls = 0;
+      /*
+       * The template follows the targets, so searching again would find the
+       * copy wrapped around an earlier target.
+       */
+      const $doc = load(`${'<div><b></b></div>'.repeat(n)}<i class="t"></i>`, {
+        pseudos: {
+          counted: (el) => {
+            calls++;
+            return el.attribs['class'] === 't';
+          },
+        },
+      });
+      $doc('b').wrap(':counted');
+      expect($doc('i.t > b')).toHaveLength(n);
+      // No copy carries an earlier target along.
+      expect($doc('b b')).toHaveLength(0);
+      // One search visits each of the 2n + 3 elements below `html` once.
+      expect(calls).toBeLessThan(n * 3);
+    });
+
+    it('(selector) : should copy the wrapper as it was before the call', () => {
+      const $doc = load(
+        '<div class="x">A</div><section id="t"><b class="x">A</b></section><div class="x">A</div>',
+      );
+      $doc('.x').wrapInner('#t');
+      expect($doc('div.x').last().find('section#t')).toHaveLength(1);
+    });
+
+    it('(selector) : should skip the empty wrapper lookup and share it for added targets', () => {
+      let matches = 0;
+      const doc = load('<i></i><b>one</b><b>two</b>', {
+        pseudos: {
+          template: (el) => {
+            if (el.name !== 'i') return false;
+            matches++;
+            return true;
+          },
+        },
+      });
+      const removed = doc('b').remove();
+      const root = doc.root();
+      const html = root.html();
+
+      doc([])
+        .wrapInner('[')
+        .add([root[0], ...removed])
+        .wrapInner(':template');
+
+      expect(matches).toBe(1);
+      expect(root.html()).toBe(html);
+      expect(removed.children('i').text()).toBe('onetwo');
     });
 
     it('(fn) : should invoke the provided function with the correct arguments and context', () => {
@@ -740,13 +821,35 @@ describe('$(...)', () => {
       expect($('.container').children()).toHaveLength(3);
     });
 
+    it('(html) : should keep the text and comments of the innermost element', () => {
+      const $test = load('<p>1<i>2</i></p><p></p>', null, false);
+      $test('p').wrapInner('<div>a<b>b<!--c--></b>d</div>');
+
+      expect($test.html()).toBe(
+        '<p><div>a<b>b<!--c-->1<i>2</i></b>d</div></p><p><div>a<b>b<!--c--></b>d</div></p>',
+      );
+
+      const [, comment, text, i] = $test('b')[0].children;
+      expect(comment.next).toBe(text);
+      expect(text.prev).toBe(comment);
+      expect(text.parent).toBe($test('b')[0]);
+      expect(i.next).toBeNull();
+    });
+
+    it('(Cheerio object) : should keep the text of a wrapper inside the element', () => {
+      const $test = load('<p>1<i>2</i>3</p>', null, false);
+      $test('p').wrapInner($test('i'));
+
+      expect($test.html()).toBe('<p><i>213</i></p>');
+    });
+
     it("(selector) : should wrap the html of the element with the selector's first match", () => {
       $('.apple').wrapInner('.orange, .pear');
       const $oranges = $('.orange');
       expect($('.pear')).toHaveLength(1);
       expect($oranges).toHaveLength(2);
       expect($oranges.eq(0).parent()[0]).toBe($('.apple')[0]);
-      expect($oranges.eq(0).text()).toBe('Apple');
+      expect($oranges.eq(0).text()).toBe('OrangeApple');
       expect($('.apple').eq(0).children()[0]).toBe($oranges[0]);
       expect($oranges.eq(1).parent()[0]).toBe($fruits[0]);
       expect($oranges.eq(1).text()).toBe('Orange');
@@ -1051,7 +1154,7 @@ describe('$(...)', () => {
         i++;
         return '';
       });
-      expect(i).toBeFalsy();
+      expect(i).toBe(0);
 
       $new.wrapAll(function (index) {
         expect(this).toBe($new[0]);
@@ -1238,13 +1341,13 @@ describe('$(...)', () => {
         .children()
         .children()
         .parent();
-      expect($obj).toBeTruthy();
+      expect($obj).toHaveLength(1);
     });
 
     it('($(...)) : should remove from root element', () => {
       const $plum = $('<li class="plum">Plum</li>');
       const { parent } = $plum[0];
-      expect(parent).toBeTruthy();
+      expect(parent).toHaveProperty('type', 'root');
 
       $fruits.append($plum);
       expect($plum[0].parent?.type).not.toBe('root');
@@ -1480,6 +1583,27 @@ describe('$(...)', () => {
       expect($fruits.after()[0].tagName).toBe('ul');
     });
 
+    it('(html) : should insert after text and comment node targets', () => {
+      const $ = load('<p>hello<!--marker--><b>world</b>tail</p>');
+      const p = $('p')[0];
+      const contents = $('p').contents();
+      contents.slice(0, 2).after('<i>+</i>');
+      contents.eq(3).after('<i>end</i>');
+      expect($('p').html()).toBe(
+        'hello<i>+</i><!--marker--><i>+</i><b>world</b>tail<i>end</i>',
+      );
+      const children = $('p').contents().toArray();
+      expect(children[0].prev).toBeNull();
+      expect(children.at(-1)?.next).toBeNull();
+      for (const child of children) {
+        expect(child.parent).toBe(p);
+      }
+      for (let i = 1; i < children.length; i++) {
+        expect(children[i].prev).toBe(children[i - 1]);
+        expect(children[i - 1].next).toBe(children[i]);
+      }
+    });
+
     it('(html) : should add element as next sibling', () => {
       const grape = '<li class="grape">Grape</li>';
       $('.apple').after(grape);
@@ -1610,7 +1734,31 @@ describe('$(...)', () => {
       );
 
       expect($text('body').html()).toBe(
-        '<a>1</a><c>1added</c>TEXT<b>2</b><c>2added</c>',
+        '<a>1</a><c>1added</c>TEXT<c>added</c><b>2</b><c>2added</c>',
+      );
+    });
+
+    it('(fn) : should pass an empty html argument for text and comment targets', () => {
+      const $ = load('<p><a>1</a>TEXT<!--c--><span></span></p>');
+      const contents = $('p').contents();
+      const args: [number, string][] = [];
+      const thisValues: AnyNode[] = [];
+
+      contents.after(function (i, content) {
+        args.push([i, content]);
+        thisValues.push(this);
+        return i === 1 || i === 2 ? '<i>+</i>' : '';
+      });
+
+      expect(args).toStrictEqual([
+        [0, '1'],
+        [1, ''],
+        [2, ''],
+        [3, ''],
+      ]);
+      expect(thisValues).toStrictEqual(contents.toArray());
+      expect($('p').html()).toBe(
+        '<a>1</a>TEXT<i>+</i><!--c--><i>+</i><span></span>',
       );
     });
 
@@ -1663,8 +1811,8 @@ describe('$(...)', () => {
     it('(existing Node) : should remove existing nodes from previous locations', () => {
       $('.orange').insertAfter('.pear');
       expect($fruits.children().eq(1).hasClass('orange')).toBe(false);
-      expect($fruits.children().length).toBe(3);
-      expect($('.orange').length).toBe(1);
+      expect($fruits.children()).toHaveProperty('length', 3);
+      expect($('.orange')).toHaveProperty('length', 1);
     });
 
     it('(existing Node) : should update original direct siblings', () => {
@@ -1681,9 +1829,9 @@ describe('$(...)', () => {
       expect($('.orange').next().hasClass('apple')).toBe(true);
       expect($('.pear').next().hasClass('apple')).toBe(true);
       expect($('.pear').prev().hasClass('apple')).toBe(true);
-      expect($fruits.children().length).toBe(4);
+      expect($fruits.children()).toHaveProperty('length', 4);
       const apples = $('.apple');
-      expect(apples.length).toBe(2);
+      expect(apples).toHaveProperty('length', 2);
       expect(apples.eq(0).prev().hasClass('orange')).toBe(true);
       expect(apples.eq(1).prev().hasClass('pear')).toBe(true);
     });
@@ -1698,9 +1846,9 @@ describe('$(...)', () => {
 
     it('(single) should return the new element for chaining', () => {
       const $grape = $('<li class="grape">Grape</li>').insertAfter('.apple');
-      expect($grape.cheerio).toBeTruthy();
-      expect($grape.each).toBeTruthy();
-      expect($grape.length).toBe(1);
+      expect($grape.cheerio).toBe('[cheerio object]');
+      expect($grape.each).toBeTypeOf('function');
+      expect($grape).toHaveProperty('length', 1);
       expect($grape.hasClass('grape')).toBe(true);
     });
 
@@ -1708,9 +1856,9 @@ describe('$(...)', () => {
       const $purple = $(
         '<li class="grape">Grape</li><li class="plum">Plum</li>',
       ).insertAfter('.apple');
-      expect($purple.cheerio).toBeTruthy();
-      expect($purple.each).toBeTruthy();
-      expect($purple.length).toBe(2);
+      expect($purple.cheerio).toBe('[cheerio object]');
+      expect($purple.each).toBeTypeOf('function');
+      expect($purple).toHaveProperty('length', 2);
       expect($purple.eq(0).hasClass('grape')).toBe(true);
       expect($purple.eq(1).hasClass('plum')).toBe(true);
     });
@@ -1719,9 +1867,9 @@ describe('$(...)', () => {
       const $purple = $(
         '<li class="grape">Grape</li><li class="plum">Plum</li>',
       ).insertAfter('.apple, .pear');
-      expect($purple.cheerio).toBeTruthy();
-      expect($purple.each).toBeTruthy();
-      expect($purple.length).toBe(4);
+      expect($purple.cheerio).toBe('[cheerio object]');
+      expect($purple.each).toBeTypeOf('function');
+      expect($purple).toHaveProperty('length', 4);
       expect($purple.eq(0).hasClass('grape')).toBe(true);
       expect($purple.eq(1).hasClass('plum')).toBe(true);
       expect($purple.eq(2).hasClass('grape')).toBe(true);
@@ -1730,17 +1878,17 @@ describe('$(...)', () => {
 
     it('(single) should return the existing element for chaining', () => {
       const $pear = $('.pear').insertAfter('.apple');
-      expect($pear.cheerio).toBeTruthy();
-      expect($pear.each).toBeTruthy();
-      expect($pear.length).toBe(1);
+      expect($pear.cheerio).toBe('[cheerio object]');
+      expect($pear.each).toBeTypeOf('function');
+      expect($pear).toHaveProperty('length', 1);
       expect($pear.hasClass('pear')).toBe(true);
     });
 
     it('(single) should return the existing elements for chaining', () => {
       const $things = $('.orange, .apple').insertAfter('.pear');
-      expect($things.cheerio).toBeTruthy();
-      expect($things.each).toBeTruthy();
-      expect($things.length).toBe(2);
+      expect($things.cheerio).toBe('[cheerio object]');
+      expect($things.each).toBeTypeOf('function');
+      expect($things).toHaveProperty('length', 2);
       expect($things.eq(0).hasClass('apple')).toBe(true);
       expect($things.eq(1).hasClass('orange')).toBe(true);
     });
@@ -1748,9 +1896,9 @@ describe('$(...)', () => {
     it('(multiple) should return the existing elements for chaining', () => {
       $('<li class="grape">Grape</li>').insertAfter('.apple');
       const $things = $('.orange, .apple').insertAfter('.pear, .grape');
-      expect($things.cheerio).toBeTruthy();
-      expect($things.each).toBeTruthy();
-      expect($things.length).toBe(4);
+      expect($things.cheerio).toBe('[cheerio object]');
+      expect($things.each).toBeTypeOf('function');
+      expect($things).toHaveProperty('length', 4);
       expect($things.eq(0).hasClass('apple')).toBe(true);
       expect($things.eq(1).hasClass('orange')).toBe(true);
       expect($things.eq(2).hasClass('apple')).toBe(true);
@@ -1761,6 +1909,16 @@ describe('$(...)', () => {
   describe('.before', () => {
     it('() : should do nothing', () => {
       expect($('#fruits').before()[0].tagName).toBe('ul');
+    });
+
+    it('(html) : should insert before text and comment node targets', () => {
+      const $ = load('<p>hello<!--marker--><b>world</b>tail</p>');
+      const contents = $('p').contents();
+      contents.slice(0, 2).before('<i>+</i>');
+      contents.eq(3).before('<i>end</i>');
+      expect($('p').html()).toBe(
+        '<i>+</i>hello<i>+</i><!--marker--><b>world</b><i>end</i>tail',
+      );
     });
 
     it('(html) : should add element as previous sibling', () => {
@@ -1893,7 +2051,7 @@ describe('$(...)', () => {
       );
 
       expect($text('body').html()).toBe(
-        '<c>1added</c><a>1</a>TEXT<c>2added</c><b>2</b>',
+        '<c>1added</c><a>1</a><c>added</c>TEXT<c>2added</c><b>2</b>',
       );
     });
 
@@ -1946,8 +2104,8 @@ describe('$(...)', () => {
     it('(existing Node) : should remove existing nodes from previous locations', () => {
       $('.pear').insertBefore('.apple');
       expect($fruits.children().eq(2).hasClass('pear')).toBe(false);
-      expect($fruits.children().length).toBe(3);
-      expect($('.pear').length).toBe(1);
+      expect($fruits.children()).toHaveProperty('length', 3);
+      expect($('.pear')).toHaveProperty('length', 1);
     });
 
     it('(existing Node) : should update original direct siblings', () => {
@@ -1964,9 +2122,9 @@ describe('$(...)', () => {
       expect($('.apple').next().hasClass('pear')).toBe(true);
       expect($('.orange').prev().hasClass('pear')).toBe(true);
       expect($('.orange').next()).toHaveLength(0);
-      expect($fruits.children().length).toBe(4);
+      expect($fruits.children()).toHaveProperty('length', 4);
       const pears = $('.pear');
-      expect(pears.length).toBe(2);
+      expect(pears).toHaveProperty('length', 2);
       expect(pears.eq(0).next().hasClass('apple')).toBe(true);
       expect(pears.eq(1).next().hasClass('orange')).toBe(true);
     });
@@ -1982,9 +2140,9 @@ describe('$(...)', () => {
 
     it('(single) should return the new element for chaining', () => {
       const $grape = $('<li class="grape">Grape</li>').insertBefore('.apple');
-      expect($grape.cheerio).toBeTruthy();
-      expect($grape.each).toBeTruthy();
-      expect($grape.length).toBe(1);
+      expect($grape.cheerio).toBe('[cheerio object]');
+      expect($grape.each).toBeTypeOf('function');
+      expect($grape).toHaveProperty('length', 1);
       expect($grape.hasClass('grape')).toBe(true);
     });
 
@@ -1992,9 +2150,9 @@ describe('$(...)', () => {
       const $purple = $(
         '<li class="grape">Grape</li><li class="plum">Plum</li>',
       ).insertBefore('.apple');
-      expect($purple.cheerio).toBeTruthy();
-      expect($purple.each).toBeTruthy();
-      expect($purple.length).toBe(2);
+      expect($purple.cheerio).toBe('[cheerio object]');
+      expect($purple.each).toBeTypeOf('function');
+      expect($purple).toHaveProperty('length', 2);
       expect($purple.eq(0).hasClass('grape')).toBe(true);
       expect($purple.eq(1).hasClass('plum')).toBe(true);
     });
@@ -2003,9 +2161,9 @@ describe('$(...)', () => {
       const $purple = $(
         '<li class="grape">Grape</li><li class="plum">Plum</li>',
       ).insertBefore('.apple, .pear');
-      expect($purple.cheerio).toBeTruthy();
-      expect($purple.each).toBeTruthy();
-      expect($purple.length).toBe(4);
+      expect($purple.cheerio).toBe('[cheerio object]');
+      expect($purple.each).toBeTypeOf('function');
+      expect($purple).toHaveProperty('length', 4);
       expect($purple.eq(0).hasClass('grape')).toBe(true);
       expect($purple.eq(1).hasClass('plum')).toBe(true);
       expect($purple.eq(2).hasClass('grape')).toBe(true);
@@ -2014,17 +2172,17 @@ describe('$(...)', () => {
 
     it('(single) should return the existing element for chaining', () => {
       const $orange = $('.orange').insertBefore('.apple');
-      expect($orange.cheerio).toBeTruthy();
-      expect($orange.each).toBeTruthy();
-      expect($orange.length).toBe(1);
+      expect($orange.cheerio).toBe('[cheerio object]');
+      expect($orange.each).toBeTypeOf('function');
+      expect($orange).toHaveProperty('length', 1);
       expect($orange.hasClass('orange')).toBe(true);
     });
 
     it('(single) should return the existing elements for chaining', () => {
       const $things = $('.orange, .pear').insertBefore('.apple');
-      expect($things.cheerio).toBeTruthy();
-      expect($things.each).toBeTruthy();
-      expect($things.length).toBe(2);
+      expect($things.cheerio).toBe('[cheerio object]');
+      expect($things.each).toBeTypeOf('function');
+      expect($things).toHaveProperty('length', 2);
       expect($things.eq(0).hasClass('orange')).toBe(true);
       expect($things.eq(1).hasClass('pear')).toBe(true);
     });
@@ -2032,9 +2190,9 @@ describe('$(...)', () => {
     it('(multiple) should return the existing elements for chaining', () => {
       $('<li class="grape">Grape</li>').insertBefore('.apple');
       const $things = $('.orange, .apple').insertBefore('.pear, .grape');
-      expect($things.cheerio).toBeTruthy();
-      expect($things.each).toBeTruthy();
-      expect($things.length).toBe(4);
+      expect($things.cheerio).toBe('[cheerio object]');
+      expect($things.each).toBeTypeOf('function');
+      expect($things).toHaveProperty('length', 4);
       expect($things.eq(0).hasClass('apple')).toBe(true);
       expect($things.eq(1).hasClass('orange')).toBe(true);
       expect($things.eq(2).hasClass('apple')).toBe(true);
@@ -2066,7 +2224,7 @@ describe('$(...)', () => {
       expect(root?.type).toBe('root');
 
       $plum.remove();
-      expect($plum[0].parent).toBe(null);
+      expect($plum[0].parent).toBeNull();
       expect(root?.childNodes).not.toContain($plum[0]);
     });
   });
@@ -2099,7 +2257,7 @@ describe('$(...)', () => {
       const $new = $('<ul></ul>');
       const $replaced = $src.find('span').replaceWith($new[0]);
       expect($new[0].parentNode).toBe($src[0]);
-      expect($replaced[0].parentNode).toBe(null);
+      expect($replaced[0].parentNode).toBeNull();
       expect($.html($src)).toBe('<h2>hi <ul></ul></h2>');
     });
 
@@ -2124,7 +2282,7 @@ describe('$(...)', () => {
       const $new = $('<div>here</div>');
       const $replaced = $src.find('span').replaceWith($new);
       expect($new[0].parentNode).toBe($src[0]);
-      expect($replaced[0].parentNode).toBe(null);
+      expect($replaced[0].parentNode).toBeNull();
       expect($.html($src)).toBe('<h2>hi <div>here</div></h2>');
     });
 
@@ -2140,14 +2298,14 @@ describe('$(...)', () => {
       const $src = $('<h2>hi <span>there</span></h2>');
       const newStr = '<div>here</div>';
       const $replaced = $src.find('span').replaceWith(newStr);
-      expect($replaced[0].parentNode).toBe(null);
+      expect($replaced[0].parentNode).toBeNull();
       expect($.html($src)).toBe('<h2>hi <div>here</div></h2>');
     });
 
     it('(str) : should replace all selected elements', () => {
       const $src = $('<b>a<br>b<br>c<br>d</b>');
       const $replaced = $src.find('br').replaceWith(' ');
-      expect($replaced[0].parentNode).toBe(null);
+      expect($replaced[0].parentNode).toBeNull();
       expect($.html($src)).toBe('<b>a b c d</b>');
     });
 
@@ -2496,7 +2654,9 @@ describe('$(...)', () => {
         document = load([document, empty], {}, false).root()[0];
       }
 
-      const render = () => load(document).root().toString();
+      function render() {
+        return load(document).root().toString();
+      }
       expect(render).not.toThrow();
       expect(render()).toBe('<p>first</p>');
     });
@@ -2615,7 +2775,7 @@ describe('$(...)', () => {
 
     it('( undefined ) : should act as an accessor', () => {
       const $div = $('<div>test</div>');
-      expect(typeof $div.text(undefined as never)).toBe('string');
+      expect($div.text(undefined as never)).toBeTypeOf('string');
       expect($div.text()).toBe('test');
     });
 
@@ -2661,7 +2821,7 @@ describe('$(...)', () => {
         '<div><span>foo</span><span>bar</span><span>baz</span></div>',
       ).children();
       const $elem = $src.clone();
-      expect($elem.length).toBe(3);
+      expect($elem).toHaveProperty('length', 3);
       expect($elem.parent()).toHaveLength(0);
       expect($elem.text()).toBe($src.text());
       $src.text('rofl');
@@ -2673,7 +2833,7 @@ describe('$(...)', () => {
         .root()
         .children();
       const $elem = $src.clone();
-      expect($elem.length).toBe(1);
+      expect($elem).toHaveProperty('length', 1);
       expect($elem.parent()).toHaveLength(0);
       expect($elem.text()).toBe($src.text());
       $src.text('rofl');

@@ -9,7 +9,6 @@ import {
   type AnyNode,
   type Document,
   type Element,
-  hasChildren,
   isDocument,
   isTag,
 } from 'domhandler';
@@ -20,12 +19,12 @@ import {
   prevElementSibling,
   uniqueSort,
 } from 'domutils';
+
 import type { Cheerio } from '../cheerio.js';
-import { contains } from '../static.js';
 import type { AcceptedFilters, FilterFunction } from '../types.js';
 import { domEach, isCheerio } from '../utils.js';
 
-const reContextSelector = /^\s*(?:[+~]|:scope\b)/;
+const reContextSelector = /^\s*(?:[+~]|:scope\b)/u;
 
 /**
  * Get the descendants of each element in the current set of matched elements,
@@ -54,14 +53,33 @@ export function find<T extends AnyNode>(
   }
 
   if (typeof selectorOrHaystack !== 'string') {
+    if (this.length === 0) return this._make([]);
     const haystack = isCheerio(selectorOrHaystack)
       ? selectorOrHaystack.toArray()
       : [selectorOrHaystack];
 
-    const context = this.toArray();
+    // Whether a node or one of its ancestors is in the context.
+    const inside = new Map<AnyNode, boolean>();
+    for (let i = 0; i < this.length; i++) inside.set(this[i], true);
+    // A lone context node is not inside itself; with several, another can contain it.
+    const lone = inside.size === 1 ? this[0] : undefined;
 
     return this._make(
-      haystack.filter((elem) => context.some((node) => contains(node, elem))),
+      haystack.filter((elem) => {
+        // A selection built from a sparse array has vacant entries.
+        if (!elem || elem === lone) return false;
+        let node = elem.parent;
+        while (node && !inside.has(node)) node = node.parent;
+        const found = node !== null && inside.get(node) === true;
+        for (
+          let above = elem.parent;
+          above && above !== node;
+          above = above.parent
+        ) {
+          inside.set(above, found);
+        }
+        return found;
+      }),
     );
   }
 
@@ -151,9 +169,17 @@ function _getMatcher<P>(
 }
 
 /** Matcher that adds multiple elements for each entry in the input. */
-const _matcher = _getMatcher((fn: (elem: AnyNode) => Element[], elems) =>
-  elems.toArray().flatMap((elem) => fn(elem)),
-);
+const _matcher = _getMatcher((fn: (elem: AnyNode) => Element[], elems) => {
+  // `fn` returns a new array, so the later matches can go into the first one.
+  const matched = elems.length > 0 && 0 in elems ? fn(elems[0]) : [];
+  for (let i = 1; i < elems.length; i++) {
+    // Skip holes in the selection.
+    if (i in elems) {
+      for (const match of fn(elems[i])) matched.push(match);
+    }
+  }
+  return matched;
+});
 
 /** Matcher that adds at most one element for each entry in the input. */
 const _singleMatcher = _getMatcher(
@@ -260,7 +286,7 @@ export const parent: <T extends AnyNode>(
  *
  * ```js
  * $('.orange').parents().length;
- * //=> 2
+ * //=> 3
  * $('.orange').parents('#fruits').length;
  * //=> 1
  * ```
@@ -282,7 +308,7 @@ export const parents: <T extends AnyNode>(
     return matched;
   },
   uniqueSort,
-  // eslint-disable-next-line unicorn/no-array-reverse
+  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
   (elems) => elems.reverse(),
 );
 
@@ -295,7 +321,7 @@ export const parents: <T extends AnyNode>(
  * @example
  *
  * ```js
- * $('.orange').parentsUntil('#food').length;
+ * $('.orange').parentsUntil('body').length;
  * //=> 1
  * ```
  *
@@ -311,7 +337,7 @@ export const parentsUntil: <T extends AnyNode>(
 ) => Cheerio<Element> = _matchUntil(
   ({ parent }) => (parent && !isDocument(parent) ? (parent as Element) : null),
   uniqueSort,
-  // eslint-disable-next-line unicorn/no-array-reverse
+  // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
   (elems) => elems.reverse(),
 );
 
@@ -612,7 +638,7 @@ export const children: <T extends AnyNode>(
  *
  * ```js
  * $('#fruits').contents().length;
- * //=> 3
+ * //=> 7
  * ```
  *
  * @returns The children.
@@ -621,10 +647,7 @@ export const children: <T extends AnyNode>(
 export function contents<T extends AnyNode>(
   this: Cheerio<T>,
 ): Cheerio<AnyNode> {
-  const elems = this.toArray().flatMap((elem) =>
-    hasChildren(elem) ? elem.children : [],
-  );
-  return this._make(elems);
+  return this._make(this.toArray().flatMap(getChildren));
 }
 
 /**
@@ -681,7 +704,7 @@ export function each<T>(
  *   })
  *   .toArray()
  *   .join(' ');
- * //=> "apple orange pear"
+ * //=> "Apple Orange Pear"
  * ```
  *
  * @param fn - Function to execute.
@@ -724,7 +747,22 @@ function getFilterFn<T>(
     return (el, i) => (match as FilterFunction<T>).call(el, i, el);
   }
   if (isCheerio<T>(match)) {
-    return (el) => Array.prototype.includes.call(match, el);
+    // A few scans are cheaper than an index, and `.is()` often needs only one. After that, index each item only once.
+    let scans = 0;
+    let seen: Set<T> | undefined;
+    let next = 0;
+    return (el) => {
+      if (scans < 4) {
+        scans++;
+        return Array.prototype.includes.call(match, el);
+      }
+      seen ??= new Set<T>();
+      while (!seen.has(el)) {
+        if (next >= match.length) return false;
+        seen.add(match[next++]);
+      }
+      return true;
+    };
   }
   return (el) => match === el;
 }
@@ -819,6 +857,7 @@ export function filter<T>(
  * @param xmlMode - Whether selector matching should use XML mode.
  * @param root - Optional document root used for selector matching.
  * @param options - Options used for selector matching.
+ * @returns The nodes that match the selector or predicate.
  */
 export function filterArray<T>(
   nodes: T[],
@@ -941,12 +980,33 @@ export function has(
   this: Cheerio<AnyNode | Element>,
   selectorOrHaystack: string | Cheerio<Element> | Element,
 ): Cheerio<AnyNode | Element> {
-  return this.filter(
-    typeof selectorOrHaystack === 'string'
-      ? // Using the `:has` selector here short-circuits searches.
-        `:has(${selectorOrHaystack})`
-      : (_, el) => this._make(el).find(selectorOrHaystack).length > 0,
-  );
+  if (typeof selectorOrHaystack === 'string') {
+    // Using the `:has` selector here short-circuits searches.
+    return this.filter(`:has(${selectorOrHaystack})`);
+  }
+  if (this.length === 0) return this._make([]);
+  const haystack = isCheerio<Element>(selectorOrHaystack)
+    ? selectorOrHaystack
+    : [selectorOrHaystack];
+  // A walk stops at an ancestor an earlier walk marked, with all above it.
+  const ancestors = new Set<AnyNode>();
+  // Marking stops once every selected element is marked.
+  const unmarked = new Set<AnyNode>(this);
+  for (const elem of haystack) {
+    // An element does not contain itself, so its walk cannot mark it.
+    const self = unmarked.has(elem) ? 1 : 0;
+    // A selection built from a sparse array has vacant entries.
+    for (
+      let node = elem?.parent;
+      node && unmarked.size > self && !ancestors.has(node);
+      node = node.parent
+    ) {
+      ancestors.add(node);
+      unmarked.delete(node);
+    }
+    if (unmarked.size === 0) break;
+  }
+  return this.filter((_, el) => ancestors.has(el));
 }
 
 function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {
@@ -954,7 +1014,6 @@ function _at<T>(self: Cheerio<T>, i: number): Cheerio<T> {
    * Not redundant: JavaScript callers pass string indices, and `eq('-1')`
    * would otherwise reach `self.length + i` as string concatenation.
    */
-  // eslint-disable-next-line unicorn/no-useless-coercion
   i = +i;
 
   const isZero = i === 0;
@@ -1094,9 +1153,12 @@ export function toArray<T>(this: Cheerio<T>): T[] {
  *
  * ```js
  * $('.pear').index();
- * //=> 2 $('.orange').index('li');
+ * //=> 2
+ *
+ * $('.orange').index('li');
  * //=> 1
- * $('.apple').index($('#fruit, li'));
+ *
+ * $('#fruits, li').index($('.apple'));
  * //=> 1
  * ```
  *
@@ -1118,11 +1180,10 @@ export function index<T extends AnyNode>(
     $haystack = this._make<AnyNode>(selectorOrNeedle);
     needle = this[0];
   } else {
-    // eslint-disable-next-line unicorn/no-this-assignment
-    $haystack = this;
     needle = isCheerio(selectorOrNeedle)
       ? selectorOrNeedle[0]
       : selectorOrNeedle;
+    return Array.prototype.indexOf.call(this, needle);
   }
 
   return Array.prototype.indexOf.call($haystack, needle);

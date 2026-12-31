@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+
 import { unified } from '@astrojs/markdown-remark';
 import mdx from '@astrojs/mdx';
 import react from '@astrojs/react';
@@ -6,6 +7,7 @@ import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import remarkDirective from 'remark-directive';
+
 import { rehypeExternalLinks } from './src/plugins/rehype-external-links.ts';
 import { remarkAdmonitions } from './src/plugins/remark-admonitions.ts';
 import { remarkInternalLinks } from './src/plugins/remark-internal-links.ts';
@@ -16,9 +18,9 @@ import { remarkPageTitle } from './src/plugins/remark-page-title.ts';
  * The live editors install cheerio from npm. Pin them to the version this site
  * documents, so the examples can't drift from the docs when a new release ships.
  */
-const cheerioVersion = JSON.parse(
+const { version: cheerioVersion } = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
-).version;
+) as { version: string };
 
 export default defineConfig({
   site: 'https://cheerio.js.org',
