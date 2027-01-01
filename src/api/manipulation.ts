@@ -509,26 +509,6 @@ function moveIntoWrapper(nodes: AnyNode[], target: ParentNode): void {
   updateDOM(nodes, target);
 }
 
-/**
- * Find the template for a wrapper selector. Each template is looked up once, so
- * no copy comes from a wrapper that was just inserted.
- *
- * @param context - The elements to search.
- * @param selector - The selector of the wrapper.
- * @param templates - The templates found so far.
- * @returns The template, if there is anything to search.
- */
-function findTemplate(
-  context: Cheerio<AnyNode> | null,
-  selector: string,
-  templates: Map<string, Cheerio<AnyNode>>,
-): Cheerio<AnyNode> | undefined {
-  const template =
-    templates.get(selector) ?? context?.find(selector).first().clone();
-  if (template?.length) templates.set(selector, template);
-  return template;
-}
-
 function _wrap(
   insert: (
     el: AnyNode,
@@ -553,27 +533,33 @@ function _wrap(
       this.is((_, el) => !isDocument(el))
         ? this._root
         : lastParent;
-    const templates = new Map<string, Cheerio<AnyNode>>();
-    if (isSelector && !findTemplate(context, wrapper, templates)?.length) {
-      return this;
+    const template = isSelector
+      ? context?.find(wrapper).first().clone()
+      : undefined;
+    if (isSelector && !template?.length) return this;
+
+    // The first result for each selector that a callback returns.
+    const matches = new Map<string, Cheerio<AnyNode> | undefined>();
+    function resolve(result: BasicAcceptedElems<AnyNode>, el: AnyNode) {
+      // After leading whitespace, `<` marks a callback's string as markup.
+      if (typeof result !== 'string' || result.trimStart().startsWith('<')) {
+        return result;
+      }
+      if (lastParent.length === 0 && isDocument(el)) return;
+      const match =
+        matches.get(result) ?? context?.find(result).first().clone();
+      matches.set(result, match);
+      return match;
     }
 
     for (let i = 0; i < this.length; i++) {
       const el = this[i];
-      let wrap =
-        typeof wrapper === 'function' ? wrapper.call(el, i, el) : wrapper;
+      if (template && lastParent.length === 0 && isDocument(el)) continue;
 
-      // XML names can start with characters that `isHtml` does not know.
-      if (
-        typeof wrap === 'string' &&
-        !isHtml(wrap) &&
-        !wrap.trimStart().startsWith('<')
-      ) {
-        wrap =
-          lastParent.length === 0 && isDocument(el)
-            ? []
-            : (findTemplate(context, wrap, templates) ?? []);
-      }
+      const wrap =
+        typeof wrapper === 'function'
+          ? resolve(wrapper.call(el, i, el), el)
+          : (template ?? wrapper);
 
       const [wrapperDom] = this._makeDomArray(wrap, i < lastIdx);
 

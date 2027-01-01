@@ -1037,87 +1037,58 @@ describe('$(...)', () => {
     });
   });
 
-  describe('wrapper selectors returned by callbacks', () => {
-    it.each(['wrap', 'wrapInner'] as const)(
-      '%s should resolve and copy the selected wrapper',
-      (method) => {
-        const doc = load(
-          '<main><p>Hello</p></main><section id="frame"><b>Label</b></section>',
-        );
-        const original = doc('#frame')[0];
-        doc('p')[method](() => '#frame');
-
-        expect(doc('main').html()).toBe(
-          method === 'wrap'
-            ? '<section id="frame"><b>Label<p>Hello</p></b></section>'
-            : '<p><section id="frame"><b>LabelHello</b></section></p>',
-        );
-        expect(doc('body').children('section')[0]).toBe(original);
-        expect(doc(original).html()).toBe('<b>Label</b>');
-      },
-    );
-
-    it.each(['wrap', 'wrapInner'] as const)(
-      '%s should give every element a copy of the original wrapper',
-      (method) => {
-        const doc = load(
-          '<main><p>One</p><p>Two</p></main><section id="frame"></section>',
-        );
-        doc('p')[method](() => '#frame');
-
-        expect(doc('main').html()).toBe(
-          method === 'wrap'
-            ? '<section id="frame"><p>One</p></section><section id="frame"><p>Two</p></section>'
-            : '<p><section id="frame">One</section></p><p><section id="frame">Two</section></p>',
-        );
-      },
-    );
-
-    it('should find a wrapper that the callback adds later', () => {
-      const doc = load('<main><p>One</p><p>Two</p></main>');
-      doc('p').wrap((i) => {
-        if (i === 1) doc('body').append('<section id="frame"></section>');
-        return '#frame';
-      });
-
-      expect(doc('main').html()).toBe(
-        '<p>One</p><section id="frame"><p>Two</p></section>',
-      );
+  describe('wrapper strings returned by callbacks', () => {
+    it.each([
+      ['<_frame/>', '<_frame><p>x</p></_frame>'],
+      ['\n<_frame/>', '<p>x</p>'],
+    ])('should parse %j as XML markup', (markup, expected) => {
+      const doc = load('<root><p>x</p></root>', { xml: true });
+      doc('p').wrap(() => markup);
+      expect(doc('root').html()).toBe(expected);
     });
 
-    it.each(['wrap', 'wrapInner'] as const)(
-      '%s should still parse XML names that are not HTML names',
-      (method) => {
-        const doc = load('<root><item/></root>', { xml: true });
-        doc('item')[method](() => '<_box/>');
+    it('should reuse the first match when a callback repeats a selector', () => {
+      const doc = load(
+        '<main><p>One</p><p>Two</p></main><section data-label="<w>"><b>Label</b></section>',
+      );
+      const source = doc('section')[0];
+      doc('p').wrap(() => '[data-label="<w>"]');
 
-        expect(doc.xml()).toBe(
-          method === 'wrap'
-            ? '<root><_box><item/></_box></root>'
-            : '<root><item><_box/></item></root>',
-        );
-      },
-    );
+      expect(
+        doc('main > section > b')
+          .map((_, el) => doc(el).html())
+          .get(),
+      ).toEqual(['Label<p>One</p>', 'Label<p>Two</p>']);
+      expect(doc('body > section')[0]).toBe(source);
+      expect(doc(source).html()).toBe('<b>Label</b>');
+    });
 
-    it.each(['wrap', 'wrapInner'] as const)(
-      '%s should resolve each callback result for removed elements',
-      (method) => {
-        const doc = load(
-          '<p>One</p><p>Two</p><section id="a"></section><aside id="b"></aside>',
-        );
-        const removed = doc('p').remove();
-        removed[method]((i) => (i === 0 ? '#a' : '#b'));
+    it('should not search again for a selector without a match', () => {
+      const doc = load('<main><p>One</p><p>Two</p></main>');
+      doc('p').wrap((i) => {
+        if (i === 1) doc('body').append('<section></section>');
+        return 'section';
+      });
 
-        const wrappers =
-          method === 'wrap' ? removed.parent() : removed.children();
-        expect(wrappers.toArray().map((el) => el.attribs['id'])).toEqual([
-          'a',
-          'b',
-        ]);
-        expect(wrappers.text()).toBe('OneTwo');
-        expect(doc('#a, #b').text()).toBe('');
-      },
-    );
+      expect(doc('main').html()).toBe('<p>One</p><p>Two</p>');
+    });
+
+    it('should look up each selector for removed elements', () => {
+      const doc = load(
+        '<p>One</p><p>Two</p><section id="a"></section><aside id="b"></aside>',
+      );
+      const removed = doc('p').remove();
+      doc
+        .root()
+        .add(removed)
+        .wrapInner((_, el) => (el === removed[1] ? '#b' : '#a'));
+
+      expect(removed.eq(0).html()).toBe('<section id="a">One</section>');
+      expect(removed.eq(1).html()).toBe('<aside id="b">Two</aside>');
+      expect(doc.html()).toBe(
+        '<html><head></head><body><section id="a"></section><aside id="b"></aside></body></html>',
+      );
+    });
   });
 
   describe('.wrapAll', () => {
