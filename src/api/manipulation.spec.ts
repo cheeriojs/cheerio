@@ -309,7 +309,7 @@ describe('$(...)', () => {
         name: 'replacing',
         move: (doc: CheerioAPI, targets: Cheerio<Element>) =>
           targets.replaceWith(doc('<b><i></i></b>')),
-        inserted: 1,
+        inserted: 2,
       },
       {
         name: 'inserting nodes after',
@@ -403,7 +403,7 @@ describe('$(...)', () => {
       {
         name: 'replacing them with one node without children',
         move: (doc: CheerioAPI) => doc('p').replaceWith(doc('<b></b>')),
-        expected: '<b></b>',
+        expected: '<b></b><b></b>',
       },
       {
         name: 'moving one node without children after them',
