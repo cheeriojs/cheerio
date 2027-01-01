@@ -42,3 +42,31 @@ describe('.val(value) on mixed form controls', () => {
     expect($('textarea').val()).toBe('new');
   });
 });
+
+describe('.val(value) on selects', () => {
+  it.each(['1', 1 as never])(
+    '(%j): on single select should select only the first match',
+    (value) => {
+      const $ = load(
+        '<select><option disabled value="1">a1</option><option value="1">a2</option></select>' +
+          '<select><option value="1">b1</option><option value="1">b2</option></select>' +
+          '<select multiple><option value="1">c1</option><option value="1">c2</option></select>',
+      );
+      $('select').val(value);
+
+      const selected = $('option[selected]').map((_, el) => $(el).text());
+      expect(selected.get()).toStrictEqual(['a1', 'b1', 'c1', 'c2']);
+    },
+  );
+
+  it.each(['<select>', '<select multiple>'])(
+    '(null): on %s should select the option with an empty value',
+    (select) => {
+      const $select = load(
+        `${select}<option value="">none</option><option value="1" selected>a</option></select>`,
+      )('select');
+      $select.val(null as never);
+      expect($select.find('[selected]').text()).toBe('none');
+    },
+  );
+});

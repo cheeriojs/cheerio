@@ -1080,7 +1080,7 @@ export function val<T extends AnyNode>(
   this: Cheerio<T>,
   value: string | string[],
 ): Cheerio<T>;
-// oxlint-disable-next-line max-statements -- Each case holds the getter and the setter of one kind of control.
+// oxlint-disable-next-line max-statements, max-lines-per-function -- Each case holds the getter and the setter of one kind of control.
 export function val<T extends AnyNode>(
   this: Cheerio<T>,
   value?: string | string[],
@@ -1110,7 +1110,15 @@ export function val<T extends AnyNode>(
     }
     case 'select': {
       if (!querying) {
-        if (this.attr('multiple') == null && typeof value === 'object') {
+        const selectValue = value ?? '';
+        // Use the per-control string setter for a group of selects.
+        if (this.length > 1 && typeof selectValue !== 'object') {
+          this.filter('select').val(String(selectValue));
+          return this;
+        }
+
+        const isMultiple = this.attr('multiple') != null;
+        if (!isMultiple && typeof selectValue === 'object') {
           return this;
         }
 
@@ -1119,7 +1127,9 @@ export function val<T extends AnyNode>(
 
         // Coerce to strings, so numbers passed from JavaScript still match.
         const values =
-          typeof value === 'object' ? value.map(String) : [String(value)];
+          typeof selectValue === 'object'
+            ? selectValue.map(String)
+            : [String(selectValue)];
         for (const el of options) {
           /*
            * Resolve an option's value the same way the getter does: the
@@ -1130,6 +1140,8 @@ export function val<T extends AnyNode>(
           const optionValue = el.attribs['value'] ?? text(el.children);
           if (values.includes(optionValue)) {
             el.attribs['selected'] = '';
+            // A single select selects only its first match.
+            if (!isMultiple) break;
           }
         }
 
