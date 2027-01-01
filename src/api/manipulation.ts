@@ -510,7 +510,7 @@ function moveIntoWrapper(nodes: AnyNode[], target: ParentNode): void {
 }
 
 /**
- * Find the template for a wrapper selector. Each selector is resolved once, so
+ * Find the template for a wrapper selector. Each template is looked up once, so
  * no copy comes from a wrapper that was just inserted.
  *
  * @param context - The elements to search.
@@ -525,7 +525,7 @@ function findTemplate(
 ): Cheerio<AnyNode> | undefined {
   const template =
     templates.get(selector) ?? context?.find(selector).first().clone();
-  if (template) templates.set(selector, template);
+  if (template?.length) templates.set(selector, template);
   return template;
 }
 
@@ -563,7 +563,12 @@ function _wrap(
       let wrap =
         typeof wrapper === 'function' ? wrapper.call(el, i, el) : wrapper;
 
-      if (typeof wrap === 'string' && !isHtml(wrap)) {
+      // XML names can start with characters that `isHtml` does not know.
+      if (
+        typeof wrap === 'string' &&
+        !isHtml(wrap) &&
+        !wrap.trimStart().startsWith('<')
+      ) {
         wrap =
           lastParent.length === 0 && isDocument(el)
             ? []

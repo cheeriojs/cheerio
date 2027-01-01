@@ -1073,6 +1073,32 @@ describe('$(...)', () => {
       },
     );
 
+    it('should find a wrapper that the callback adds later', () => {
+      const doc = load('<main><p>One</p><p>Two</p></main>');
+      doc('p').wrap((i) => {
+        if (i === 1) doc('body').append('<section id="frame"></section>');
+        return '#frame';
+      });
+
+      expect(doc('main').html()).toBe(
+        '<p>One</p><section id="frame"><p>Two</p></section>',
+      );
+    });
+
+    it.each(['wrap', 'wrapInner'] as const)(
+      '%s should still parse XML names that are not HTML names',
+      (method) => {
+        const doc = load('<root><item/></root>', { xml: true });
+        doc('item')[method](() => '<_box/>');
+
+        expect(doc.xml()).toBe(
+          method === 'wrap'
+            ? '<root><_box><item/></_box></root>'
+            : '<root><item><_box/></item></root>',
+        );
+      },
+    );
+
     it.each(['wrap', 'wrapInner'] as const)(
       '%s should resolve each callback result for removed elements',
       (method) => {
