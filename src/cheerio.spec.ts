@@ -374,7 +374,6 @@ describe('cheerio', () => {
 
         const $div = $('div');
 
-        expect($div.myPlugin).toBeTypeOf('function');
         expect($div.myPlugin().context).toBe($div);
         expect($div.myPlugin(1, 2, 3).args).toStrictEqual([1, 2, 3]);
       });
@@ -390,7 +389,6 @@ describe('cheerio', () => {
 
         const $div = $('div');
 
-        expect($div.myPlugin).toBeTypeOf('function');
         expect($div.myPlugin().context).toBe($div);
         expect($div.myPlugin(1, 2, 3).args).toStrictEqual([1, 2, 3]);
       });

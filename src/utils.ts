@@ -103,6 +103,7 @@ export function isHtml(str: string): boolean {
 
   if (tagStart === -1 || tagStart > str.length - 3) return false;
 
+  // oxlint-disable-next-line unicorn/prefer-code-point -- One UTF-16 code unit is compared with ASCII characters.
   const tagChar = str.charCodeAt(tagStart + 1);
 
   return (

@@ -1,5 +1,6 @@
 ---
 import '@/styles/global.css';
+import type { MarkdownHeading } from 'astro';
 import { ClientRouter } from 'astro:transitions';
 
 import Footer from '@/components/Footer.astro';
@@ -13,11 +14,7 @@ interface Props {
   description?: string;
   sourceFile?: string;
   wide?: boolean;
-  headings?: Array<{
-    depth: number;
-    slug: string;
-    text: string;
-  }>;
+  headings?: MarkdownHeading[];
 }
 
 const {
