@@ -1473,6 +1473,17 @@ describe('$(...)', () => {
       expect($('.apple').hasClass('tasty')).toBe(true);
     });
 
+    it.each([
+      ['a\tb\nc', 'b d', 'a\tb\nc d'],
+      ['a ', ' b', 'a b'],
+    ])(
+      '(class) : should add missing classes after one space: %j, %j',
+      (before, added, after) => {
+        const $p = load('<p></p>')('p').attr('class', before);
+        expect($p.addClass(added).attr('class')).toBe(after);
+      },
+    );
+
     it('(fn) : should add classes returned from the function', () => {
       const $fruits = $('#fruits').children().add($('#fruits'));
       const args: [i: number, className: string][] = [];

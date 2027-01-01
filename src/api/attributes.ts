@@ -1302,26 +1302,34 @@ export function hasClass<T extends AnyNode>(
 ): boolean {
   return Array.prototype.some.call(this, (elem: T) => {
     const clazz = isTag(elem) && elem.attribs['class'];
-
-    if (clazz && className.length > 0) {
-      for (
-        let idx = clazz.indexOf(className);
-        idx > -1;
-        idx = clazz.indexOf(className, idx + 1)
-      ) {
-        const end = idx + className.length;
-
-        if (
-          (idx === 0 || rspace.test(clazz[idx - 1])) &&
-          (end === clazz.length || rspace.test(clazz[end]))
-        ) {
-          return true;
-        }
-      }
-    }
-
-    return false;
+    return !!clazz && className.length > 0 && containsClass(clazz, className);
   });
+}
+
+/**
+ * Checks if a class list contains a class.
+ *
+ * @param classList - The value of a `class` attribute.
+ * @param className - Name of the class. Must not be empty.
+ * @returns Whether the name is in the list, between ASCII whitespace.
+ */
+function containsClass(classList: string, className: string): boolean {
+  for (
+    let idx = classList.indexOf(className);
+    idx > -1;
+    idx = classList.indexOf(className, idx + 1)
+  ) {
+    const end = idx + className.length;
+
+    if (
+      (idx === 0 || rspace.test(classList[idx - 1])) &&
+      (end === classList.length || rspace.test(classList[end]))
+    ) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -1385,20 +1393,15 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
     const className = getAttr(el, 'class', false, 'class');
 
     if (className) {
-      let setClass = ` ${className} `;
+      let classes = trimAscii(className);
 
-      // Check if class already exists
       for (const cn of classNames) {
-        const appendClass = `${cn} `;
-        if (!setClass.includes(` ${appendClass}`)) setClass += appendClass;
+        if (cn && !containsClass(classes, cn)) {
+          classes += classes ? ` ${cn}` : cn;
+        }
       }
 
-      // If `trim()` removes only the padding, there is nothing left to trim.
-      const trimmed = setClass.trim();
-      el.attribs['class'] =
-        trimmed.length === setClass.length - 2
-          ? trimmed
-          : trimAscii(setClass.slice(1, -1));
+      el.attribs['class'] = classes;
     } else {
       el.attribs['class'] = trimAscii(classNames.join(' '));
     }
