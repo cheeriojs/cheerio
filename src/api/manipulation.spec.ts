@@ -33,6 +33,59 @@ describe('$(...)', () => {
 
   describe('insertion sibling links', () => {
     it.each([
+      ['before', '<u></u><i></i>text'],
+      ['after', '<u></u>text<i></i>'],
+    ] as const)(
+      '.%s follows a target moved by its callback',
+      (method, expected) => {
+        const doc = load('<p>text</p><section><u></u></section>');
+        const target = doc('p').contents();
+        target[method](function () {
+          doc('section').append(this);
+          return '<i></i>';
+        });
+        expect(doc('section').html()).toBe(expected);
+
+        const section = doc('section');
+        const children = section.contents().get();
+        for (const [index, node] of children.entries()) {
+          expect(node.parent).toBe(section[0]);
+          expect(node.prev).toBe(children[index - 1] ?? null);
+          expect(node.next).toBe(children[index + 1] ?? null);
+        }
+      },
+    );
+
+    it.each(['before', 'after'] as const)(
+      '.%s skips insertion when the callback removes the target',
+      (method) => {
+        const doc = load('<p>text</p>');
+        const target = doc('p').contents();
+        target[method](function () {
+          doc(this).remove();
+          return '<i></i>';
+        });
+        expect(doc('p').html()).toBe('');
+      },
+    );
+
+    it.each(['before', 'after'] as const)(
+      '.%s skips the callback for a node its parent no longer lists',
+      (method) => {
+        const doc = load('<b>inside</b><template><em>old</em></template>');
+        const old = doc('template').contents();
+        doc('b').wrapInner(doc('template'));
+        let calls = 0;
+        old[method](() => {
+          calls++;
+          return '<i></i>';
+        });
+        expect(calls).toBe(0);
+        expect(doc('i')).toHaveLength(0);
+      },
+    );
+
+    it.each([
       {
         name: 'append the last child again',
         move: (doc: CheerioAPI) => doc('main').append(doc('#e')),
