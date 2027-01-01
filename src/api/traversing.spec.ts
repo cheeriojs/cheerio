@@ -623,6 +623,18 @@ describe('$(...)', () => {
     });
   });
 
+  it.each(['prevAll', 'prevUntil'] as const)(
+    '.%s should return reverse document order for several starting elements',
+    (method) => {
+      const result = $('.orange, .pear, .sweetcorn', food)[method]();
+      expect(result.map((_, el) => el.attribs['class']).get()).toStrictEqual([
+        'carrot',
+        'orange',
+        'apple',
+      ]);
+    },
+  );
+
   describe('.prevUntil', () => {
     it('() : should return all preceding siblings if no selector specified', () => {
       const elems = $('.pear').prevUntil();
@@ -704,8 +716,8 @@ describe('$(...)', () => {
     it('(function) : should reset the index for each starting element', () => {
       const elems = $('.pear, .sweetcorn', food).prevUntil((i) => i === 1);
       expect(elems).toHaveLength(2);
-      expect(elems[0].attribs).toHaveProperty('class', 'orange');
-      expect(elems[1].attribs).toHaveProperty('class', 'carrot');
+      expect(elems[0].attribs).toHaveProperty('class', 'carrot');
+      expect(elems[1].attribs).toHaveProperty('class', 'orange');
     });
   });
 
