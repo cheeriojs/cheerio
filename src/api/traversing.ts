@@ -23,6 +23,7 @@ import {
 import type { Cheerio } from '../cheerio.js';
 import type { AcceptedFilters, FilterFunction } from '../types.js';
 import { domEach, isCheerio } from '../utils.js';
+import { hasFilter } from './has.js';
 
 const reContextSelector = /^\s*(?:[+~]|:scope\b)/u;
 
@@ -955,7 +956,7 @@ export function not<T extends AnyNode>(
 /**
  * Filters the set of matched elements to only those which have the given DOM
  * element as a descendant or which have a descendant that matches the given
- * selector. Equivalent to `.filter(':has(selector)')`.
+ * selector.
  *
  * @category Traversing
  * @example <caption>Selector</caption>
@@ -981,8 +982,7 @@ export function has(
   selectorOrHaystack: string | Cheerio<Element> | Element,
 ): Cheerio<AnyNode | Element> {
   if (typeof selectorOrHaystack === 'string') {
-    // Using the `:has` selector here short-circuits searches.
-    return this.filter(`:has(${selectorOrHaystack})`);
+    return this.filter(hasFilter(this, selectorOrHaystack));
   }
   if (this.length === 0) return this._make([]);
   const haystack = isCheerio<Element>(selectorOrHaystack)
