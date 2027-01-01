@@ -46,6 +46,19 @@ const nonHtmlUrlAttributeElements: Record<'href' | 'src', Set<string>> = {
   src: new Set(['audio', 'iframe', 'img', 'source', 'video']),
 };
 
+/** Values for `attr()`; a function is called for each element. */
+type AttrMap = Record<
+  string,
+  | string
+  | null
+  | undefined
+  | ((
+      this: Element,
+      i: number,
+      attrib: string | undefined,
+    ) => string | null | undefined)
+>;
+
 /**
  * Elements whose `href` and `src` attributes are reflected as resolved URLs in
  * the DOM.
@@ -106,6 +119,27 @@ function attrKey(el: Element, name: string, xmlMode?: boolean, lower?: string) {
   // A clone's record is a plain object, where a string assigned to the
   // inherited `__proto__` is discarded.
   return lower in el.attribs ? name : lower;
+}
+
+/**
+ * Get the stored value that a callback gets. A clone's record inherits
+ * `constructor`, which is no attribute.
+ *
+ * @private
+ * @param el - The element to read.
+ * @param name - The name of the attribute.
+ * @param xmlMode - Whether names are exact; see `attrKey()`.
+ * @param lower - `lowerName(name)`, if already computed.
+ * @returns The value, if the element has the attribute.
+ */
+function getOldAttr(
+  el: Element,
+  name: string,
+  xmlMode?: boolean,
+  lower?: string,
+): string | undefined {
+  const value: unknown = el.attribs[attrKey(el, name, xmlMode, lower)];
+  return typeof value === 'string' ? value : undefined;
 }
 
 /**
@@ -292,12 +326,12 @@ export function attr<T extends AnyNode>(
  */
 export function attr<T extends AnyNode>(
   this: Cheerio<T>,
-  values: Record<string, string | null | undefined>,
+  values: AttrMap,
 ): Cheerio<T>;
 // oxlint-disable-next-line max-statements, max-lines-per-function -- Each form of the setter has its own loop, which checks a name once for all elements.
 export function attr<T extends AnyNode>(
   this: Cheerio<T>,
-  name?: string | Record<string, string | null | undefined>,
+  name?: string | AttrMap,
   value?:
     | string
     | null
@@ -314,11 +348,8 @@ export function attr<T extends AnyNode>(
       return domEach(this, (el, i) => {
         if (isTag(el)) {
           // The callback may add a spelling or switch the mode: resolve again.
-          const key = attrKey(el, name, this.options.xmlMode, lower);
-          const old: unknown = el.attribs[key];
-          // A clone's record inherits `constructor`, which is no attribute.
-          const attrib = typeof old === 'string' ? old : undefined;
-          const next = value.call(el, i, attrib!);
+          const old = getOldAttr(el, name, this.options.xmlMode, lower);
+          const next = value.call(el, i, old!);
           setAttr(el, name, next, isValidName, this.options.xmlMode, lower);
         }
       });
@@ -330,8 +361,19 @@ export function attr<T extends AnyNode>(
         const el = this[0];
         if (isTag(el)) {
           for (const [objName, objValue] of Object.entries(name)) {
-            const { xmlMode } = this.options;
-            setAttr(el, objName, objValue, isValidAttrName(objName), xmlMode);
+            setAttr(
+              el,
+              objName,
+              typeof objValue === 'function'
+                ? objValue.call(
+                    el,
+                    0,
+                    getOldAttr(el, objName, this.options.xmlMode),
+                  )
+                : objValue,
+              isValidAttrName(objName),
+              this.options.xmlMode,
+            );
           }
         }
         return this;
@@ -355,8 +397,20 @@ export function attr<T extends AnyNode>(
             isValidNames[k] = isValidAttrName(objName);
             lowers[k] = lowerName(objName);
           }
-          const { xmlMode } = this.options;
-          setAttr(el, objName, objValue, isValidNames[k], xmlMode, lowers[k]);
+          setAttr(
+            el,
+            objName,
+            typeof objValue === 'function'
+              ? objValue.call(
+                  el,
+                  i,
+                  getOldAttr(el, objName, this.options.xmlMode, lowers[k]),
+                )
+              : objValue,
+            isValidNames[k],
+            this.options.xmlMode,
+            lowers[k],
+          );
         }
       }
       return this;
@@ -445,6 +499,13 @@ function setProp(
     );
   }
 }
+
+type PropValue = string | boolean | Element[keyof Element];
+/** Values for `prop()`; a function is called for each element. */
+type PropMap<V> = Record<
+  string,
+  V | ((this: Element, i: number, old: PropValue | undefined) => PropValue)
+>;
 
 interface StyleProp {
   length: number;
@@ -578,7 +639,12 @@ export function prop<T extends AnyNode, K extends keyof Element>(
  */
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
-  map: Record<string, string | Element[keyof Element] | boolean>,
+  map: PropMap<Exclude<PropValue, (...args: never[]) => unknown>>,
+): Cheerio<T>;
+export function prop<T extends AnyNode>(
+  this: Cheerio<T>,
+  // oxlint-disable-next-line typescript/unified-signatures -- With one signature, a callback without annotations would not be typed.
+  map: PropMap<PropValue>,
 ): Cheerio<T>;
 /**
  * Set a property of an element.
@@ -606,7 +672,7 @@ export function prop<T extends AnyNode>(this: Cheerio<T>, name: string): string;
 // oxlint-disable-next-line max-statements, max-lines-per-function -- One case per computed property, then a loop for each form of the setter, which checks a name once for all elements.
 export function prop<T extends AnyNode>(
   this: Cheerio<T>,
-  name: string | Record<string, string | Element[keyof Element] | boolean>,
+  name: string | Record<string, unknown>,
   value?: unknown,
 ):
   | Cheerio<T>
@@ -729,7 +795,15 @@ export function prop<T extends AnyNode>(
         const el = this[0];
         if (isTag(el)) {
           for (const [key, val] of Object.entries(name)) {
-            setProp(el, key, val, this.options.xmlMode, isValidAttrName(key));
+            setProp(
+              el,
+              key,
+              typeof val === 'function'
+                ? val.call(el, 0, getProp(el, key, this.options.xmlMode))
+                : val,
+              this.options.xmlMode,
+              isValidAttrName(key),
+            );
           }
         }
         return this;
@@ -753,8 +827,20 @@ export function prop<T extends AnyNode>(
             isValidNames[k] = isValidAttrName(key);
             lowers[k] = lowerName(key);
           }
-          const { xmlMode } = this.options;
-          setProp(el, key, val, xmlMode, isValidNames[k], lowers[k]);
+          setProp(
+            el,
+            key,
+            typeof val === 'function'
+              ? val.call(
+                  el,
+                  i,
+                  getProp(el, key, this.options.xmlMode, lowers[k]),
+                )
+              : val,
+            this.options.xmlMode,
+            isValidNames[k],
+            lowers[k],
+          );
         }
       }
       return this;

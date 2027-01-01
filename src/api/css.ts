@@ -4,6 +4,13 @@ import type { Cheerio } from '../cheerio.js';
 import { domEach } from '../utils.js';
 import { setOwnValue } from './own-property.js';
 
+/** Values for `css()`; a function is called for each element. */
+type CssMap = Record<
+  string,
+  | string
+  | ((this: Element, i: number, style: string | undefined) => string | void)
+>;
+
 /**
  * Get the value of a style property for the first element in the set of matched
  * elements.
@@ -54,7 +61,7 @@ export function css<T extends AnyNode>(
  */
 export function css<T extends AnyNode>(
   this: Cheerio<T>,
-  map: Record<string, string>,
+  map: CssMap,
 ): Cheerio<T>;
 /**
  * Set multiple CSS properties for every matched element.
@@ -67,7 +74,7 @@ export function css<T extends AnyNode>(
  */
 export function css<T extends AnyNode>(
   this: Cheerio<T>,
-  prop?: string | string[] | Record<string, string>,
+  prop?: string | string[] | CssMap,
   val?: string | ((this: Element, i: number, style: string) => string | void),
 ): Cheerio<T> | Record<string, string> | string | undefined {
   if (
@@ -114,7 +121,7 @@ function foldName(name: string): string {
  */
 function setCss(
   el: Element,
-  prop: string | Record<string, string>,
+  prop: string | CssMap,
   value:
     | string
     | ((this: Element, i: number, style: string) => string | void)
@@ -149,7 +156,7 @@ function setCss(
     const keys = Object.keys(prop);
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
-      setCss(el, k, prop[k], i);
+      setCss(el, k, prop[k], idx);
     }
   }
 }

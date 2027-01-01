@@ -195,6 +195,23 @@ describe('$(...)', () => {
       });
     });
 
+    it('(obj): should call functions with the element index and old value', () => {
+      const el = cheerio('<li style="color: red"></li><li></li>');
+      const calls: unknown[] = [];
+      el.css({
+        color(index, value) {
+          calls.push([index, this, value]);
+          return `c${index}`;
+        },
+        top: (index) => `${index}px`,
+      });
+      expect(calls).toStrictEqual([
+        [0, el[0], 'red'],
+        [1, el[1], undefined],
+      ]);
+      expect(el.eq(1).attr('style')).toBe('color: c1; top: 1px;');
+    });
+
     it('(obj): should set each key and val', () => {
       const el = cheerio('<li style="padding: 0;"></li><li></li>');
       el.css({ foo: 0 } as never);
