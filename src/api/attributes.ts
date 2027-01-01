@@ -4,11 +4,19 @@
  * @module cheerio/attributes
  */
 
-import { type AnyNode, type Element, isDocument, isTag } from 'domhandler';
-import { innerText, textContent } from 'domutils';
+import {
+  type AnyNode,
+  Document,
+  Element,
+  isDocument,
+  isTag,
+  Text,
+} from 'domhandler';
+import { appendChild, innerText, textContent } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
 import { asciiUppercase, htmlUri, isHtmlElement } from '../constants.js';
+import { removeChildren, update as updateDOM } from '../parse.js';
 import { text } from '../static.js';
 import { domEach } from '../utils.js';
 import { setOwnValue } from './own-property.js';
@@ -23,6 +31,8 @@ const rdashAlpha = /-([a-z])/gu;
 const rboolean =
   // oxlint-disable-next-line require-unicode-regexp -- With `u`, `i` would also match ſ as s and the Kelvin sign as k.
   /^(?:autofocus|autoplay|async|checked|controls|defer|disabled|hidden|loop|multiple|open|readonly|required|scoped|selected)$/i;
+// Line breaks, which `innerText` turns into `br` elements
+const rlineBreak = /\r\n?|\n/u;
 // Matches strings that look like JSON objects or arrays
 const rbrace = /^\{[\s\S]*\}$|^\[[\s\S]*\]$/u;
 
@@ -446,6 +456,75 @@ function setProp(
   }
 }
 
+/**
+ * Checks whether `prop()` sets a property by replacing an element's children.
+ *
+ * @private
+ * @param name - The property name.
+ * @returns Whether `name` is `innerHTML`, `innerText` or `textContent`.
+ */
+function isContentProp(name: string): boolean {
+  return name === 'innerHTML' || name === 'innerText' || name === 'textContent';
+}
+
+/**
+ * Checks whether an element is an HTML element. Elements from the default
+ * parser record whether they are HTML; others follow the selection's mode.
+ *
+ * @private
+ * @param el - The element to check.
+ * @param xmlMode - The selection's mode.
+ * @returns Whether `el` is an HTML element.
+ */
+function isHtmlInMode(el: Element, xmlMode: boolean | undefined): boolean {
+  return el.namespace === undefined ? !xmlMode : el.namespace === htmlUri;
+}
+
+/**
+ * Replaces an element's HTML or text content.
+ *
+ * @private
+ * @param instance - The selection the element belongs to.
+ * @param el - The element to set the content of.
+ * @param name - `innerHTML`, `textContent` or `innerText`.
+ * @param value - The new content. `undefined` leaves the children unchanged.
+ */
+function setContent<T extends AnyNode>(
+  instance: Cheerio<T>,
+  el: Element,
+  name: string,
+  value: unknown,
+) {
+  // Only HTML elements have `innerText`.
+  if (
+    value === undefined ||
+    (name === 'innerText' && !isHtmlInMode(el, instance.options.xmlMode))
+  ) {
+    return;
+  }
+  const str = value === null ? '' : `${value as string}`;
+  if (name === 'innerHTML') {
+    instance._make(el).html(str);
+  } else {
+    removeChildren(el);
+    const runs = name === 'innerText' ? str.split(rlineBreak) : [str];
+    for (let i = 0; i < runs.length; i++) {
+      if (i > 0) {
+        const br = new Element('br', {});
+        br.namespace = el.namespace;
+        appendChild(el, br);
+      }
+      if (runs[i]) appendChild(el, new Text(runs[i]));
+    }
+  }
+  // The default parser keeps the contents of a `<template>` in a document.
+  if (el.name === 'template' && el.namespace === htmlUri) {
+    const contents = new Document([]);
+    updateDOM(el.children, contents);
+    updateDOM(contents, el);
+  }
+}
+
 interface StyleProp {
   length: number;
   [key: string]: string | number;
@@ -462,6 +541,36 @@ export function prop<T extends AnyNode>(
   this: Cheerio<T>,
   name: 'innerHTML' | 'outerHTML' | 'innerText' | 'textContent',
 ): string | null;
+/**
+ * Set the content of each element. For `innerHTML`, `null` passes an empty
+ * string to `html()` with the active parser. For `textContent` and writable
+ * `innerText`, `null` and `''` clear the content. A function returning
+ * `undefined` leaves the children unchanged. `innerText` turns line breaks into
+ * `br` elements. Cheerio skips SVG and MathML elements identified by the
+ * parser. For elements without that information, including markup parsed by
+ * `cheerio/slim`, it writes in HTML mode and skips the write in XML mode.
+ * Reading it back omits the inserted line breaks. In a map, as for every other
+ * property, a function is a value, not a callback. Setting `outerHTML` writes
+ * an attribute; use `replaceWith()` to replace an element.
+ *
+ * @param name - Name of the property.
+ * @param value - The new content, or a function returning it, called with the
+ *   element's index and the property's current value.
+ * @returns The instance itself.
+ */
+export function prop<T extends AnyNode>(
+  this: Cheerio<T>,
+  name: 'innerHTML' | 'innerText' | 'textContent',
+  value:
+    | string
+    | number
+    | null
+    | ((
+        this: Element,
+        i: number,
+        oldValue: string,
+      ) => string | number | null | undefined),
+): Cheerio<T>;
 /**
  * Get a parsed CSS style object.
  *
@@ -637,16 +746,10 @@ export function prop<T extends AnyNode>(
       case 'tagName':
       case 'nodeName': {
         if (!isTag(el)) return;
-        /*
-         * Only HTML elements in an HTML document have upper-cased names.
-         * Elements from the default parser record whether they are HTML;
-         * others follow the selection's mode.
-         */
-        const isHtml =
-          el.namespace === undefined
-            ? !this.options.xmlMode
-            : el.namespace === htmlUri;
-        return isHtml ? el.name.toUpperCase() : el.name;
+        // Only HTML elements in an HTML document have upper-cased names.
+        return isHtmlInMode(el, this.options.xmlMode)
+          ? el.name.toUpperCase()
+          : el.name;
       }
 
       case 'href':
@@ -702,6 +805,16 @@ export function prop<T extends AnyNode>(
   }
 
   if (typeof name === 'object' || value !== undefined) {
+    if (typeof name === 'string' && isContentProp(name)) {
+      return domEach(this, (el, i) => {
+        if (!isTag(el)) return;
+        const content: unknown =
+          typeof value === 'function'
+            ? value.call(el, i, this._make(el).prop(name))
+            : value;
+        setContent(this, el, name, content);
+      });
+    }
     if (typeof value === 'function') {
       if (typeof name === 'object') {
         throw new TypeError('Bad combination of arguments.');
@@ -727,8 +840,10 @@ export function prop<T extends AnyNode>(
     if (typeof name === 'object') {
       if (len === 1) {
         const el = this[0];
-        if (isTag(el)) {
-          for (const [key, val] of Object.entries(name)) {
+        if (!isTag(el)) return this;
+        for (const [key, val] of Object.entries(name)) {
+          if (isContentProp(key)) setContent(this, el, key, val);
+          else {
             setProp(el, key, val, this.options.xmlMode, isValidAttrName(key));
           }
         }
@@ -754,7 +869,8 @@ export function prop<T extends AnyNode>(
             lowers[k] = lowerName(key);
           }
           const { xmlMode } = this.options;
-          setProp(el, key, val, xmlMode, isValidNames[k], lowers[k]);
+          if (isContentProp(key)) setContent(this, el, key, val);
+          else setProp(el, key, val, xmlMode, isValidNames[k], lowers[k]);
         }
       }
       return this;

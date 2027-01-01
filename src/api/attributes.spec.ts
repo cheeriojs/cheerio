@@ -802,6 +802,88 @@ describe('$(...)', () => {
       expect($('script').prop('innerText')).toBe('');
     });
 
+    it('(innerText, value) : should turn each line break into a br element', () => {
+      const $div = $('<div><b>old</b></div>').prop(
+        'innerText',
+        '\na\r\nb\rc\n\nd\n',
+      );
+      expect($div.contents()).toHaveLength(10);
+      expect($div.toString()).toBe('<div><br>a<br>b<br>c<br><br>d<br></div>');
+    });
+
+    it('(innerText, value) : should leave elements outside HTML unchanged', () => {
+      const xml = load('<a><b/></a>', { xml: true });
+      xml('a').prop('innerText', 'x');
+      expect(xml.xml()).toBe('<a><b/></a>');
+
+      const html = load('<svg><g></g></svg>');
+      html('svg').prop('innerText', 'x');
+      expect(html('body').html()).toBe('<svg><g></g></svg>');
+    });
+
+    it.each([
+      ['innerHTML', '<i>new</i>'],
+      ['textContent', '&lt;i&gt;new&lt;/i&gt;'],
+      ['innerText', '&lt;i&gt;new&lt;/i&gt;'],
+    ] as const)(
+      '(%s, value) : should replace the contents of a template',
+      (name, html) => {
+        const $ = load('<template><b>old</b></template>', null, false);
+
+        $('template').prop(name, '<i>new</i>');
+        expect($.html()).toBe(`<template>${html}</template>`);
+
+        $('template').prop({ [name]: null });
+        expect($.html()).toBe('<template></template>');
+      },
+    );
+
+    it('(content, function) : should pass the index and the current value', () => {
+      const $divs = $('<div><b>a</b><script>s</script></div><div> b </div>');
+      const calls: [Element, number, string][] = [];
+      for (const name of ['innerHTML', 'textContent'] as const) {
+        $divs.prop(name, function (i, old) {
+          calls.push([this, i, old]);
+        });
+      }
+      expect(calls).toStrictEqual([
+        [$divs[0], 0, '<b>a</b><script>s</script>'],
+        [$divs[1], 1, ' b '],
+        [$divs[0], 0, 'as'],
+        [$divs[1], 1, ' b '],
+      ]);
+
+      $divs.prop('innerText', (_, old) => old.trim());
+      expect($divs.toString()).toBe('<div>a</div><div>b</div>');
+    });
+
+    it('(map) : should set content alongside other properties', () => {
+      const $one = $('<div><b>old</b></div>').prop({
+        innerHTML: '<i>x</i>',
+        id: 'a',
+      });
+      const $two = $('<div></div><div></div>').prop({
+        // Only `innerText` turns line breaks into elements.
+        textContent: 'x\ny',
+        id: 'b',
+      });
+      expect($one.toString()).toBe('<div id="a"><i>x</i></div>');
+      expect($two.toString()).toBe(
+        '<div id="b">x\ny</div><div id="b">x\ny</div>',
+      );
+    });
+
+    it('(content, function) : should type number and undefined results for content names only', () => {
+      const $div = $('<div>a</div>').prop('textContent', (i) => i + 1);
+      expect($div.text()).toBe('1');
+
+      const $p = $('<p></p>');
+      // @ts-expect-error Other names keep the general setter's types.
+      $p.prop('title', () => undefined);
+      // @ts-expect-error `children` holds nodes, not numbers.
+      $p.prop('children', 42);
+    });
+
     it('(inherited properties) : prop should support inherited properties', () => {
       expect($('select').prop('childNodes')).toBe($('select')[0].childNodes);
     });
