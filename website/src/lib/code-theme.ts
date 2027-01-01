@@ -26,6 +26,11 @@ export const codeHighlighting = {
         settings: { foreground: 'var(--color-green-400)' },
       },
       {
+        // `${name}` in a template string isn't part of the string's text.
+        scope: 'meta.template.expression',
+        settings: { foreground: 'var(--color-slate-300)' },
+      },
+      {
         scope: ['entity.name.function', 'entity.name.tag'],
         settings: { foreground: 'var(--color-blue-400)' },
       },
