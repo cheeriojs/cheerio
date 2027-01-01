@@ -1,5 +1,6 @@
 import { type AnyNode, type Element, isText, type Text } from 'domhandler';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import {
   cheerio,
   drinks,
@@ -50,8 +51,14 @@ describe('$(...)', () => {
 
     // #1679 - text tags not filtered
     it('(single) : should filter out text nodes', () => {
-      const $root = $(`<html>\n${fruits.replace(/></g, '>\n<')}\n</html>`);
+      const $root = $(`<html>\n${fruits.replaceAll('><', '>\n<')}\n</html>`);
       expect($root.find('.apple')[0].attribs).toHaveProperty('class', 'apple');
+    });
+
+    it('(single) : should skip a hole in the selection', () => {
+      const $fruits = $('#fruits');
+      delete $fruits[0];
+      expect($fruits.find('li')).toHaveLength(0);
     });
 
     it('(many) : should find all matching descendant', () => {
@@ -316,6 +323,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe(q('.orange')[0]);
         expect($selection[2]).toBe(q('.pear')[0]);
       });
+
       it('returns only those nodes contained within any element in the current selection', () => {
         const q = load(food);
         const $selection = q('.apple, #vegetables').find(q('li'));
@@ -323,6 +331,59 @@ describe('$(...)', () => {
         expect($selection).toHaveLength(2);
         expect($selection[0]).toBe(q('.carrot')[0]);
         expect($selection[1]).toBe(q('.sweetcorn')[0]);
+      });
+
+      it('reads the parent of each node below the context twice', () => {
+        const n = 1000;
+        // Three spans share each `p`, so later walks stop at a `p` already seen.
+        const $doc = load(
+          '<div><p><span></span><span></span><span></span></p></div>'.repeat(n),
+        );
+        const $divs = $doc('div');
+        const $spans = $doc('span');
+        const counts = { reads: 0 };
+        for (const node of $doc('div, p, span')) {
+          const { parent } = node;
+          Object.defineProperty(node, 'parent', {
+            get() {
+              counts.reads++;
+              return parent;
+            },
+          });
+        }
+        expect($divs.find($spans)).toHaveLength(3 * n);
+        // 3n spans and n `p`s: once to search, once to record the answer.
+        expect(counts.reads).toBe(2 * 4 * n);
+        counts.reads = 0;
+        expect($doc('nothing').find($spans)).toHaveLength(0);
+        expect(counts.reads).toBe(0);
+      });
+
+      it('does not read above a node searched for inside itself', () => {
+        const $doc = load('<article><section><p></p></section></article>');
+        const [article] = $doc('article').toArray();
+        let reads = 0;
+        const { parent } = article;
+        Object.defineProperty(article, 'parent', {
+          get() {
+            reads++;
+            return parent;
+          },
+        });
+        const $section = $doc('section');
+        expect($section.find($section)).toHaveLength(0);
+        // Another context node can still contain it.
+        expect($doc([$section[0], article]).find($section)).toHaveLength(1);
+        expect(reads).toBe(0);
+      });
+
+      it('skips vacant entries', () => {
+        const q = load(food);
+        const entries: Element[] = [];
+        entries[1] = q('.carrot')[0];
+        expect(q('#vegetables').find(q(entries)).toArray()).toStrictEqual([
+          entries[1],
+        ]);
       });
     });
 
@@ -334,6 +395,7 @@ describe('$(...)', () => {
         expect($selection).toHaveLength(1);
         expect($selection[0]).toBe(q('.apple')[0]);
       });
+
       it('returns node when contained within any element the current selection', () => {
         const q = load(food);
         const $selection = q('#fruits, #vegetables').find(q('.carrot')[0]);
@@ -341,6 +403,7 @@ describe('$(...)', () => {
         expect($selection).toHaveLength(1);
         expect($selection[0]).toBe(q('.carrot')[0]);
       });
+
       it('does not return node that is not contained within the current selection', () => {
         const q = load(food);
         const $selection = q('#fruits').find(q('.carrot')[0]);
@@ -490,7 +553,7 @@ describe('$(...)', () => {
     });
 
     it('() : should not contain text elements', () => {
-      const elems = $('.apple', fruits.replace(/></g, '>\n<'));
+      const elems = $('.apple', fruits.replaceAll('><', '>\n<'));
       expect(elems.nextAll()).toHaveLength(2);
     });
 
@@ -703,7 +766,7 @@ describe('$(...)', () => {
     });
 
     it('() : should not contain text elements', () => {
-      const elems = $('.pear', fruits.replace(/></g, '>\n<'));
+      const elems = $('.pear', fruits.replaceAll('><', '>\n<'));
       expect(elems.prevAll()).toHaveLength(2);
     });
 
@@ -926,6 +989,14 @@ describe('$(...)', () => {
     });
   });
 
+  it('.siblings should skip holes in the selection', () => {
+    const $holes = $('li', food);
+    const $dense = $holes.not('.apple, .orange');
+    delete $holes[0];
+    delete $holes[1];
+    expect($holes.siblings().get()).toStrictEqual($dense.siblings().get());
+  });
+
   describe('.parentsUntil', () => {
     beforeEach(() => {
       $ = load(food);
@@ -1126,10 +1197,12 @@ describe('$(...)', () => {
 
       const origIncludes = Array.prototype.includes;
       let includesWork = 0;
-      Array.prototype.includes = function (this: unknown[], ...args) {
-        includesWork += this.length;
-        return origIncludes.apply(this, args as [unknown]);
-      };
+      const spy = vi
+        .spyOn(Array.prototype, 'includes')
+        .mockImplementation(function (this: unknown[], ...args) {
+          includesWork += this.length;
+          return origIncludes.apply(this, args);
+        });
       let result: Cheerio<AnyNode>;
       try {
         /*
@@ -1138,7 +1211,7 @@ describe('$(...)', () => {
          */
         result = spans.closest((_i, el) => el.name === 'div');
       } finally {
-        Array.prototype.includes = origIncludes;
+        spy.mockRestore();
       }
 
       expect(result).toHaveLength(N);
@@ -1174,19 +1247,17 @@ describe('$(...)', () => {
     });
   });
 
-  if (typeof Symbol !== 'undefined') {
-    describe('[Symbol.iterator]', () => {
-      it('should yield each element', () => {
-        // The equivalent of: for (const element of $('li')) ...
-        const $li = $('li');
-        const iterator = $li[Symbol.iterator]() as Iterator<Element, Element>;
-        expect(iterator.next().value.attribs).toHaveProperty('class', 'apple');
-        expect(iterator.next().value.attribs).toHaveProperty('class', 'orange');
-        expect(iterator.next().value.attribs).toHaveProperty('class', 'pear');
-        expect(iterator.next().done).toBe(true);
-      });
+  describe('[Symbol.iterator]', () => {
+    it('should yield each element', () => {
+      // The equivalent of: for (const element of $('li')) ...
+      const $li = $('li');
+      const iterator = $li[Symbol.iterator]() as Iterator<Element, Element>;
+      expect(iterator.next().value.attribs).toHaveProperty('class', 'apple');
+      expect(iterator.next().value.attribs).toHaveProperty('class', 'orange');
+      expect(iterator.next().value.attribs).toHaveProperty('class', 'pear');
+      expect(iterator.next().done).toBe(true);
     });
-  }
+  });
 
   describe('.map', () => {
     it('(fn) : should be invoked with the correct arguments and context', () => {
@@ -1263,15 +1334,17 @@ describe('$(...)', () => {
 
       const origConcat = Array.prototype.concat;
       let concatWork = 0;
-      Array.prototype.concat = function (this: unknown[], ...args) {
-        concatWork += this.length;
-        return origConcat.apply(this, args) as unknown[];
-      };
+      const spy = vi
+        .spyOn(Array.prototype, 'concat')
+        .mockImplementation(function (this: unknown[], ...args) {
+          concatWork += this.length;
+          return origConcat.apply(this, args) as unknown[];
+        });
       let mapped: Cheerio<Element>;
       try {
         mapped = sel.map((_i, el) => el);
       } finally {
-        Array.prototype.concat = origConcat;
+        spy.mockRestore();
       }
 
       expect(mapped).toHaveLength(N);
@@ -1314,9 +1387,31 @@ describe('$(...)', () => {
       expect($fruits.filter($pear)).toHaveLength(2);
     });
 
+    it('should not rescan the selection for each input element', () => {
+      const rows = load('<li></li>'.repeat(512))('li');
+      const matches = rows.slice(256);
+      const first = matches[0];
+      let reads = 0;
+      Object.defineProperty(matches, 0, {
+        get() {
+          reads++;
+          return first;
+        },
+      });
+
+      const input = $([rows[511], ...rows, first]);
+      const result = input.filter(matches);
+      expect(result).toHaveLength(matches.length + 2);
+      expect(result[0]).toBe(rows[511]);
+      expect(result[1]).toBe(first);
+      expect(result.get(-1)).toBe(first);
+      // Four scans, then once for the index.
+      expect(reads).toBe(5);
+    });
+
     it('(element) : should reduce the set of matched elements to those that specified directly', () => {
       const $fruits = $('li');
-      const pear = $fruits.filter('.pear')[0];
+      const pear = $('li.pear')[0];
       expect($fruits.filter(pear)).toHaveLength(1);
     });
 
@@ -1325,7 +1420,7 @@ describe('$(...)', () => {
         .filter(function (i, el) {
           expect(this).toBe(el);
           expect(el.tagName).toBe('li');
-          expect(typeof i).toBe('number');
+          expect(i).toBeTypeOf('number');
           return $(this).attr('class') === 'orange';
         })
         .text();
@@ -1334,11 +1429,11 @@ describe('$(...)', () => {
     });
 
     it('should also iterate over text nodes (#1867)', () => {
-      const text = $('<a>a</a>b<c></c>').filter((_, el): el is Text =>
-        isText(el),
-      );
+      const text = $('<a>a</a>b<c></c>')
+        .filter((_, el): el is Text => isText(el))
+        .get(0);
 
-      expect(text[0].data).toBe('b');
+      expect(text?.data).toBe('b');
     });
 
     it('(null) : should return an empty selection rather than throwing', () => {
@@ -1441,7 +1536,7 @@ describe('$(...)', () => {
       const $notOrange = $fruits.not(function (i, el) {
         expect(this).toBe(el);
         expect(el).toHaveProperty('name', 'li');
-        expect(typeof i).toBe('number');
+        expect(i).toBeTypeOf('number');
         return $(this).attr('class') === 'orange';
       });
 
@@ -1488,14 +1583,14 @@ describe('$(...)', () => {
         '<span>foo</span><span>bar</span><span>baz</span>',
       ) as Cheerio<Element>;
       const $elem = $src.first();
-      expect($elem.length).toBe(1);
+      expect($elem).toHaveProperty('length', 1);
       expect($elem[0].childNodes[0]).toHaveProperty('data', 'foo');
     });
 
     it('() : should return an empty object for an empty object', () => {
       const $src = $();
       const $first = $src.first();
-      expect($first.length).toBe(0);
+      expect($first).toHaveProperty('length', 0);
       expect($first[0]).toBeUndefined();
     });
   });
@@ -1506,14 +1601,14 @@ describe('$(...)', () => {
         '<span>foo</span><span>bar</span><span>baz</span>',
       ) as Cheerio<Element>;
       const $elem = $src.last();
-      expect($elem.length).toBe(1);
+      expect($elem).toHaveProperty('length', 1);
       expect($elem[0].childNodes[0]).toHaveProperty('data', 'baz');
     });
 
     it('() : should return an empty object for an empty object', () => {
       const $src = $();
       const $last = $src.last();
-      expect($last.length).toBe(0);
+      expect($last).toHaveProperty('length', 0);
       expect($last[0]).toBeUndefined();
     });
   });
@@ -1523,9 +1618,9 @@ describe('$(...)', () => {
       const $src = $('<span>bar</span>') as Cheerio<Element>;
       const $first = $src.first();
       const $last = $src.last();
-      expect($first.length).toBe(1);
+      expect($first).toHaveProperty('length', 1);
       expect($first[0].childNodes[0]).toHaveProperty('data', 'bar');
-      expect($last.length).toBe(1);
+      expect($last).toHaveProperty('length', 1);
       expect($last[0].childNodes[0]).toHaveProperty('data', 'bar');
       expect($first[0]).toBe($last[0]);
     });
@@ -1538,6 +1633,24 @@ describe('$(...)', () => {
       expect(getText($('li').eq(2))).toBe('Pear');
       expect(getText($('li').eq(3))).toBeUndefined();
       expect(getText($('li').eq(-1))).toBe('Pear');
+    });
+
+    it('(i) : should return values that are not nodes', () => {
+      const $texts = $('li').map((_, el) => $(el).text());
+      expect($texts.eq(1).toArray()).toStrictEqual(['Orange']);
+      expect($texts.last().toArray()).toStrictEqual(['Pear']);
+      const $null = $('li').map(() => [null]);
+      expect($null.eq(1).toArray()).toStrictEqual([null]);
+      const sparse: AnyNode[] = $('li').toArray();
+      sparse.length += 1;
+      expect($(sparse).eq(-1)).toHaveLength(0);
+      expect($(sparse).last()).toHaveLength(0);
+      sparse.reverse();
+      expect($(sparse).first()).toHaveLength(0);
+      const $hole = $(sparse.slice(0, 1));
+      expect($hole.last()).toHaveLength(0);
+      expect($hole.eq(-1)).toHaveLength(0);
+      expect($hole.eq(0)).toHaveLength(1);
     });
   });
 
@@ -1569,6 +1682,7 @@ describe('$(...)', () => {
       it('returns the index of a child amongst its siblings', () => {
         expect($('.orange').index()).toBe(1);
       });
+
       it('returns -1 when the selection has no parent', () => {
         expect($('<div/>').index()).toBe(-1);
       });
@@ -1578,9 +1692,11 @@ describe('$(...)', () => {
       it('returns the index of the first element in the set matched by `selector`', () => {
         expect($('.apple').index('#fruits, li')).toBe(1);
       });
+
       it('returns -1 when the item is not present in the set matched by `selector`', () => {
         expect($('.apple').index('#fuits')).toBe(-1);
       });
+
       it('returns -1 when the first element in the set has no parent', () => {
         expect($('<div/>').index('*')).toBe(-1);
       });
@@ -1591,14 +1707,17 @@ describe('$(...)', () => {
         const $lis = $('li');
         expect($lis.index($lis.get(1))).toBe(1);
       });
+
       it('returns the index of the given node within the current selection when the current selection has no parent', () => {
         const $apple = $('.apple').remove();
 
         expect($apple.index($apple.get(0))).toBe(0);
       });
+
       it('returns -1 when the given node is not present in the current selection', () => {
         expect($('li').index($('#fruits').get(0))).toBe(-1);
       });
+
       it('returns -1 when the current selection is empty', () => {
         expect($('.not-fruit').index($('#fruits').get(0))).toBe(-1);
       });
@@ -1609,9 +1728,11 @@ describe('$(...)', () => {
         const $lis = $('li');
         expect($lis.index($('.orange, .pear'))).toBe(1);
       });
+
       it('returns -1 when the given node is not present in the current selection', () => {
         expect($('li').index($('#fruits'))).toBe(-1);
       });
+
       it('returns -1 when the current selection is empty', () => {
         expect($('.not-fruit').index($('#fruits'))).toBe(-1);
       });
@@ -1639,6 +1760,24 @@ describe('$(...)', () => {
     });
   });
 
+  describe('positional traversal stack', () => {
+    it.each([
+      ['first', '.apple', (el: Cheerio<Element>) => el.first()],
+      ['last', '.missing', (el: Cheerio<Element>) => el.last()],
+      ['eq', '.apple', (el: Cheerio<Element>) => el.eq(0)],
+    ] as const)(
+      '%s preserves the previous selection for %s',
+      (_method, selector, select) => {
+        const previous = $('li').filter(selector);
+        const selected = select(previous);
+
+        expect(selected.toArray()).toStrictEqual(previous.toArray());
+        expect(selected.end()).toBe(previous);
+        expect(selected.end().end().toArray()).toStrictEqual($('li').toArray());
+      },
+    );
+  });
+
   describe('.end() :', () => {
     let $fruits: Cheerio<Element>;
 
@@ -1647,15 +1786,19 @@ describe('$(...)', () => {
     });
 
     it('returns an empty object at the end of the chain', () => {
-      expect($fruits.end().end().end()).toBeTruthy();
-      expect($fruits.end().end().end()).toHaveLength(0);
+      const $end = $fruits.end().end().end();
+      expect($end).toBeInstanceOf(Cheerio);
+      expect($end).toHaveProperty('length', 0);
     });
+
     it('find', () => {
       expect($fruits.find('.apple').end()).toBe($fruits);
     });
+
     it('filter', () => {
       expect($fruits.filter('.apple').end()).toBe($fruits);
     });
+
     it('map', () => {
       expect(
         $fruits
@@ -1665,48 +1808,63 @@ describe('$(...)', () => {
           .end(),
       ).toBe($fruits);
     });
+
     it('contents', () => {
       expect($fruits.contents().end()).toBe($fruits);
     });
+
     it('eq', () => {
       expect($fruits.eq(1).end()).toBe($fruits);
     });
+
     it('first', () => {
       expect($fruits.first().end()).toBe($fruits);
     });
+
     it('last', () => {
       expect($fruits.last().end()).toBe($fruits);
     });
+
     it('slice', () => {
       expect($fruits.slice(1).end()).toBe($fruits);
     });
+
     it('children', () => {
       expect($fruits.children().end()).toBe($fruits);
     });
+
     it('parent', () => {
       expect($fruits.parent().end()).toBe($fruits);
     });
+
     it('parents', () => {
       expect($fruits.parents().end()).toBe($fruits);
     });
+
     it('closest', () => {
       expect($fruits.closest('ul').end()).toBe($fruits);
     });
+
     it('siblings', () => {
       expect($fruits.siblings().end()).toBe($fruits);
     });
+
     it('next', () => {
       expect($fruits.next().end()).toBe($fruits);
     });
+
     it('nextAll', () => {
       expect($fruits.nextAll().end()).toBe($fruits);
     });
+
     it('prev', () => {
       expect($fruits.prev().end()).toBe($fruits);
     });
+
     it('prevAll', () => {
       expect($fruits.prevAll().end()).toBe($fruits);
     });
+
     it('clone', () => {
       expect($fruits.clone().end()).toBe($fruits);
     });
@@ -1734,12 +1892,14 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($apple[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('is identical to the current selection', () => {
         const $selection = $orange.add('.orange');
 
         expect($selection).toHaveLength(1);
         expect($selection[0]).toBe($orange[0]);
       });
+
       it('occurs after current selection', () => {
         const $selection = $orange.add('.pear');
 
@@ -1747,6 +1907,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($orange[0]);
         expect($selection[1]).toBe($pear[0]);
       });
+
       it('contains the current selection', () => {
         const $selection = $orange.add('#fruits');
 
@@ -1754,6 +1915,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($fruits[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('is a child of the current selection', () => {
         const $selection = $fruits.add('.orange');
 
@@ -1761,6 +1923,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($fruits[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('is root object preserved', () => {
         const $selection = $('<div></div>').add('#fruits');
 
@@ -1769,6 +1932,7 @@ describe('$(...)', () => {
         expect($selection.eq(1).is($fruits.eq(0))).toBe(true);
       });
     });
+
     describe('(selector) matched elements :', () => {
       it('occur before the current selection', () => {
         const $selection = $pear.add('.apple, .orange');
@@ -1778,6 +1942,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('include the current selection', () => {
         const $selection = $pear.add('#fruits li');
 
@@ -1786,6 +1951,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('occur after the current selection', () => {
         const $selection = $apple.add('.orange, .pear');
 
@@ -1794,6 +1960,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('occur within the current selection', () => {
         const $selection = $fruits.add('#fruits li');
 
@@ -1804,6 +1971,7 @@ describe('$(...)', () => {
         expect($selection[3]).toBe($pear[0]);
       });
     });
+
     describe('(selector, context) :', () => {
       it(', context)', () => {
         const $selection = $fruits.add('li', '#vegetables');
@@ -1822,6 +1990,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($apple[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('after the current selection', () => {
         const $selection = $orange.add($pear[0]);
 
@@ -1829,6 +1998,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($orange[0]);
         expect($selection[1]).toBe($pear[0]);
       });
+
       it('within the current selection', () => {
         const $selection = $fruits.add($orange[0]);
 
@@ -1836,6 +2006,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($fruits[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('as an ancestor of the current selection', () => {
         const $selection = $orange.add($fruits[0]);
 
@@ -1843,6 +2014,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($fruits[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('does not insert an element already contained within the current selection', () => {
         const $selection = $apple.add($apple[0]);
 
@@ -1850,6 +2022,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($apple[0]);
       });
     });
+
     describe('([elements]) : elements', () => {
       it('occur before the current selection', () => {
         const $selection = $pear.add($('.apple, .orange').get());
@@ -1859,6 +2032,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('include the current selection', () => {
         const $selection = $pear.add($('#fruits li').get());
 
@@ -1867,6 +2041,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('occur after the current selection', () => {
         const $selection = $apple.add($('.orange, .pear').get());
 
@@ -1875,6 +2050,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('occur within the current selection', () => {
         const $selection = $fruits.add($('#fruits li').get());
 
@@ -1911,12 +2087,14 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($apple[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('is identical to the current selection', () => {
         const $selection = $orange.add($('.orange'));
 
         expect($selection).toHaveLength(1);
         expect($selection[0]).toBe($orange[0]);
       });
+
       it('occurs after current selection', () => {
         const $selection = $orange.add($('.pear'));
 
@@ -1924,6 +2102,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($orange[0]);
         expect($selection[1]).toBe($pear[0]);
       });
+
       it('contains the current selection', () => {
         const $selection = $orange.add($('#fruits'));
 
@@ -1931,6 +2110,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($fruits[0]);
         expect($selection[1]).toBe($orange[0]);
       });
+
       it('is a child of the current selection', () => {
         const $selection = $fruits.add($('.orange'));
 
@@ -1939,6 +2119,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
       });
     });
+
     describe('(selection) elements in the selection :', () => {
       it('occur before the current selection', () => {
         const $selection = $pear.add($('.apple, .orange'));
@@ -1948,6 +2129,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('include the current selection', () => {
         const $selection = $pear.add($('#fruits li'));
 
@@ -1956,6 +2138,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('occur after the current selection', () => {
         const $selection = $apple.add($('.orange, .pear'));
 
@@ -1964,6 +2147,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($orange[0]);
         expect($selection[2]).toBe($pear[0]);
       });
+
       it('occur within the current selection', () => {
         const $selection = $fruits.add($('#fruits li'));
 
@@ -2003,6 +2187,7 @@ describe('$(...)', () => {
         expect($selection[1]).toBe($('.orange')[0]);
         expect($selection[2]).toBe($('.pear')[0]);
       });
+
       it('includes children and self', () => {
         const $selection = $('#fruits').children().addBack();
 
@@ -2012,6 +2197,7 @@ describe('$(...)', () => {
         expect($selection[2]).toBe($('.orange')[0]);
         expect($selection[3]).toBe($('.pear')[0]);
       });
+
       it('includes parent and self', () => {
         const $selection = $('.apple').parent().addBack();
 
@@ -2019,6 +2205,7 @@ describe('$(...)', () => {
         expect($selection[0]).toBe($('#fruits')[0]);
         expect($selection[1]).toBe($('.apple')[0]);
       });
+
       it('includes parents and self', () => {
         const q = load(food);
         const $selection = q('.apple').parents().addBack();
@@ -2031,6 +2218,7 @@ describe('$(...)', () => {
         expect($selection[4]).toBe(q('.apple')[0]);
       });
     });
+
     it('(filter) : filters the previous selection', () => {
       const $selection = $('li').eq(1).addBack('.apple');
 
@@ -2038,6 +2226,7 @@ describe('$(...)', () => {
       expect($selection[0]).toBe($('.apple')[0]);
       expect($selection[1]).toBe($('.orange')[0]);
     });
+
     it('() : fails gracefully when no args are passed', () => {
       const $div = cheerio('<div>');
       expect($div.addBack()).toBe($div);
@@ -2045,6 +2234,23 @@ describe('$(...)', () => {
   });
 
   describe('.is', () => {
+    it('should stop indexing the selection at the first match', () => {
+      const rows = load('<li></li>'.repeat(6))('li');
+      const matches = rows.slice(4);
+      const last = matches[1];
+      let reads = 0;
+      Object.defineProperty(matches, 1, {
+        get() {
+          reads++;
+          return last;
+        },
+      });
+
+      expect(rows.slice(0, 5).is(matches)).toBe(true);
+      // The four misses read the last item. The fifth lookup matches the first.
+      expect(reads).toBe(4);
+    });
+
     it('() : should return false', () => {
       expect($('li.apple').is()).toBe(false);
     });

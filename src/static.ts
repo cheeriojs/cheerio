@@ -1,5 +1,6 @@
 import type { AnyNode, Document } from 'domhandler';
 import { textContent } from 'domutils';
+
 import type { ExtractedMap, ExtractMap } from './api/extract.js';
 import type { Cheerio } from './cheerio.js';
 import type { CheerioAPI } from './load.js';
@@ -9,6 +10,7 @@ import {
   type InternalOptions,
 } from './options.js';
 import type { BasicAcceptedElems } from './types.js';
+import { isCheerio } from './utils.js';
 
 /**
  * Helper function to render a DOM.
@@ -82,6 +84,14 @@ export function html(
    */
   const toRender = isOptions(dom) ? ((options = dom), undefined) : dom;
 
+  // A selection keeps its own renderer; the options apply on top of its own.
+  if (this && options && isCheerio<AnyNode>(toRender)) {
+    return toRender._render(
+      toRender,
+      flattenOptions(options, toRender.options),
+    );
+  }
+
   /*
    * Sometimes `$.html()` is used without preloading html,
    * so fallback non-existing options to the default ones.
@@ -102,9 +112,11 @@ export function xml(
   this: CheerioAPI,
   dom?: BasicAcceptedElems<AnyNode>,
 ): string {
-  const options = { ...this._options, xmlMode: true };
+  if (this && isCheerio<AnyNode>(dom)) {
+    return dom._render(dom, flattenOptions({ xml: true }, dom.options));
+  }
 
-  return render(this, dom, options);
+  return render(this, dom, { ...this?._options, xmlMode: true });
 }
 
 /**
@@ -167,6 +179,7 @@ export function parseHTML(
     keepScripts = context;
   }
 
+  // oxlint-disable-next-line typescript/no-deprecated -- The bound loader carries this document's options.
   const parsed = this.load(data, this._options, false);
   if (!keepScripts) {
     parsed('script').remove();
@@ -191,7 +204,7 @@ export function parseHTML(
  *
  * ```js
  * $.root().append('<ul id="vegetables"></ul>').html();
- * //=> <ul id="fruits">...</ul><ul id="vegetables"></ul>
+ * //=> <html><head></head><body><ul id="fruits">...</ul></body></html><ul id="vegetables"></ul>
  * ```
  *
  * @returns Cheerio instance wrapping the root node.
@@ -299,7 +312,6 @@ function isArrayLike(item: unknown): item is ArrayLike<unknown> {
      * Not an array's `.length`: `item` is an arbitrary object being validated,
      * so this property really can be negative.
      */
-    // eslint-disable-next-line unicorn/no-impossible-length-comparison
     item.length < 0
   ) {
     return false;

@@ -15,7 +15,7 @@ expressions, or touches the network** — the one exception being
 
 ## Cheerio is not a sanitizer
 
-This is the big one. Cheerio's output is *markup*, not *safe* markup. If you
+This is the big one. Cheerio's output is _markup_, not _safe_ markup. If you
 load a page containing `<script>` or an `onerror` attribute, those survive
 parsing and serialization intact — that is correct behaviour for a parser, and
 it means the output of `$.html()` is exactly as trustworthy as the input.
@@ -32,7 +32,7 @@ dedicated sanitizer such as
 [DOMPurify](https://github.com/cure53/DOMPurify) first.
 
 Reaching for `text()` instead of `html()` narrows the problem but does not
-remove it: `text()` strips the markup *structure*, yet the string it returns can
+remove it: `text()` strips the markup _structure_, yet the string it returns can
 still contain `<`, `>`, and `"`. Dropping that into an HTML sink builds markup
 right back up. Assign it somewhere that treats it as text — `textContent` in a
 browser, `.text()` in Cheerio — or escape it for whatever context it lands in.
@@ -53,6 +53,12 @@ $('#greeting').text(`Hello, ${name}`);
 
 Use `text()` when you mean text. Reach for the markup-parsing methods only with
 content you construct or have sanitized.
+
+With the default HTML parser, only `html()` parses a string in the context of
+the element it fills. `append()`, `prepend()`, `after()`, `before()`,
+`replaceWith()`, `wrap()`, `wrapInner()` and `wrapAll()` parse markup strings
+without the target's context, as jQuery does, so inside `<svg>` or `<math>` they
+can build a different tree than the same markup written in place.
 
 ## Selectors built from user input
 
@@ -84,7 +90,11 @@ Parsing is proportional to input size, and Cheerio will happily try to parse a
 500 MB response. If you accept markup from somewhere you don't control, cap the
 size before handing it over — and when using `fromURL`, remember that the URL
 itself decides what gets fetched, so validate it if it comes from a user
-(otherwise you have an SSRF).
+(otherwise you have an SSRF). Redirects are followed to other hosts too, so a
+URL that passes validation can still lead elsewhere. To check every request,
+fetch the page with a client that does, and pass the bytes to
+[`loadBuffer`](/docs/basics/loading#loadbuffer) or
+[`decodeStream`](/docs/basics/loading#decodestream).
 
 ## Reporting a vulnerability
 
