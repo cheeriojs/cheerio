@@ -1,3 +1,4 @@
+import type { SandpackThemeProp } from '@codesandbox/sandpack-react';
 import type { ShikiConfig } from 'astro';
 
 const AMBER = 'var(--color-amber-300)';
@@ -25,12 +26,17 @@ export const codeHighlighting = {
         settings: { foreground: 'var(--color-green-400)' },
       },
       {
-        scope: 'entity.name.function',
+        scope: ['entity.name.function', 'entity.name.tag'],
         settings: { foreground: 'var(--color-blue-400)' },
       },
       {
-        // Names where they are declared or imported.
-        scope: ['variable.other.constant', 'variable.other.readwrite.alias'],
+        // Types, and names where they are declared or imported.
+        scope: [
+          'variable.other.constant',
+          'variable.other.readwrite.alias',
+          'entity.name.type',
+          'support.type',
+        ],
         settings: { foreground: AMBER },
       },
     ],
@@ -46,3 +52,27 @@ export const codeHighlighting = {
     },
   ],
 } satisfies Partial<ShikiConfig>;
+
+/** The same colours for the live editor, which takes the rest from its dark theme. */
+export const editorTheme: SandpackThemeProp = {
+  colors: {
+    surface1: 'var(--color-slate-800)',
+    surface2: 'var(--color-slate-700)',
+    surface3: 'var(--color-slate-700)',
+    base: 'var(--color-slate-400)',
+    clickable: 'var(--color-slate-300)',
+    disabled: 'var(--color-slate-400)',
+  },
+  syntax: {
+    plain: 'var(--color-slate-300)',
+    comment: 'var(--color-slate-400)',
+    punctuation: 'var(--color-slate-400)',
+    keyword: 'var(--color-purple-400)',
+    string: 'var(--color-green-400)',
+    static: 'var(--color-slate-300)',
+    property: 'var(--color-blue-400)',
+    tag: 'var(--color-blue-400)',
+    // Function calls, `$()` above all.
+    definition: AMBER,
+  },
+};
