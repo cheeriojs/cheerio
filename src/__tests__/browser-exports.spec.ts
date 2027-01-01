@@ -5,17 +5,14 @@ import { describe, expect, it } from 'vitest';
 type ExportsValue = string | null | { [condition: string]: ExportsValue };
 
 interface PackageJson {
-  browser: string;
+  main: string;
   exports: Record<string, ExportsValue>;
-  tshy: { exports: Record<string, ExportsValue> };
 }
 
 // Read the manifest rather than resolving the package, so this runs before a build.
 const pkg = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
 ) as PackageJson;
-
-const esmBuild = /^\.\/dist\/esm\//u;
 
 /**
  * Resolves an `exports` value the way Node and bundlers do: the first key
@@ -38,43 +35,20 @@ function resolve(
   return undefined;
 }
 
-// `tshy.exports` is what `npm run build` writes into `exports`, so check both.
-describe.each([
-  ['exports', pkg.exports],
-  ['tshy.exports', pkg.tshy.exports],
-])('%s', (_, exportsMap) => {
-  it.each(['.', './slim', './utils'])(
-    'resolves browser require and import of %s to the ESM build',
-    (subpath) => {
-      const value = exportsMap[subpath];
+describe.each(['import', 'require'])('%s of the main entry', (mode) => {
+  const value = pkg.exports['.'];
 
-      for (const field of ['default', 'types']) {
-        const browserImport = resolve(value, ['browser', 'import', field]);
-        expect(browserImport).toMatch(esmBuild);
-        expect(resolve(value, ['browser', 'require', field])).toBe(
-          browserImport,
-        );
-      }
+  it.each(['browser', 'react-native'])(
+    'resolves to the browser entry and its types with the %s condition',
+    (platform) => {
+      expect(resolve(value, [platform, mode])).toBe('./dist/index-browser.js');
+      expect(resolve(value, [platform, mode, 'types'])).toBe(
+        './dist/index-browser.d.ts',
+      );
     },
   );
 
-  it('resolves the browser entry of . to the `browser` field', () => {
-    const value = exportsMap['.'];
-
-    expect(resolve(value, ['browser', 'require'])).toBe(pkg.browser);
-    expect(resolve(value, ['import'])).not.toBe(pkg.browser);
+  it('resolves to the `main` field in Node', () => {
+    expect(resolve(value, ['node', mode])).toBe(pkg.main);
   });
-
-  it.each(['import', 'require'])(
-    'resolves React Native %s of . to the browser build and its types',
-    (mode) => {
-      const value = exportsMap['.'];
-
-      for (const field of ['default', 'types']) {
-        expect(resolve(value, ['react-native', mode, field])).toBe(
-          resolve(value, ['browser', mode, field]),
-        );
-      }
-    },
-  );
 });

@@ -303,7 +303,7 @@ const config: OxlintConfig = defineConfig({
     },
     {
       files: ['src/**'],
-      // Match the files omitted by npm and tshy.
+      // Match the files that the build leaves out.
       excludeFiles: [
         '**/*.spec.{js,ts}',
         '**/__fixtures__/*',

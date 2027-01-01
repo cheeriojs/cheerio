@@ -4,8 +4,6 @@ npm-debug.log
 .docusaurus
 .cache-loader
 /coverage
-/.tshy
-/.tshy-build
 /dist
 
 # Website build artifacts
