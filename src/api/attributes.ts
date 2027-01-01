@@ -1539,6 +1539,9 @@ export function toggleClass<T extends AnyNode, R extends ArrayLike<T>>(
     // If selected element isn't a tag, move on
     if (!isTag(el)) continue;
 
+    // Without a class attribute, there is nothing to remove
+    if (state < 0 && !Object.hasOwn(el.attribs, 'class')) continue;
+
     const elementClasses = splitNames(el.attribs['class']);
 
     // Check if class already exists
