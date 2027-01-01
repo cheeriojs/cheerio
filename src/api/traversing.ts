@@ -387,37 +387,20 @@ export function closest<T extends AnyNode>(
       ? (elem: Element) => select.is(elem, selector, selectOpts)
       : getFilterFn(selector);
 
-  /*
-   * Dedup: a linear scan is cheapest for the small result sets `closest`
-   * usually produces. Once the set grows past `dedupThreshold` we switch to a
-   * Set, so a pathological input with many distinct matches stays O(n) instead
-   * of O(n^2). `set` always preserves document order.
-   */
-  const dedupThreshold = 100;
-  let seen: Set<AnyNode> | undefined;
-
   domEach(this, (elem: AnyNode | null) => {
     if (elem && !isDocument(elem) && !isTag(elem)) {
       elem = elem.parent;
     }
     while (elem && isTag(elem)) {
       if (selectFn(elem, 0)) {
-        // Do not add duplicate elements to the set
-        if (seen ? !seen.has(elem) : !set.includes(elem)) {
-          set.push(elem);
-          if (seen) {
-            seen.add(elem);
-          } else if (set.length > dedupThreshold) {
-            seen = new Set(set);
-          }
-        }
+        set.push(elem);
         break;
       }
       elem = elem.parent;
     }
   });
 
-  return this._make(set);
+  return this._make(set.length > 1 ? uniqueSort(set) : set);
 }
 
 /**

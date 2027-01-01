@@ -995,6 +995,15 @@ describe('$(...)', () => {
       expect(result).toHaveLength(2);
     });
 
+    it('(selector) : should return an ancestor before its descendant', () => {
+      const q = load('<div id="a"><div id="b"><p></p></div><p></p></div>');
+      const result = q('p').closest('div');
+      expect(result.map((_, el) => q(el).attr('id')).get()).toStrictEqual([
+        'a',
+        'b',
+      ]);
+    });
+
     it('() : should not break if the selector does not have any results', () => {
       const result = $('.saladbar', food).closest('ul');
       expect(result).toHaveLength(0);
