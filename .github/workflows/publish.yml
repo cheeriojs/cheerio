@@ -35,5 +35,8 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Check that the tag names the version
+        run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+
       - name: Publish package to npm
         run: npm publish
