@@ -1058,6 +1058,22 @@ describe('$(...)', () => {
     );
 
     it.each(['wrap', 'wrapInner'] as const)(
+      '%s should give every element a copy of the original wrapper',
+      (method) => {
+        const doc = load(
+          '<main><p>One</p><p>Two</p></main><section id="frame"></section>',
+        );
+        doc('p')[method](() => '#frame');
+
+        expect(doc('main').html()).toBe(
+          method === 'wrap'
+            ? '<section id="frame"><p>One</p></section><section id="frame"><p>Two</p></section>'
+            : '<p><section id="frame">One</section></p><p><section id="frame">Two</section></p>',
+        );
+      },
+    );
+
+    it.each(['wrap', 'wrapInner'] as const)(
       '%s should resolve each callback result for removed elements',
       (method) => {
         const doc = load(
