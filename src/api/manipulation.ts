@@ -39,12 +39,14 @@ export function _makeDomArray<T extends AnyNode>(
   elem?: BasicAcceptedElems<AnyNode> | BasicAcceptedElems<AnyNode>[],
   clone?: boolean,
 ): AnyNode[] {
-  if (elem == null) {
+  // Like jQuery, insert nothing for `false`, as in `append(cond && html)`.
+  if (elem == null || (elem as unknown) === false) {
     return [];
   }
 
-  if (typeof elem === 'string') {
-    return [...this._parse(elem, this.options, false, null).children];
+  // Numbers and other primitives are inserted as text, like in jQuery.
+  if (typeof elem !== 'object') {
+    return [...this._parse(`${elem}`, this.options, false, null).children];
   }
 
   if ('length' in elem) {

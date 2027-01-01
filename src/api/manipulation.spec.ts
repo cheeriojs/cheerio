@@ -1173,6 +1173,38 @@ describe('$(...)', () => {
     });
   });
 
+  describe('content that is neither a string nor a node', () => {
+    it.each([
+      ['append', '<p>x5</p>'],
+      ['prepend', '<p>5x</p>'],
+      ['before', '5<p>x</p>'],
+      ['after', '<p>x</p>5'],
+      ['replaceWith', '5'],
+    ] as const)('.%s() : should insert numbers as text', (method, expected) => {
+      for (const content of [5, [5], () => 5]) {
+        const $p = load('<p>x</p>', null, false);
+        $p('p')[method](content as never);
+        expect($p.html()).toBe(expected);
+      }
+    });
+
+    it('should insert 0 and true as text', () => {
+      const $p = load('<p></p>', null, false);
+      $p('p').append(0 as never, true as never);
+      expect($p.html()).toBe('<p>0true</p>');
+    });
+
+    it('should insert nothing for false', () => {
+      const $p = load('<p>x</p>', null, false);
+      $p('p')
+        .append(false as never)
+        .prepend([false, '<b>y</b>'] as never)
+        .before(false as never)
+        .after(() => false as never);
+      expect($p.html()).toBe('<p><b>y</b>x</p>');
+    });
+  });
+
   describe('.append', () => {
     it('() : should do nothing', () => {
       expect($('#fruits').append()[0].tagName).toBe('ul');
