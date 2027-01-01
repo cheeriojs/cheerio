@@ -9,6 +9,7 @@ import { innerText, textContent } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
 import { asciiUppercase, htmlUri, isHtmlElement } from '../constants.js';
+import { getOptionText } from '../option-text.js';
 import { text } from '../static.js';
 import { domEach } from '../utils.js';
 import { setOwnValue } from './own-property.js';
@@ -159,7 +160,7 @@ function getAttr(
 
   // Mimic the DOM and return text content as value for `option's`
   if (elem.name === 'option' && name === 'value') {
-    return text(elem.children);
+    return xmlMode ? text(elem.children) : getOptionText(elem);
   }
 
   // Mimic DOM with default value for radios/checkboxes
@@ -1127,7 +1128,7 @@ export function val<T extends AnyNode>(
            * directly instead of building a selector, so values containing
            * characters such as `"` or `\` are matched literally.
            */
-          const optionValue = el.attribs['value'] ?? text(el.children);
+          const optionValue = getAttr(el, 'value', this.options.xmlMode) ?? '';
           if (values.includes(optionValue)) {
             el.attribs['selected'] = '';
           }
