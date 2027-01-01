@@ -550,6 +550,37 @@ describe('$(...)', () => {
       expect(checkbox.prop('checked')).toBe(false);
     });
 
+    it('(key, function) : should keep the prop when the function returns undefined', () => {
+      const $links = $('<a title="A"></a><a title="B"></a><a></a>');
+      $links.prop('title', (i) => (i === 0 ? 'new' : undefined));
+      expect($links.map((_, el) => $(el).attr('title')).get()).toStrictEqual([
+        'new',
+        'B',
+      ]);
+      expect($links.eq(2).attr('title')).toBeUndefined();
+
+      checkbox.prop('checked', () => undefined);
+      expect(checkbox.prop('checked')).toBe(true);
+
+      const attribs = $links.prop('attribs');
+      $links.prop('attribs', () => undefined);
+      expect($links.prop('attribs')).toBe(attribs);
+    });
+
+    it('(map) : should keep props whose value is undefined', () => {
+      const map = { title: undefined, checked: undefined, id: 'new' };
+      const html = '<input type="checkbox" title="A" checked>';
+
+      for (const $inputs of [$(html), $(html + html)]) {
+        $inputs.prop(map);
+        for (const el of $inputs) {
+          expect($(el).attr('title')).toBe('A');
+          expect($(el).prop('checked')).toBe(true);
+          expect($(el).prop('id')).toBe('new');
+        }
+      }
+    });
+
     it('(key, function) : should pass the current value with the property type', () => {
       const img = $('<img src="a.png">');
       img.prop('attribs', (_, attribs) => {
