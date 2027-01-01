@@ -775,7 +775,14 @@ export function wrapAll<T extends AnyNode>(
     if (isDocument(el)) return this;
     let wrap: Cheerio<AnyNode> = this._make(wrapped);
 
-    wrap = el.parent ? wrap.insertBefore(el) : wrap.remove();
+    if (!el.parent) {
+      wrap = wrap.remove();
+    } else if (containsCheck(wrap.toArray())(el)) {
+      wrap = this._make<AnyNode>([]);
+    } else {
+      // Insert a copy, so the wrapper stays empty and can be used again.
+      wrap = wrap.remove().clone().insertBefore(el);
+    }
 
     // If html is given as wrapper, wrap may contain text elements
     let elInsertLocation: Element | undefined;
@@ -863,7 +870,57 @@ export function after<T extends AnyNode>(
 }
 
 /**
+ * Moves the selection next to each target: a copy beside every target but the
+ * last, and the selection itself beside the last one.
+ *
+ * @param self - The selection to insert.
+ * @param targets - The targets to insert next to.
+ * @param offset - `0` to insert before each target, `1` to insert after it.
+ * @returns The inserted nodes, in the order they were placed.
+ */
+function insertBeside<T extends AnyNode>(
+  self: Cheerio<T>,
+  targets: AnyNode[],
+  offset: number,
+): Cheerio<T> {
+  // A node listed twice is inserted once per target, at its first position.
+  const nodes = [...new Set(self)];
+
+  // Skip detached targets, and targets inside the selection: they would be removed with it.
+  const contains = containsCheck(nodes);
+  const outside = targets.filter((el) => el.parent && !contains(el));
+  if (outside.length === 0) return self._make([]);
+
+  self.remove();
+
+  const inserted: T[] = [];
+  const lastIdx = outside.length - 1;
+
+  for (const [i, el] of outside.entries()) {
+    const parent = el.parent!;
+    const siblings: AnyNode[] = parent.children;
+    const index = siblings.indexOf(el);
+
+    // If not found, move on
+    /* istanbul ignore next */
+    if (index === -1) continue;
+
+    // Keep the original nodes for the last target.
+    const dom =
+      i < lastIdx ? nodes.map((node) => cloneNode(node, true)) : nodes;
+
+    // Neither clones nor, as checked above, the originals contain `parent`.
+    uniqueSplice(siblings, index + offset, 0, dom, parent, true);
+    inserted.push(...dom);
+  }
+
+  return self._make(inserted);
+}
+
+/**
  * Insert every element in the set of matched elements after the target.
+ *
+ * Inserting the same selection again moves it; use `.clone()` for a copy.
  *
  * @category Manipulation
  * @example
@@ -891,38 +948,7 @@ export function insertAfter<T extends AnyNode>(
     target = this._make<AnyNode>(target);
   }
 
-  // Skip targets inside the selection: they would be removed with it.
-  const contains = containsCheck(this.toArray());
-  const targets = this._makeDomArray(target).filter((el) => !contains(el));
-  if (targets.length === 0) return this._make([]);
-
-  this.remove();
-
-  const clones: T[] = [];
-
-  for (const el of targets) {
-    const clonedSelf = this.clone().toArray();
-    const { parent } = el;
-    if (!parent) {
-      continue;
-    }
-
-    const siblings: AnyNode[] = parent.children;
-    const index = siblings.indexOf(el);
-
-    // If not found, move on
-    /* istanbul ignore next */
-    if (index === -1) continue;
-
-    /*
-     * Add cloned `this` element(s) after target element. Fresh clones cannot
-     * contain `parent`.
-     */
-    uniqueSplice(siblings, index + 1, 0, clonedSelf, parent, true);
-    clones.push(...clonedSelf);
-  }
-
-  return this._make(clones);
+  return insertBeside(this, this._makeDomArray(target), 1);
 }
 
 /**
@@ -983,6 +1009,8 @@ export function before<T extends AnyNode>(
 /**
  * Insert every element in the set of matched elements before the target.
  *
+ * Inserting the same selection again moves it; use `.clone()` for a copy.
+ *
  * @category Manipulation
  * @example
  *
@@ -1005,40 +1033,7 @@ export function insertBefore<T extends AnyNode>(
   this: Cheerio<T>,
   target: BasicAcceptedElems<AnyNode>,
 ): Cheerio<T> {
-  // Skip targets inside the selection: they would be removed with it.
-  const contains = containsCheck(this.toArray());
-  const targetArr = this._make<AnyNode>(target).filter(
-    (_, el) => !contains(el),
-  );
-  if (targetArr.length === 0) return this._make([]);
-
-  this.remove();
-
-  const clones: T[] = [];
-
-  domEach(targetArr, (el) => {
-    const clonedSelf = this.clone().toArray();
-    const { parent } = el;
-    if (!parent) {
-      return;
-    }
-
-    const siblings: AnyNode[] = parent.children;
-    const index = siblings.indexOf(el);
-
-    // If not found, move on
-    /* istanbul ignore next */
-    if (index === -1) return;
-
-    /*
-     * Add cloned `this` element(s) after target element. Fresh clones cannot
-     * contain `parent`.
-     */
-    uniqueSplice(siblings, index, 0, clonedSelf, parent, true);
-    clones.push(...clonedSelf);
-  });
-
-  return this._make(clones);
+  return insertBeside(this, this._make<AnyNode>(target).toArray(), 0);
 }
 
 /**
