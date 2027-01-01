@@ -77,6 +77,22 @@ export function _makeDomArray<T extends AnyNode>(
   return [clone ? cloneNode(elem, true) : elem];
 }
 
+/**
+ * Count the targets, from the first one, that get a clone of the content. A
+ * callback returns content for one target at a time, so none of it is cloned.
+ *
+ * @private
+ * @param targets - The targets of the insertion.
+ * @param elems - The arguments of the insertion method.
+ * @returns The number of targets that get a clone.
+ */
+function countClonedTargets(
+  targets: ArrayLike<AnyNode>,
+  elems: readonly unknown[],
+): number {
+  return typeof elems[0] === 'function' ? 0 : targets.length - 1;
+}
+
 function _insert(
   concatenator: (
     dom: AnyNode[],
@@ -96,7 +112,7 @@ function _insert(
         ]
       | BasicAcceptedElems<AnyNode>[]
   ) {
-    const lastIdx = this.length - 1;
+    const cloneCount = countClonedTargets(this, elems);
 
     return domEach(this, (el, i) => {
       if (!hasChildren(el)) return;
@@ -106,7 +122,7 @@ function _insert(
           ? elems[0].call(el, i, this._render(el.children))
           : (elems as BasicAcceptedElems<AnyNode>[]);
 
-      const dom = this._makeDomArray(domSrc, i < lastIdx);
+      const dom = this._makeDomArray(domSrc, i < cloneCount);
       concatenator(dom, el.children, el);
     });
   };
@@ -435,6 +451,7 @@ export function prependTo<T extends AnyNode>(
 
 /**
  * Inserts content as the _last_ child of each of the selected elements.
+ * Nodes returned by a function are moved, not copied.
  *
  * @category Manipulation
  * @example
@@ -463,6 +480,7 @@ export const append: <T extends AnyNode>(
 
 /**
  * Inserts content as the _first_ child of each of the selected elements.
+ * Nodes returned by a function are moved, not copied.
  *
  * @category Manipulation
  * @example
@@ -825,7 +843,9 @@ export function wrapAll<T extends AnyNode>(
  * ```
  *
  * @param elems - HTML string, DOM element, array of DOM elements or Cheerio to
- *   insert after each element in the set of matched elements.
+ *   insert after each element in the set of matched elements, or a function that
+ *   returns one of these for each element. Nodes it returns are moved, not
+ *   copied.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/after/}
  */
@@ -835,7 +855,7 @@ export function after<T extends AnyNode>(
     | [(this: AnyNode, i: number, html: string) => BasicAcceptedElems<AnyNode>]
     | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
-  const lastIdx = this.length - 1;
+  const cloneCount = countClonedTargets(this, elems);
 
   return domEach(this, (el, i) => {
     if (!el.parent) {
@@ -855,7 +875,7 @@ export function after<T extends AnyNode>(
           elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
-    const dom = this._makeDomArray(domSrc, i < lastIdx);
+    const dom = this._makeDomArray(domSrc, i < cloneCount);
 
     // Add element after `this` element
     uniqueSplice(siblings, index + 1, 0, dom, el.parent);
@@ -943,7 +963,9 @@ export function insertAfter<T extends AnyNode>(
  * ```
  *
  * @param elems - HTML string, DOM element, array of DOM elements or Cheerio to
- *   insert before each element in the set of matched elements.
+ *   insert before each element in the set of matched elements, or a function that
+ *   returns one of these for each element. Nodes it returns are moved, not
+ *   copied.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/before/}
  */
@@ -953,7 +975,7 @@ export function before<T extends AnyNode>(
     | [(this: AnyNode, i: number, html: string) => BasicAcceptedElems<AnyNode>]
     | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
-  const lastIdx = this.length - 1;
+  const cloneCount = countClonedTargets(this, elems);
 
   return domEach(this, (el, i) => {
     if (!el.parent) {
@@ -973,7 +995,7 @@ export function before<T extends AnyNode>(
           elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
-    const dom = this._makeDomArray(domSrc, i < lastIdx);
+    const dom = this._makeDomArray(domSrc, i < cloneCount);
 
     // Add element before `el` element
     uniqueSplice(siblings, index, 0, dom, el.parent);

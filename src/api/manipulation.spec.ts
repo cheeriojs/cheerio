@@ -31,6 +31,81 @@ describe('$(...)', () => {
     },
   );
 
+  describe('nodes returned by an insertion callback', () => {
+    it.each([
+      ['append', '<p>1<b>a</b></p><p>2<b>b</b></p><p>3<b>c</b></p>'],
+      ['prepend', '<p><b>a</b>1</p><p><b>b</b>2</p><p><b>c</b>3</p>'],
+      ['before', '<b>a</b><p>1</p><b>b</b><p>2</p><b>c</b><p>3</p>'],
+      ['after', '<p>1</p><b>a</b><p>2</p><b>b</b><p>3</p><b>c</b>'],
+    ] as const)('.%s() moves them for every target', (method, expected) => {
+      const doc = load(
+        '<main><p>1</p><p>2</p><p>3</p></main><b>a</b><b>b</b><b>c</b>',
+        null,
+        false,
+      );
+      const nodes = doc('b').get();
+
+      doc('p')[method]((i) => nodes[i]);
+
+      expect(doc.html()).toBe(`<main>${expected}</main>`);
+      for (const [i, node] of nodes.entries()) {
+        expect(doc('b')[i]).toBe(node);
+      }
+    });
+
+    it.each([
+      ['append', '<p>12<i></i></p><p>34<i></i></p>'],
+      ['prepend', '<p><i></i>12</p><p><i></i>34</p>'],
+      ['before', '<i></i><p>12</p><i></i><p>34</p>'],
+      ['after', '<p>12</p><i></i><p>34</p><i></i>'],
+    ] as const)('.%s() moves them out of the target', (method, expected) => {
+      const doc = load('<p>1<i></i>2</p><p>3<i></i>4</p>', null, false);
+
+      doc('p')[method](function () {
+        return doc(this).children('i');
+      });
+
+      expect(doc.html()).toBe(expected);
+    });
+
+    it.each([
+      ['before', '.odd', 'next'],
+      ['after', '.even', 'prev'],
+    ] as const)(
+      '.%s() moves siblings of the target',
+      (method, targets, sibling) => {
+        const doc = load(
+          '<p class="odd">1</p><p class="even">2</p><p class="odd">3</p><p class="even">4</p>',
+          null,
+          false,
+        );
+
+        doc(targets)[method](function () {
+          return doc(this)[sibling]();
+        });
+
+        expect(doc('p').text()).toBe('2143');
+      },
+    );
+
+    it.each([
+      ['append', '<p>1</p><p>2<b></b></p>'],
+      ['prepend', '<p>1</p><p><b></b>2</p>'],
+      ['before', '<p>1</p><b></b><p>2</p>'],
+      ['after', '<p>1</p><p>2</p><b></b>'],
+    ] as const)(
+      '.%s() leaves a node returned for every target at the last one',
+      (method, expected) => {
+        const doc = load('<b></b><p>1</p><p>2</p>', null, false);
+        const node = doc('b');
+
+        doc('p')[method](() => node);
+
+        expect(doc.html()).toBe(expected);
+      },
+    );
+  });
+
   describe('insertion sibling links', () => {
     it.each([
       {
