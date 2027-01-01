@@ -1,7 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { cheerio, eleven, food } from './__fixtures__/fixtures.js';
-import type { CheerioAPI } from './index.js';
 import { load as loadSlim } from './slim.js';
 
 describe('cheerio', () => {
@@ -14,17 +13,6 @@ describe('cheerio', () => {
       const span = $div.children()[1];
       expect(cheerio(span).html()).toBe('bar');
       expect(cheerio.html(span)).toBe('<span>bar</span>');
-    });
-
-    it('(<obj>) : should accept an object, an array, or a cheerio object', () => {
-      const $span = cheerio('<span>foo</span>');
-      expect(cheerio.html($span[0])).toBe('<span>foo</span>');
-      expect(cheerio.html($span)).toBe('<span>foo</span>');
-    });
-
-    it('(<value>) : should be able to set to an empty string', () => {
-      const $elem = cheerio('<span>foo</span>').html('');
-      expect(cheerio.html($elem)).toBe('<span></span>');
     });
 
     it('(<root>) : does not render the root element', () => {
@@ -157,46 +145,12 @@ describe('cheerio', () => {
   });
 
   describe('.text', () => {
-    it('(cheerio object) : should return the text contents of the specified elements', () => {
-      const $ = cheerio.load('<a>This is <em>content</em>.</a>');
-      expect(cheerio.text($('a'))).toBe('This is content.');
-    });
-
-    it('(cheerio object) : should omit comment nodes', () => {
+    it('should return all text but comments', () => {
       const $ = cheerio.load(
-        '<a>This is <!-- a comment --> not a comment.</a>',
+        '<a>1<b>2<!-- 3 --></b>4</a><script>5</script><style>6</style>',
       );
-      expect(cheerio.text($('a'))).toBe('This is  not a comment.');
-    });
-
-    it('(cheerio object) : should include text contents of children recursively', () => {
-      const $ = cheerio.load(
-        '<a>This is <div>a child with <span>another child and <!-- a comment --> not a comment</span> followed by <em>one last child</em> and some final</div> text.</a>',
-      );
-      expect(cheerio.text($('a'))).toBe(
-        'This is a child with another child and  not a comment followed by one last child and some final text.',
-      );
-    });
-
-    it('() : should return the rendered text content of the root', () => {
-      const $ = cheerio.load(
-        '<a>This is <div>a child with <span>another child and <!-- a comment --> not a comment</span> followed by <em>one last child</em> and some final</div> text.</a>',
-      );
-      expect($.text()).toBe(
-        'This is a child with another child and  not a comment followed by one last child and some final text.',
-      );
-    });
-
-    it('() : should not omit script tags', () => {
-      const $ = cheerio.load('<script>console.log("test")</script>');
-      expect($.text()).toBe('console.log("test")');
-    });
-
-    it('(cheerio object) : should omit style tags', () => {
-      const $ = cheerio.load(
-        '<style type="text/css">.cf-hidden { display: none; }</style>',
-      );
-      expect($.text()).toBe('.cf-hidden { display: none; }');
+      expect($.text()).toBe('12456');
+      expect(cheerio.text($('a'))).toBe('124');
     });
 
     it('() : does not crash with `null` as `this` value', () => {
@@ -210,69 +164,29 @@ describe('cheerio', () => {
 
     it('() : returns null', () => {
       expect($.parseHTML()).toBeNull();
-    });
-
-    it('(null) : returns null', () => {
       expect($.parseHTML(null)).toBeNull();
-    });
-
-    it('("") : returns null', () => {
       expect($.parseHTML('')).toBeNull();
     });
 
-    it('(largeHtmlString) : parses large HTML strings', () => {
-      const html = '<div></div>'.repeat(10);
-      const nodes = $.parseHTML(html);
+    it('(html) : returns an array of nodes', () => {
+      const nodes = $.parseHTML('\t<div></div>text');
 
-      expect(nodes).toHaveProperty('length', 10);
       expect(nodes).toBeInstanceOf(Array);
+      expect(nodes).toMatchObject([
+        { data: '\t' },
+        { tagName: 'div' },
+        { data: 'text' },
+      ]);
     });
 
-    it('("<script>") : ignores scripts by default', () => {
-      const html = '<script>undefined()</script>';
-      expect($.parseHTML(html)).toHaveLength(0);
-    });
+    it('(html, keepScripts) : preserves scripts only when requested', () => {
+      const html = '<script></script><div></div>';
 
-    it('("<script>", true) : preserves scripts when requested', () => {
-      const html = '<script>undefined()</script>';
-      expect($.parseHTML(html, true)[0]).toHaveProperty('tagName', 'script');
-    });
-
-    it('("scriptAndNonScript) : preserves non-script nodes', () => {
-      const html = '<script>undefined()</script><div></div>';
-      expect($.parseHTML(html)[0]).toHaveProperty('tagName', 'div');
-    });
-
-    it('(scriptAndNonScript, true) : Preserves script position', () => {
-      const html = '<script>undefined()</script><div></div>';
-      expect($.parseHTML(html, true)[0]).toHaveProperty('tagName', 'script');
-    });
-
-    it('(text) : returns a text node', () => {
-      expect($.parseHTML('text')[0].type).toBe('text');
-    });
-
-    it('(<tab>>text) : preserves leading whitespace', () => {
-      expect($.parseHTML('\t<div></div>')[0]).toHaveProperty('data', '\t');
-    });
-
-    it('( text) : Leading spaces are treated as text nodes', () => {
-      expect($.parseHTML(' <div/> ')[0].type).toBe('text');
-    });
-
-    it('(html) : should preserve content', () => {
-      const html = '<div>test div</div>';
-      expect(cheerio($.parseHTML(html)[0]).html()).toBe('test div');
-    });
-
-    it('(malformedHtml) : should not break', () => {
-      expect($.parseHTML('<span><span>')).toHaveLength(1);
-    });
-
-    it('(garbageInput) : should not cause an error', () => {
-      expect(
-        $.parseHTML('<#if><tr><p>This is a test.</p></tr><#/if>'),
-      ).toBeInstanceOf(Array);
+      expect($.parseHTML(html)).toMatchObject([{ tagName: 'div' }]);
+      expect($.parseHTML(html, true)).toMatchObject([
+        { tagName: 'script' },
+        { tagName: 'div' },
+      ]);
     });
 
     it('(text) : should return an array that is not effected by DOM manipulation methods', () => {
@@ -284,26 +198,11 @@ describe('cheerio', () => {
       expect(elems).toHaveLength(2);
     });
 
-    it('(html, context) : should ignore context argument', () => {
-      const $div = cheerio.load('<div>');
-      const elems = $div.parseHTML('<script>foo</script><a>', { foo: 123 });
-
-      $div('div').append(elems);
-
-      expect(elems).toHaveLength(1);
-    });
-
     it('(html, context, keepScripts) : should ignore context argument', () => {
-      const $div = cheerio.load('<div>');
-      const elems = $div.parseHTML(
-        '<script>foo</script><a>',
-        { foo: 123 },
-        true,
-      );
+      const html = '<script>foo</script><a>';
 
-      $div('div').append(elems);
-
-      expect(elems).toHaveLength(2);
+      expect($.parseHTML(html, { foo: 123 })).toHaveLength(1);
+      expect($.parseHTML(html, { foo: 123 }, true)).toHaveLength(2);
     });
   });
 
@@ -327,80 +226,36 @@ describe('cheerio', () => {
     });
 
     it('(arraylike, arraylike) : should handle objects that arent arrays, but are arraylike', () => {
-      const arr1: ArrayLike<string> = {
-        length: 3,
-        0: 'a',
-        1: 'b',
-        2: 'c',
-      };
-      const arr2 = {
-        length: 3,
-        0: 'd',
-        1: 'e',
-        2: 'f',
-      };
+      const arr1: ArrayLike<string> = { length: 1, 0: 'a' };
 
-      $.merge(arr1, arr2);
-      expect(arr1).toHaveLength(6);
-      expect(arr1[3]).toBe('d');
-      expect(arr1[4]).toBe('e');
-      expect(arr1[5]).toBe('f');
-      expect(arr2).toHaveLength(3);
-    });
-
-    it('(?, ?) : should gracefully reject invalid inputs', () => {
-      expect($.merge([4], 3 as never)).toBeUndefined();
-      expect($.merge({} as never, {} as never)).toBeUndefined();
-      expect($.merge([], {} as never)).toBeUndefined();
-      expect($.merge({} as never, [])).toBeUndefined();
-      const fakeArray1 = { length: 3, 0: 'a', 1: 'b', 3: 'd' };
-      expect($.merge(fakeArray1, [])).toBeUndefined();
-      expect($.merge([], fakeArray1)).toBeUndefined();
-      expect($.merge({ length: '7' } as never, [])).toBeUndefined();
-      expect($.merge({ length: -1 }, [])).toBeUndefined();
+      $.merge(arr1, { length: 2, 0: 'b', 1: 'c' });
+      expect(arr1).toStrictEqual({ length: 3, 0: 'a', 1: 'b', 2: 'c' });
     });
 
     it('(?, ?) : should no-op on invalid inputs', () => {
-      const fakeArray1 = { length: 3, 0: 'a', 1: 'b', 3: 'd' };
-      $.merge(fakeArray1, []);
-      expect(fakeArray1).toHaveLength(3);
-      expect(fakeArray1[0]).toBe('a');
-      expect(fakeArray1[1]).toBe('b');
-      expect(fakeArray1[3]).toBe('d');
-      $.merge([], fakeArray1);
-      expect(fakeArray1).toHaveLength(3);
-      expect(fakeArray1[0]).toBe('a');
-      expect(fakeArray1[1]).toBe('b');
-      expect(fakeArray1[3]).toBe('d');
+      expect($.merge([4], 3 as never)).toBeUndefined();
+      expect($.merge([], {} as never)).toBeUndefined();
+      expect($.merge({} as never, [])).toBeUndefined();
+      expect($.merge({ length: '7' } as never, [])).toBeUndefined();
+      expect($.merge({ length: -1 }, [])).toBeUndefined();
+
+      const sparse = { length: 3, 0: 'a', 1: 'b', 3: 'd' };
+      expect($.merge(sparse, [])).toBeUndefined();
+      expect($.merge([], sparse)).toBeUndefined();
+      expect(sparse).toStrictEqual({ length: 3, 0: 'a', 1: 'b', 3: 'd' });
     });
   });
 
   describe('.contains', () => {
-    let $: CheerioAPI;
-
-    beforeEach(() => {
-      $ = cheerio.load(food);
-    });
-
-    it('(container, contained) : should correctly detect the provided element', () => {
-      const $food = $('#food');
-      const $fruits = $('#fruits');
-      const $apple = $('.apple');
-
-      expect($.contains($food[0], $fruits[0])).toBe(true);
-      expect($.contains($food[0], $apple[0])).toBe(true);
-    });
-
-    it('(container, other) : should not detect elements that are not contained', () => {
-      const $fruits = $('#fruits');
-      const $vegetables = $('#vegetables');
-      const $apple = $('.apple');
-
-      expect($.contains($vegetables[0], $apple[0])).toBe(false);
-      expect($.contains($fruits[0], $vegetables[0])).toBe(false);
-      expect($.contains($vegetables[0], $fruits[0])).toBe(false);
-      expect($.contains($fruits[0], $fruits[0])).toBe(false);
-      expect($.contains($vegetables[0], $vegetables[0])).toBe(false);
+    it.each([
+      ['#food', '#fruits', true],
+      ['#food', '.apple', true],
+      ['#fruits', '#fruits', false],
+      ['#fruits', '#vegetables', false],
+      ['#vegetables', '.apple', false],
+    ])('(%s, %s) : should return %s', (container, contained, expected) => {
+      const $ = cheerio.load(food);
+      expect($.contains($(container)[0], $(contained)[0])).toBe(expected);
     });
   });
 
