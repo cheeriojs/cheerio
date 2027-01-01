@@ -781,7 +781,23 @@ export function prop<T extends AnyNode>(
  */
 interface DataElement extends Element {
   /** The data attribute. */
-  data?: Record<string, unknown>;
+  data?: Record<PropertyKey, unknown>;
+}
+
+/**
+ * Get the key a value is stored under. As in jQuery, `foo-bar` and `fooBar`
+ * are the same key.
+ *
+ * @private
+ * @param name - The name passed to `.data()`, or an attribute name without
+ *   `data-`.
+ * @returns The key in the node's internal data store.
+ */
+function getDataKey(name: string): string {
+  // Most keys have no hyphen; they skip the regex.
+  return name.includes('-')
+    ? name.replace(rdashAlpha, (_, letter: string) => letter.toUpperCase())
+    : name;
 }
 
 /**
@@ -794,24 +810,33 @@ interface DataElement extends Element {
  */
 function setData(
   elem: DataElement,
-  name: string | Record<string, unknown>,
+  name: string | Record<PropertyKey, unknown>,
   value?: unknown,
 ) {
   elem.data ??= {};
+  const { data } = elem;
 
   if (typeof name === 'object') {
-    if (Object.hasOwn(name, '__proto__')) {
-      // `Object.assign()` would replace the prototype.
-      for (const key of Reflect.ownKeys(name) as string[]) {
-        if (Object.prototype.propertyIsEnumerable.call(name, key)) {
-          setOwnValue(elem.data, key, name[key]);
+    if (
+      Object.getOwnPropertyNames(name).some(
+        (key) => key.includes('-') || key === '__proto__',
+      )
+    ) {
+      // Check each key when it is copied, as `Object.assign()` does: a getter
+      // can remove, hide or reveal a later one.
+      for (const key of Reflect.ownKeys(name)) {
+        if (!Object.prototype.propertyIsEnumerable.call(name, key)) continue;
+        if (typeof key === 'string') {
+          setOwnValue(data, getDataKey(key), name[key]);
+        } else {
+          data[key] = name[key];
         }
       }
     } else {
-      Object.assign(elem.data, name);
+      Object.assign(data, name);
     }
   } else if (typeof name === 'string' && value !== undefined) {
-    setOwnValue(elem.data, name, value);
+    setOwnValue(data, getDataKey(name), value);
   }
 }
 
@@ -832,9 +857,7 @@ function readAllData(el: DataElement): unknown {
       continue;
     }
 
-    const jsName = domName
-      .slice(dataAttrPrefix.length)
-      .replace(rdashAlpha, (_, letter: string) => letter.toUpperCase());
+    const jsName = getDataKey(domName.slice(dataAttrPrefix.length));
 
     if (!Object.hasOwn(data, jsName)) {
       // `data-__proto__` gives the key `__proto__`, which a browser's `dataset`
@@ -860,15 +883,16 @@ function readData(el: DataElement, name: string): unknown {
   const domName =
     dataAttrPrefix +
     name.replace(asciiUppercase, (letter) => `-${letter.toLowerCase()}`);
+  const key = getDataKey(name);
   const data = (el.data ??= {});
 
-  if (Object.hasOwn(data, name)) {
-    return data[name];
+  if (Object.hasOwn(data, key)) {
+    return data[key];
   }
 
   if (Object.hasOwn(el.attribs, domName)) {
     const value = parseDataValue(el.attribs[domName]);
-    setOwnValue(data, name, value);
+    setOwnValue(data, key, value);
     return value;
   }
 
