@@ -138,6 +138,83 @@ describe('$(...)', () => {
       expect(el.css()).toStrictEqual({ position: 'absolute' });
     });
 
+    it.each([
+      ['a blank value', 'color:red;background:;width:1px'],
+      ['a blank value at the end', 'color:red;width:1px;background:'],
+      ['a value of whitespace', 'color: red; background: ; width: 1px'],
+      ['a blank value of an earlier property', 'color:red;color: ;width:1px'],
+      ['a blank property', 'color:red; :blue;width:1px'],
+    ])('(prop): should ignore %s after another declaration', (_, style) => {
+      const el = cheerio('<li></li>').attr('style', style);
+      expect(el.css()).toStrictEqual({ color: 'red', width: '1px' });
+      expect(el.css('top', '0').attr('style')).toBe(
+        'color: red; width: 1px; top: 0;',
+      );
+    });
+
+    it('(prop): should keep custom properties with a blank value', () => {
+      const el = cheerio('<li style="--a:;color:red;--b:;">');
+      expect(el.css()).toStrictEqual({ '--a': '', color: 'red', '--b': '' });
+      expect(el.css('color', 'blue').attr('style')).toBe(
+        '--a: ; color: blue; --b: ;',
+      );
+    });
+
+    it('(prop): should keep a blank custom property after a comment', () => {
+      const el = cheerio('<li style="/*note*/--a: ;color:red">');
+      expect(el.css('top', '0').attr('style')).toBe(
+        '/*note*/--a: ; color: red; top: 0;',
+      );
+    });
+
+    it('(prop): should keep a blank custom property with an escaped name', () => {
+      const el = cheerio(String.raw`<li style="\2d-a: ;color:red">`);
+      expect(el.css('top', '0').attr('style')).toBe(
+        String.raw`\2d-a: ; color: red; top: 0;`,
+      );
+    });
+
+    it('(prop): should ignore a blank declaration with a comment in its name', () => {
+      const el = cheerio('<li style="foo/**/--a: ;color:red">');
+      expect(el.css()).toStrictEqual({ color: 'red' });
+    });
+
+    it('(prop): should ignore a blank value of an escaped standard property', () => {
+      const el = cheerio(
+        String.raw`<li style="\63 olor:red;\63 olor: ;width:1px">`,
+      );
+      expect(el.css()).toStrictEqual({
+        [String.raw`\63 olor`]: 'red',
+        width: '1px',
+      });
+    });
+
+    it('(prop): should ignore a value of only comments', () => {
+      const el = cheerio('<li style="color:red;color:/**/;width:1px">');
+      expect(el.css()).toStrictEqual({ color: 'red', width: '1px' });
+    });
+
+    it.each(['{a;b:;c}', '[a;b:;c]', '{a:b;c:(d;e:);f:g}'])(
+      '(prop): should keep a custom property of %s',
+      (value) => {
+        const el = cheerio(`<li style="--a:${value};color:red">`);
+        expect(el.css('--a')).toBe(value);
+        expect(el.css('top', '0').attr('style')).toBe(
+          `--a: ${value}; color: red; top: 0;`,
+        );
+      },
+    );
+
+    it('(prop): should keep a custom property whose escape ends with CRLF', () => {
+      const el = cheerio('<li>').attr('style', '\\2d\r\n-a: ;color:red');
+      expect(el.css()).toStrictEqual({ '\\2d\r\n-a': '', color: 'red' });
+    });
+
+    it('(prop): should not add to a blank custom property', () => {
+      const el = cheerio('<li style="--a:;foo;color:red">');
+      expect(el.css()).toStrictEqual({ '--a': '', color: 'red' });
+    });
+
     it('(prop): should return undefined for unmatched elements', () => {
       const $ = load('<li style="color:;position:absolute;">');
       expect($('ul').css('background-image')).toBeUndefined();

@@ -236,24 +236,51 @@ const urlName =
  */
 // oxlint-disable-next-line require-unicode-regexp -- With `u`, an emoji would end a name, so `😀url(` would read as a URL.
 const rCssRun = new RegExp(
-  `[;()]?(?:${[
+  String.raw`[;()[\]{}]?(?:${[
     String.raw`"(?:[^"\\\n\f\r]+|${hexEscape}|\\(?:\r\n|[^]))*"?`,
     String.raw`'(?:[^'\\\n\f\r]+|${hexEscape}|\\(?:\r\n|[^]))*'?`,
     String.raw`/\*[^]*?(?:\*/|$)`,
     '<!--',
     String.raw`${urlName}\((?![\t\n\f\r ]*["'])(?:[^\\)]+|\\[^])*\)?`,
     String.raw`(?:[-\w\0#@\u0080-\uFFFF]|${hexEscape}|\\[^\n\f\r])+`,
-    '[^;()]',
+    String.raw`[^;()[\]{}]`,
   ].join('|')}){0,1000}`,
   'iy',
 );
 
-/** What can hide a semicolon: quotes, escapes, comments, and parentheses. */
-const rHidesSemicolon = /["'\\]|\/\*|\([^();]*[;(]/u;
+/** What can hide a semicolon: quotes, escapes, comments, and brackets. */
+const rHidesSemicolon = /["'\\[{]|\/\*|\([^();]*[;(]/u;
+
+/** The brackets that can hold semicolons, with the ones that close them. */
+const closingBrackets: Record<string, string> = {
+  '(': ')',
+  '[': ']',
+  '{': '}',
+};
+
+/** Two hyphens at the start of a name, each of which can be escaped. */
+const rCustomProperty =
+  /^(?:\\?-|\\(?:00002d|0{0,3}2d(?![\da-f]))(?:\r\n|\s)?){2}/iu;
+
+/**
+ * Remove the comments at the start of a trimmed name or value.
+ *
+ * @private
+ * @param str - The name or value.
+ * @returns The rest of the string.
+ */
+function skipComments(str: string): string {
+  while (str.startsWith('/*')) {
+    const end = str.indexOf('*/', 2);
+    if (end === -1) break;
+    str = str.slice(end + 2).replace(/^[\t\n\f\r ]+/u, '');
+  }
+  return str;
+}
 
 /**
  * Split a `style` attribute into declarations at the semicolons outside
- * strings, comments and parentheses.
+ * strings, comments and brackets.
  *
  * @param styles - Styles to be split.
  * @returns The individual declarations.
@@ -264,13 +291,14 @@ function splitDeclarations(styles: string): string[] {
   }
 
   const declarations: string[] = [];
-  let depth = 0;
+  const open: string[] = [];
   let start = 0;
 
   for (let i = 0; i < styles.length; i = rCssRun.lastIndex) {
-    if (styles[i] === '(') depth++;
-    if (styles[i] === ')' && depth > 0) depth--;
-    if (styles[i] === ';' && depth === 0) {
+    const char = styles[i];
+    if (char in closingBrackets) open.push(closingBrackets[char]);
+    if (char === open.at(-1)) open.pop();
+    if (char === ';' && open.length === 0) {
       declarations.push(styles.slice(start, i));
       start = i + 1;
     }
@@ -313,17 +341,28 @@ function parse(
 
   for (const str of splitDeclarations(styles)) {
     const n = str.indexOf(':');
-    // If there is no :, or if it is the first/last character, add to the previous item's value
-    if (n < 1 || n === str.length - 1) {
+    // If there is no :, add to the previous item's value, unless that is blank
+    if (n === -1) {
       const trimmed = str.trimEnd();
-      if (trimmed.length > 0 && key !== undefined) {
+      if (trimmed.length > 0 && key !== undefined && obj[key] !== '') {
         obj[key] += `;${trimmed}`;
       }
-    } else {
-      key = str.slice(0, n).trim();
-      if (mapName) key = mapName(key);
-      obj[key] = str.slice(n + 1).trim();
+      continue;
     }
+
+    const name = str.slice(0, n).trim();
+    const value = str.slice(n + 1).trim();
+    // Only a custom property can have a blank value. Browsers ignore the rest.
+    if (
+      name === '' ||
+      (skipComments(value) === '' && !rCustomProperty.test(skipComments(name)))
+    ) {
+      key = undefined;
+      continue;
+    }
+
+    key = mapName ? mapName(name) : name;
+    obj[key] = value;
   }
 
   return obj;
