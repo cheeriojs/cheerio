@@ -1203,6 +1203,12 @@ describe('$(...)', () => {
         .after(() => false as never);
       expect($p.html()).toBe('<p><b>y</b>x</p>');
     });
+
+    it('should still insert nothing for functions in an array', () => {
+      const $p = load('<p>x</p>', null, false);
+      $p('p').append([() => '<b>y</b>', (i: number) => i] as never);
+      expect($p.html()).toBe('<p>x</p>');
+    });
   });
 
   describe('.append', () => {

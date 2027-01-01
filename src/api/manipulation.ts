@@ -45,7 +45,7 @@ export function _makeDomArray<T extends AnyNode>(
   }
 
   // Numbers and other primitives are inserted as text, like in jQuery.
-  if (typeof elem !== 'object') {
+  if (typeof elem !== 'object' && typeof elem !== 'function') {
     return [...this._parse(`${elem}`, this.options, false, null).children];
   }
 
