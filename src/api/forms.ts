@@ -197,7 +197,7 @@ export function serializeArray<T extends AnyNode>(
         // And cannot be clicked (`[type=submit]`) or are used in `x-www-form-urlencoded` (`[type=file]`)
         ':not(:submit, :button, :image, :reset, :file)' +
         // And are either checked/don't have a checkable state
-        ':is([checked], :not(:checkbox, :radio))',
+        ':matches([checked], :not(:checkbox, :radio))',
       // Convert each of the elements to its value(s)
     )
     .map<
