@@ -104,6 +104,26 @@ describe('$(...)', () => {
         expect(doc.html()).toBe(expected);
       },
     );
+
+    it.each([
+      ['append', '<p>1<i></i><b></b></p><p>2</p>'],
+      ['prepend', '<p><i></i><b></b>1</p><p>2</p>'],
+      ['before', '<i></i><b></b><p>1</p><p>2</p>'],
+      ['after', '<p>1</p><i></i><b></b><p>2</p>'],
+    ] as const)(
+      '.%s() inserts a node returned twice at its last position',
+      (method, expected) => {
+        const doc = load('<b></b><i></i><p>1</p><p>2</p>', null, false);
+        const [b] = doc('b');
+        const [i] = doc('i');
+
+        doc('p')[method]((index) => (index === 0 ? [b, i, b] : []));
+
+        expect(doc.html()).toBe(expected);
+        expect(b.prev).toBe(i);
+        expect(i.next).toBe(b);
+      },
+    );
   });
 
   describe('insertion sibling links', () => {

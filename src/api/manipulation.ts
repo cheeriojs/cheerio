@@ -78,19 +78,33 @@ export function _makeDomArray<T extends AnyNode>(
 }
 
 /**
- * Count the targets, from the first one, that get a clone of the content. A
- * callback returns content for one target at a time, so none of it is cloned.
+ * Get the nodes to insert for one target. Shared content is cloned for every
+ * target but the last. A callback returns content for one target at a time, so
+ * its nodes are not cloned. A node it returns more than once keeps its last
+ * position, as in jQuery.
  *
  * @private
  * @param targets - The targets of the insertion.
- * @param elems - The arguments of the insertion method.
- * @returns The number of targets that get a clone.
+ * @param index - The index of the target.
+ * @param content - The content for the target.
+ * @param isCallbackResult - Whether a callback returned `content`.
+ * @returns The nodes to insert.
  */
-function countClonedTargets(
-  targets: ArrayLike<AnyNode>,
-  elems: readonly unknown[],
-): number {
-  return typeof elems[0] === 'function' ? 0 : targets.length - 1;
+function makeInsertedNodes<T extends AnyNode>(
+  targets: Cheerio<T>,
+  index: number,
+  content: BasicAcceptedElems<AnyNode> | BasicAcceptedElems<AnyNode>[],
+  isCallbackResult: boolean,
+): AnyNode[] {
+  if (!isCallbackResult) {
+    return targets._makeDomArray(content, index < targets.length - 1);
+  }
+  const nodes = new Set<AnyNode>();
+  for (const node of targets._makeDomArray(content)) {
+    nodes.delete(node);
+    nodes.add(node);
+  }
+  return [...nodes];
 }
 
 function _insert(
@@ -112,7 +126,7 @@ function _insert(
         ]
       | BasicAcceptedElems<AnyNode>[]
   ) {
-    const cloneCount = countClonedTargets(this, elems);
+    const isCallback = typeof elems[0] === 'function';
 
     return domEach(this, (el, i) => {
       if (!hasChildren(el)) return;
@@ -122,7 +136,7 @@ function _insert(
           ? elems[0].call(el, i, this._render(el.children))
           : (elems as BasicAcceptedElems<AnyNode>[]);
 
-      const dom = this._makeDomArray(domSrc, i < cloneCount);
+      const dom = makeInsertedNodes(this, i, domSrc, isCallback);
       concatenator(dom, el.children, el);
     });
   };
@@ -855,7 +869,7 @@ export function after<T extends AnyNode>(
     | [(this: AnyNode, i: number, html: string) => BasicAcceptedElems<AnyNode>]
     | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
-  const cloneCount = countClonedTargets(this, elems);
+  const isCallback = typeof elems[0] === 'function';
 
   return domEach(this, (el, i) => {
     if (!el.parent) {
@@ -875,7 +889,7 @@ export function after<T extends AnyNode>(
           elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
-    const dom = this._makeDomArray(domSrc, i < cloneCount);
+    const dom = makeInsertedNodes(this, i, domSrc, isCallback);
 
     // Add element after `this` element
     uniqueSplice(siblings, index + 1, 0, dom, el.parent);
@@ -975,7 +989,7 @@ export function before<T extends AnyNode>(
     | [(this: AnyNode, i: number, html: string) => BasicAcceptedElems<AnyNode>]
     | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
-  const cloneCount = countClonedTargets(this, elems);
+  const isCallback = typeof elems[0] === 'function';
 
   return domEach(this, (el, i) => {
     if (!el.parent) {
@@ -995,7 +1009,7 @@ export function before<T extends AnyNode>(
           elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
-    const dom = this._makeDomArray(domSrc, i < cloneCount);
+    const dom = makeInsertedNodes(this, i, domSrc, isCallback);
 
     // Add element before `el` element
     uniqueSplice(siblings, index, 0, dom, el.parent);
