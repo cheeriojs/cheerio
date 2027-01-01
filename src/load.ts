@@ -1,5 +1,13 @@
-import type { AnyNode, Document, Element, ParentNode } from 'domhandler';
-import { ElementType } from 'htmlparser2';
+import {
+  type AnyNode,
+  type Document,
+  type Element,
+  isCDATA,
+  isComment,
+  isDocument,
+  isText,
+  type ParentNode,
+} from 'domhandler';
 
 import { Cheerio } from './cheerio.js';
 import {
@@ -305,16 +313,12 @@ export function getLoad(
 }
 
 function isNode(obj: unknown): obj is AnyNode {
+  const node = obj as AnyNode;
   return (
-    // @ts-expect-error: TS doesn't know about the `name` property.
-    !!obj.name ||
-    // @ts-expect-error: TS doesn't know about the `type` property.
-    obj.type === ElementType.Root ||
-    // @ts-expect-error: TS doesn't know about the `type` property.
-    obj.type === ElementType.CDATA ||
-    // @ts-expect-error: TS doesn't know about the `type` property.
-    obj.type === ElementType.Text ||
-    // @ts-expect-error: TS doesn't know about the `type` property.
-    obj.type === ElementType.Comment
+    !!(node as Element).name ||
+    isDocument(node) ||
+    isCDATA(node) ||
+    isText(node) ||
+    isComment(node)
   );
 }
