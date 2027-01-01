@@ -1037,6 +1037,47 @@ describe('$(...)', () => {
     });
   });
 
+  describe('wrapper selectors returned by callbacks', () => {
+    it.each(['wrap', 'wrapInner'] as const)(
+      '%s should resolve and copy the selected wrapper',
+      (method) => {
+        const doc = load(
+          '<main><p>Hello</p></main><section id="frame"><b>Label</b></section>',
+        );
+        const original = doc('#frame')[0];
+        doc('p')[method](() => '#frame');
+
+        expect(doc('main').html()).toBe(
+          method === 'wrap'
+            ? '<section id="frame"><b>Label<p>Hello</p></b></section>'
+            : '<p><section id="frame"><b>LabelHello</b></section></p>',
+        );
+        expect(doc('body').children('section')[0]).toBe(original);
+        expect(doc(original).html()).toBe('<b>Label</b>');
+      },
+    );
+
+    it.each(['wrap', 'wrapInner'] as const)(
+      '%s should resolve each callback result for removed elements',
+      (method) => {
+        const doc = load(
+          '<p>One</p><p>Two</p><section id="a"></section><aside id="b"></aside>',
+        );
+        const removed = doc('p').remove();
+        removed[method]((i) => (i === 0 ? '#a' : '#b'));
+
+        const wrappers =
+          method === 'wrap' ? removed.parent() : removed.children();
+        expect(wrappers.toArray().map((el) => el.attribs['id'])).toEqual([
+          'a',
+          'b',
+        ]);
+        expect(wrappers.text()).toBe('OneTwo');
+        expect(doc('#a, #b').text()).toBe('');
+      },
+    );
+  });
+
   describe('.wrapAll', () => {
     let doc: CheerioAPI;
     let $inner: Cheerio<Element>;
