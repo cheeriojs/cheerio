@@ -273,6 +273,56 @@ describe('cheerio', () => {
       expect(lis).toHaveLength(3);
     });
 
+    it('should support a selector list as the context string', () => {
+      const $ = cheerio.load(
+        '<ul id="a"><li id="a1">A</li></ul><ol id="b"><li id="b1">B</li></ol>',
+      );
+      const items = $('li', '#a, #b');
+
+      expect(items.map((_, el) => el.attribs['id']).get()).toStrictEqual([
+        'a1',
+        'b1',
+      ]);
+    });
+
+    it('should support positional selectors in the context string', () => {
+      const $ = cheerio.load(
+        '<ul id="a"><li id="a1">A</li></ul><ul id="b"><li id="b1">B</li></ul>',
+      );
+
+      expect($('li', 'ul:first').attr('id')).toBe('a1');
+      expect($('li', 'ul:eq(1)').attr('id')).toBe('b1');
+    });
+
+    it('should apply the context string to every selector in a list', () => {
+      const $ = cheerio.load(
+        '<div id="a"><b id="a1"></b><i id="a2"></i></div><i id="outside"></i>',
+      );
+      const items = $('b, i', '#a');
+
+      expect(items.map((_, el) => el.attribs['id']).get()).toStrictEqual([
+        'a1',
+        'a2',
+      ]);
+    });
+
+    it('should keep a custom root when the context is a string', () => {
+      const $ = cheerio.load('<p>main</p>');
+      const root = '<ul><li id="a"></li><li id="b"></li></ul>';
+      const items = $('li:not(ul li:first)', 'ul', root);
+
+      expect(items.map((_, el) => el.attribs['id']).get()).toStrictEqual(['b']);
+    });
+
+    it('should keep the options of a custom root when the context is a string', () => {
+      const $ = cheerio.load('<p>main</p>');
+      const $xml = cheerio.load('<Root><Item id="a"/><item id="b"/></Root>', {
+        xml: true,
+      });
+
+      expect($('Item', 'Root', $xml.root()).attr('id')).toBe('a');
+    });
+
     it('should preserve root content', () => {
       const $ = cheerio.load(fruits);
       // Root should not be overwritten
