@@ -5,14 +5,13 @@
  */
 
 import { type AnyNode, type Element, isDocument, isTag } from 'domhandler';
-import { hasAttrib, innerText, textContent } from 'domutils';
+import { innerText, textContent } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
 import { asciiUppercase, htmlUri, isHtmlElement } from '../constants.js';
 import { text } from '../static.js';
 import { domEach } from '../utils.js';
 import { setOwnValue } from './own-property.js';
-import { selectedOptions, setSelected } from './selected-options.js';
 
 /** Class names are separated by ASCII whitespace only, as in HTML. */
 const rspace = /[\t\n\f\r ]+/u;
@@ -1081,6 +1080,7 @@ export function val<T extends AnyNode>(
   this: Cheerio<T>,
   value: string | string[],
 ): Cheerio<T>;
+// oxlint-disable-next-line max-statements -- Each case holds the getter and the setter of one kind of control.
 export function val<T extends AnyNode>(
   this: Cheerio<T>,
   value?: string | string[],
@@ -1110,22 +1110,42 @@ export function val<T extends AnyNode>(
     }
     case 'select': {
       if (!querying) {
-        if (typeof value === 'object' && !hasAttrib(element, 'multiple')) {
+        if (this.attr('multiple') == null && typeof value === 'object') {
           return this;
         }
-        // A number reaches several selects in one call.
-        return domEach(this, (el) => {
-          if (el && isTag(el) && el.name === 'select') {
-            setSelected(el, value!);
+
+        const options = this.find('option');
+        options.removeAttr('selected');
+
+        // Coerce to strings, so numbers passed from JavaScript still match.
+        const values =
+          typeof value === 'object' ? value.map(String) : [String(value)];
+        for (const el of options) {
+          /*
+           * Resolve an option's value the same way the getter does: the
+           * `value` attribute, falling back to its text content. Compare
+           * directly instead of building a selector, so values containing
+           * characters such as `"` or `\` are matched literally.
+           */
+          const optionValue = el.attribs['value'] ?? text(el.children);
+          if (values.includes(optionValue)) {
+            el.attribs['selected'] = '';
           }
-        });
+        }
+
+        return this;
       }
 
-      const { xmlMode } = this.options;
-      const chosen = selectedOptions(element);
-      return hasAttrib(element, 'multiple')
-        ? chosen.map((option) => getAttr(option, 'value', xmlMode) ?? '')
-        : chosen[0] && getAttr(chosen[0], 'value', xmlMode);
+      // Not `:enabled`, as the `pseudos` option can redefine it.
+      const option = this._make(element).find(
+        'option:selected:not([disabled], optgroup[disabled] > option)',
+      );
+
+      return this.attr('multiple')
+        ? option
+            .toArray()
+            .map((el) => getAttr(el, 'value', this.options.xmlMode) ?? '')
+        : option.attr('value');
     }
     case 'button':
     case 'input':

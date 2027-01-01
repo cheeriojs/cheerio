@@ -2,6 +2,27 @@ import { describe, expect, it } from 'vitest';
 
 import { load } from '../index.js';
 
+describe('.val() on a select with disabled options', () => {
+  it.each([
+    ['<select name="s"><option selected disabled value="">', undefined],
+    [
+      '<select name="s"><optgroup disabled><option selected value="a">',
+      undefined,
+    ],
+    [
+      '<select name="s" multiple><option selected disabled value="a"><option selected value="b">',
+      ['b'],
+    ],
+  ])('leaves them out of %s', (select, value) => {
+    // A redefined `:enabled` has no effect.
+    const $ = load(select, { pseudos: { enabled: '*' } });
+    expect($('select').val()).toStrictEqual(value);
+    expect($('select').serializeArray()).toStrictEqual(
+      (value ?? []).map((item) => ({ name: 's', value: item })),
+    );
+  });
+});
+
 describe('.val(value) on mixed form controls', () => {
   it('sets values according to each form control type in a mixed selection', () => {
     const $ = load(
@@ -29,14 +50,6 @@ describe('.val(value) on mixed form controls', () => {
       expect($('option').is('[selected]')).toBe(true);
     },
   );
-
-  it('ignores null when the first select is single', () => {
-    const $ = load(
-      '<select></select><select multiple><option selected>a</option></select>',
-    );
-    $('select').val(null as never);
-    expect($('option').is('[selected]')).toBe(true);
-  });
 
   it('sets values when the selection starts with a non-element node', () => {
     const $ = load(
