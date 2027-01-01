@@ -1,13 +1,49 @@
 import {
   type AnyNode,
   type Document,
+  Element,
   isDocument,
+  isTag,
   type ParentNode,
 } from 'domhandler';
-import { parse as parseDocument, parseFragment, serializeOuter } from 'parse5';
+import {
+  html,
+  parse as parseDocument,
+  parseFragment,
+  serializeOuter,
+} from 'parse5';
 import { adapter as htmlparser2Adapter } from 'parse5-htmlparser2-tree-adapter';
 
 import type { InternalOptions } from '../options.js';
+
+// What elements without a `namespace` are, noted for the whole path to the root.
+// As in a browser, moving keeps it.
+const languages = new WeakMap<Element, string>();
+
+/**
+ * Tell whether an element that htmlparser2 built is HTML, SVG or MathML. Only
+ * parse5 notes this on its elements.
+ *
+ * @param element - The element.
+ * @returns The value that parse5 would give `element.namespace`.
+ */
+function getLanguage(element: Element): string {
+  const path: Element[] = [];
+  let language: string | undefined;
+  let node: ParentNode | null = element;
+  while (!language && node && isTag(node)) {
+    path.push(node);
+    language = node.namespace ?? languages.get(node);
+    if (node.name === 'svg') language ??= html.NS.SVG;
+    if (node.name === 'math') language ??= html.NS.MATHML;
+    node = node.parent;
+    // SVG embeds HTML in this element.
+    if (node && isTag(node) && /^foreignobject$/iu.test(node.name)) break;
+  }
+  language ??= html.NS.HTML;
+  for (const each of path) languages.set(each, language);
+  return language;
+}
 
 /**
  * Parse the content with `parse5` in the context of the given `ParentNode`.
@@ -25,6 +61,18 @@ export function parseWithParse5(
   context: ParentNode | null,
 ): Document {
   options.treeAdapter ??= htmlparser2Adapter;
+
+  // Another adapter may know its nodes by identity, so it gets the original.
+  if (context && options.treeAdapter === htmlparser2Adapter) {
+    if (!isTag(context)) {
+      // Documents and template contents parse the markup as `append()` does.
+      context = null;
+    } else if (!context.namespace) {
+      const { name, attribs } = context;
+      const namespace = getLanguage(context);
+      context = Object.assign(new Element(name, attribs), { namespace });
+    }
+  }
 
   if (options.scriptingEnabled !== false) {
     options.scriptingEnabled = true;
