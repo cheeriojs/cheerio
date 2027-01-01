@@ -77,6 +77,36 @@ export function _makeDomArray<T extends AnyNode>(
   return [clone ? cloneNode(elem, true) : elem];
 }
 
+/**
+ * Get the nodes to insert for one target. Shared content is cloned for every
+ * target but the last. A callback returns content for one target at a time, so
+ * its nodes are not cloned. A node it returns more than once keeps its last
+ * position, as in jQuery.
+ *
+ * @private
+ * @param targets - The targets of the insertion.
+ * @param index - The index of the target.
+ * @param content - The content for the target.
+ * @param isCallbackResult - Whether a callback returned `content`.
+ * @returns The nodes to insert.
+ */
+function makeInsertedNodes<T extends AnyNode>(
+  targets: Cheerio<T>,
+  index: number,
+  content: BasicAcceptedElems<AnyNode> | BasicAcceptedElems<AnyNode>[],
+  isCallbackResult: boolean,
+): AnyNode[] {
+  if (!isCallbackResult) {
+    return targets._makeDomArray(content, index < targets.length - 1);
+  }
+  const nodes = new Set<AnyNode>();
+  for (const node of targets._makeDomArray(content)) {
+    nodes.delete(node);
+    nodes.add(node);
+  }
+  return [...nodes];
+}
+
 function _insert(
   concatenator: (
     dom: AnyNode[],
@@ -96,7 +126,7 @@ function _insert(
         ]
       | BasicAcceptedElems<AnyNode>[]
   ) {
-    const lastIdx = this.length - 1;
+    const isCallback = typeof elems[0] === 'function';
 
     return domEach(this, (el, i) => {
       if (!hasChildren(el)) return;
@@ -106,7 +136,7 @@ function _insert(
           ? elems[0].call(el, i, this._render(el.children))
           : (elems as BasicAcceptedElems<AnyNode>[]);
 
-      const dom = this._makeDomArray(domSrc, i < lastIdx);
+      const dom = makeInsertedNodes(this, i, domSrc, isCallback);
       concatenator(dom, el.children, el);
     });
   };
@@ -435,6 +465,7 @@ export function prependTo<T extends AnyNode>(
 
 /**
  * Inserts content as the _last_ child of each of the selected elements.
+ * Nodes returned by a function are moved, not copied.
  *
  * @category Manipulation
  * @example
@@ -463,6 +494,7 @@ export const append: <T extends AnyNode>(
 
 /**
  * Inserts content as the _first_ child of each of the selected elements.
+ * Nodes returned by a function are moved, not copied.
  *
  * @category Manipulation
  * @example
@@ -825,7 +857,9 @@ export function wrapAll<T extends AnyNode>(
  * ```
  *
  * @param elems - HTML string, DOM element, array of DOM elements or Cheerio to
- *   insert after each element in the set of matched elements.
+ *   insert after each element in the set of matched elements, or a function that
+ *   returns one of these for each element. Nodes it returns are moved, not
+ *   copied.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/after/}
  */
@@ -835,7 +869,7 @@ export function after<T extends AnyNode>(
     | [(this: AnyNode, i: number, html: string) => BasicAcceptedElems<AnyNode>]
     | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
-  const lastIdx = this.length - 1;
+  const isCallback = typeof elems[0] === 'function';
 
   return domEach(this, (el, i) => {
     if (!el.parent) {
@@ -855,7 +889,7 @@ export function after<T extends AnyNode>(
           elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
-    const dom = this._makeDomArray(domSrc, i < lastIdx);
+    const dom = makeInsertedNodes(this, i, domSrc, isCallback);
 
     // Add element after `this` element
     uniqueSplice(siblings, index + 1, 0, dom, el.parent);
@@ -943,7 +977,9 @@ export function insertAfter<T extends AnyNode>(
  * ```
  *
  * @param elems - HTML string, DOM element, array of DOM elements or Cheerio to
- *   insert before each element in the set of matched elements.
+ *   insert before each element in the set of matched elements, or a function that
+ *   returns one of these for each element. Nodes it returns are moved, not
+ *   copied.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/before/}
  */
@@ -953,7 +989,7 @@ export function before<T extends AnyNode>(
     | [(this: AnyNode, i: number, html: string) => BasicAcceptedElems<AnyNode>]
     | BasicAcceptedElems<AnyNode>[]
 ): Cheerio<T> {
-  const lastIdx = this.length - 1;
+  const isCallback = typeof elems[0] === 'function';
 
   return domEach(this, (el, i) => {
     if (!el.parent) {
@@ -973,7 +1009,7 @@ export function before<T extends AnyNode>(
           elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
-    const dom = this._makeDomArray(domSrc, i < lastIdx);
+    const dom = makeInsertedNodes(this, i, domSrc, isCallback);
 
     // Add element before `el` element
     uniqueSplice(siblings, index, 0, dom, el.parent);
