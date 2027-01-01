@@ -301,8 +301,8 @@ describe('$(...)', () => {
         },
         {
           name: 'inside unquoted url() arguments, which have no comments',
-          style: 'background: URL(a/*; b: c); color: red',
-          expected: { background: 'URL(a/*; b: c)', color: 'red' },
+          style: 'background: URL(a]}/*; b: c); color: red',
+          expected: { background: 'URL(a]}/*; b: c)', color: 'red' },
         },
         {
           name: 'inside unquoted url() arguments with an escaped name',
@@ -347,6 +347,21 @@ describe('$(...)', () => {
           name: 'inside nested parentheses',
           style: 'x: f(g(a); b: c); color: red',
           expected: { x: 'f(g(a); b: c)', color: 'red' },
+        },
+        {
+          name: 'inside nested braces and brackets',
+          style: '--x: { [a: b; c: d]; e: f }; color: red',
+          expected: { '--x': '{ [a: b; c: d]; e: f }', color: 'red' },
+        },
+        {
+          name: 'inside square brackets',
+          style: '--x: [a: b; c: d]; color: red',
+          expected: { '--x': '[a: b; c: d]', color: 'red' },
+        },
+        {
+          name: 'inside parentheses with a wrong closer in a nested block',
+          style: '--x: ([)]; color: blue); color: red',
+          expected: { '--x': '([)]; color: blue)', color: 'red' },
         },
       ])('should not split declarations $name', ({ style, expected }) => {
         const el = cheerio('<div></div>').attr('style', style);
