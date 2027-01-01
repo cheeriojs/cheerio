@@ -1,6 +1,8 @@
 ---
 import { Code } from 'astro:components';
 
+import { codeHighlighting } from '@/lib/code-theme';
+
 const compact = new Intl.NumberFormat('en', {
   notation: 'compact',
   maximumFractionDigits: 1,
@@ -229,7 +231,7 @@ $.html('h2');
             <Code
               code={example}
               lang="js"
-              theme="github-dark-default"
+              {...codeHighlighting}
               wrap
               class="p-4 text-xs leading-relaxed [font-variant-ligatures:none] sm:p-6 sm:text-sm"
               style="background-color: transparent"
