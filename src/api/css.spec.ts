@@ -202,6 +202,41 @@ describe('$(...)', () => {
       expect(el.eq(1).attr('style')).toBe('foo: 0;');
     });
 
+    it.each([
+      ['WebkitTransform', '-webkit-transform'],
+      ['webkitTransform', '-webkit-transform'],
+      ['MozTransform', '-moz-transform'],
+      ['mozTransform', '-moz-transform'],
+      ['MsTransform', '-ms-transform'],
+      ['msTransform', '-ms-transform'],
+      ['msoLineHeightRule', 'mso-line-height-rule'],
+      ['overflowX', 'overflow-x'],
+      ['cssFloat', 'float'],
+    ])('should treat %s as %s', (prop, name) => {
+      const el = cheerio(`<li style="${name}: a; color: red">`);
+      expect(el.css([prop])).toStrictEqual({ [prop]: 'a' });
+      el.css(prop, (_i, old) => `${old}b`);
+      expect(el.attr('style')).toBe(`${name}: ab; color: red;`);
+    });
+
+    // `cx`, `cy`, `rx` and `ry` are SVG properties.
+    it.each(['coLOR', 'rX', 'cY', 'FontSize'])(
+      'should write %s as it is',
+      (prop) => {
+        const el = cheerio('<li>').css(prop, 'red');
+        expect(el.attr('style')).toBe(`${prop}: red;`);
+        expect(el.css(prop.toLowerCase())).toBe('red');
+      },
+    );
+
+    it('should treat a camelCase name in the style as another spelling', () => {
+      const el = cheerio('<li style="font-size: 1px; fontSize: 2px; top: 0">');
+      expect(el.css('font-size')).toBe('2px');
+      expect(el.css('fontSize')).toBe('2px');
+      el.css('fontSize', (_i, old) => `calc(${old} + 1px)`);
+      expect(el.attr('style')).toBe('top: 0; font-size: calc(2px + 1px);');
+    });
+
     describe('parser', () => {
       it('should allow any whitespace between declarations', () => {
         const el = cheerio('<li style="one \t:\n 0;\n two \f\r:\v 1">');

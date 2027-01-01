@@ -22,7 +22,7 @@ export function css<T extends AnyNode>(
  * elements.
  *
  * @category CSS
- * @param name - The name of the property.
+ * @param name - The name of the property, hyphenated or in camelCase.
  * @returns The property value for the given name.
  * @see {@link https://api.jquery.com/css/}
  */
@@ -34,7 +34,7 @@ export function css<T extends AnyNode>(
  * Set one CSS property for every matched element.
  *
  * @category CSS
- * @param prop - The name of the property.
+ * @param prop - The name of the property, hyphenated or in camelCase.
  * @param val - The new value.
  * @returns The instance itself.
  * @see {@link https://api.jquery.com/css/}
@@ -91,15 +91,28 @@ export function css<T extends AnyNode>(
 }
 
 /**
- * Lowercase A–Z in a property name, as CSS compares names in ASCII case.
- * Custom properties (`--*`) are exact.
+ * A camelCase name, which may start with a vendor prefix (`WebkitTransform`).
+ * `cOLOR`, with two capitals in a row, is only `color` in another case. So is
+ * `rX`, as SVG has the properties `cx`, `cy`, `rx` and `ry`. Names without a
+ * capital match too, but `foldName` returns those before the test.
+ */
+const rCamelCase =
+  /^(?![cr][XY]$|.*[A-Z]{2})(?:[a-z]|(?:Webkit|Moz|Ms)[A-Z])[A-Za-z]*$/u;
+/** Where the hyphens go. `msTransform` gets one in front, `msoAscii` does not. */
+const rCamelWord = /^(?=(?:webkit|moz|ms)[A-Z])|[A-Z]/gu;
+
+/**
+ * Hyphenate a camelCase name and lowercase A–Z, as CSS compares names in ASCII
+ * case. Custom properties (`--*`) are exact.
  *
  * @param name - The name of the property.
  * @returns The name to compare.
  */
 function foldName(name: string): string {
-  return name.startsWith('--') || name === name.toLowerCase()
-    ? name
+  if (name.startsWith('--') || name === name.toLowerCase()) return name;
+  if (name === 'cssFloat') return 'float';
+  return rCamelCase.test(name)
+    ? name.replace(rCamelWord, (letter) => `-${letter.toLowerCase()}`)
     : name.replace(/[A-Z]+/gu, (letters) => letters.toLowerCase());
 }
 
@@ -123,16 +136,20 @@ function setCss(
 ) {
   if (typeof prop === 'string') {
     const name = foldName(prop);
+    // With the same length, only the case differs: write the name as passed.
+    const spelling = name.length === prop.length ? prop : name;
     let hasOtherSpelling = false;
     const { style } = el.attribs;
     const styles = parse(style, (key) => {
-      if (key === prop || foldName(key) !== name) return key;
+      if (key === spelling || foldName(key) !== name) return key;
       hasOtherSpelling = true;
-      return prop;
+      return spelling;
     });
 
     const val =
-      typeof value === 'function' ? value.call(el, idx, styles[prop]) : value;
+      typeof value === 'function'
+        ? value.call(el, idx, styles[spelling])
+        : value;
     if (val == null) return;
     // The function changed the style itself, so apply its value to the new one.
     if (el.attribs['style'] !== style) {
@@ -141,8 +158,8 @@ function setCss(
     }
 
     // Replacing another spelling writes last, so nothing in between overrides it.
-    if (val === '' || hasOtherSpelling) delete styles[prop];
-    if (val !== '') styles[prop] = val;
+    if (val === '' || hasOtherSpelling) delete styles[spelling];
+    if (val !== '') styles[spelling] = val;
 
     el.attribs['style'] = stringify(styles);
   } else if (typeof prop === 'object') {
