@@ -63,7 +63,7 @@ export const editorTheme: SandpackThemeProp = {
   colors: {
     surface1: 'var(--color-slate-800)',
     surface2: 'var(--color-slate-700)',
-    surface3: 'var(--color-slate-700)',
+    surface3: 'var(--color-slate-900)',
     base: 'var(--color-slate-400)',
     clickable: 'var(--color-slate-300)',
     disabled: 'var(--color-slate-400)',
