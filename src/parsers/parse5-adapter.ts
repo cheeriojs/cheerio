@@ -16,7 +16,8 @@ import { adapter as htmlparser2Adapter } from 'parse5-htmlparser2-tree-adapter';
 
 import type { InternalOptions } from '../options.js';
 
-// What elements without a `namespace` are. As in a browser, moving keeps it.
+// What elements without a `namespace` are, noted for the whole path to the root.
+// As in a browser, moving keeps it.
 const languages = new WeakMap<Element, string>();
 
 /**
@@ -66,8 +67,7 @@ export function parseWithParse5(
     if (!isTag(context)) {
       // Documents and template contents parse the markup as `append()` does.
       context = null;
-    }
-    if (context && !context.namespace) {
+    } else if (!context.namespace) {
       const { name, attribs } = context;
       const namespace = getLanguage(context);
       context = Object.assign(new Element(name, attribs), { namespace });

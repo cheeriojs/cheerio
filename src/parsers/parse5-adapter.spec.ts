@@ -1,4 +1,6 @@
 import { parseDocument } from 'htmlparser2';
+import { html } from 'parse5';
+import { adapter } from 'parse5-htmlparser2-tree-adapter';
 import { describe, expect, it } from 'vitest';
 
 import { load } from '../index.js';
@@ -57,5 +59,14 @@ describe('parse5 adapter', () => {
     ],
   ])('should parse what html() sets on %s', (_, target, [markup, expected]) => {
     expect(target.html(markup).html()).toBe(expected);
+  });
+
+  it('should give the original node to another tree adapter', () => {
+    const document = parseDocument('');
+    const getNamespaceURI: typeof adapter.getNamespaceURI = (node) =>
+      Object.is(node, document) ? html.NS.SVG : adapter.getNamespaceURI(node);
+    const $ = load(document, { treeAdapter: { ...adapter, getNamespaceURI } });
+
+    expect($.root().html(inSvg[0]).html()).toBe(inSvg[1]);
   });
 });
