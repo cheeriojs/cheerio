@@ -52,7 +52,7 @@ describe('moving and removing many nodes', () => {
     ['first', 1500],
     ['last', 100],
   ])('should find the %s child at once when it moves', (end, limit) => {
-    const $ = load(`<ul>${'<li></li>'.repeat(1000)}</ul><div></div>`);
+    const $ = load(`<ul>${'<li></li>'.repeat(1000)}\n</ul><div></div>`);
     const child = $(`li:${end}-child`);
     const target = $('div');
     const reads = countReads($('ul')[0]);

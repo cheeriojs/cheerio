@@ -41,7 +41,8 @@ export function detach(
     }
     const { children } = old;
     // Nodes are often moved from the start of their parent, one call for each.
-    const fromStart = parent && children.at(-1) !== node;
+    // The last two are checked first, as whitespace often follows the last one.
+    const fromStart = parent && !children.includes(node, -2);
     const at = fromStart ? children.indexOf(node) : children.lastIndexOf(node);
     if (children.length - (fromStart ? 0 : at) > 512) {
       (parents ??= new Map()).set(old, slow + 1);
