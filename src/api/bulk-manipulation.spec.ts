@@ -47,6 +47,22 @@ describe('moving and removing many nodes', () => {
     },
   );
 
+  // Closing the gap after the first child reads each of the others once.
+  it.each([
+    ['first', 1500],
+    ['last', 100],
+  ])('should find the %s child at once when it moves', (end, limit) => {
+    const $ = load(`<ul>${'<li></li>'.repeat(1000)}</ul><div></div>`);
+    const child = $(`li:${end}-child`);
+    const target = $('div');
+    const reads = countReads($('ul')[0]);
+
+    target.append(child);
+
+    expect(reads()).toBeLessThan(limit);
+    expect(target.children()[0]).toBe(child[0]);
+  });
+
   it('should not read all children of a parent that loses its last 40', () => {
     const $ = load(`<ul>${'<li></li>'.repeat(1000)}\n</ul>`.repeat(20));
     const last = $('li:nth-last-child(-n + 40)');
