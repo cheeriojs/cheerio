@@ -1226,19 +1226,20 @@ function trimAscii(str: string): string {
  * @returns - Split names.
  */
 function splitNames(names?: string): string[] {
-  return names ? trimAscii(names).split(rspace) : [];
+  const trimmed = names ? trimAscii(names) : '';
+  return trimmed ? trimmed.split(rspace) : [];
 }
 
 /**
- * Splits class names given as a string or an array. Array entries that hold no
- * name are skipped.
+ * Splits class names given as a string or an array. Entries that hold no name
+ * are skipped.
  *
  * @category Attributes
  * @param names - Class names to split.
  * @returns - Split names.
  */
 function splitClassNames(names?: string | string[]): string[] {
-  if (Array.isArray(names)) return names.flatMap(splitNames).filter(Boolean);
+  if (Array.isArray(names)) return names.flatMap(splitNames);
   return splitNames(names);
 }
 
@@ -1381,11 +1382,12 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
     return this;
   }
 
-  const classNames = Array.isArray(value)
-    ? splitClassNames(value)
-    : value.split(rspace);
-  if (classNames.length === 0) return this;
+  const rawClassNames = splitClassNames(value);
+  if (rawClassNames.length === 0) return this;
+  const classNames =
+    rawClassNames.length > 1 ? [...new Set(rawClassNames)] : rawClassNames;
   const numElements = this.length;
+  let defaultClass: string | undefined;
 
   for (let i = 0; i < numElements; i++) {
     const el = this[i];
@@ -1399,14 +1401,14 @@ export function addClass<T extends AnyNode, R extends ArrayLike<T>>(
       let classes = trimAscii(className);
 
       for (const cn of classNames) {
-        if (cn && !containsClass(classes, cn)) {
+        if (!containsClass(classes, cn)) {
           classes += classes ? ` ${cn}` : cn;
         }
       }
 
       el.attribs['class'] = classes;
     } else {
-      el.attribs['class'] = trimAscii(classNames.join(' '));
+      el.attribs['class'] = defaultClass ??= classNames.join(' ');
     }
   }
 
