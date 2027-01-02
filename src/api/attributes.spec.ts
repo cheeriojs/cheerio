@@ -1122,6 +1122,28 @@ describe('$(...)', () => {
       $('.apple').addClass(() => ['fruit', 'red']);
       expect($('.apple').attr('class')).toBe('apple fruit red');
     });
+
+    it('(class) : should deduplicate classes on elements without a class attribute', () => {
+      expect(cheerio('<div>').addClass('a b a').attr('class')).toBe('a b');
+      expect(cheerio('<div>').addClass(['a', 'b', 'a']).attr('class')).toBe(
+        'a b',
+      );
+      expect(cheerio('<div class="">').addClass('a b a').attr('class')).toBe(
+        'a b',
+      );
+      expect(cheerio('<div>').addClass(['a b', 'b c']).attr('class')).toBe(
+        'a b c',
+      );
+    });
+
+    it('(whitespace) : should ignore whitespace-only strings', () => {
+      expect(cheerio('<div>').addClass('   ').attr('class')).toBeUndefined();
+      expect(
+        cheerio('<div>').addClass('\t\n\f\r ').attr('class'),
+      ).toBeUndefined();
+      expect(withClass(' a ').addClass('   ').attr('class')).toBe(' a ');
+      expect(withClass('  ').addClass('   ').attr('class')).toBe('  ');
+    });
   });
 
   describe('.removeClass', () => {
