@@ -12,6 +12,7 @@ import {
   isDocument,
   isTag,
 } from 'domhandler';
+import * as DomUtils from 'domutils';
 import {
   getChildren,
   getSiblings,
@@ -21,10 +22,49 @@ import {
 } from 'domutils';
 
 import type { Cheerio } from '../cheerio.js';
+import { asciiUppercase } from '../constants.js';
 import type { AcceptedFilters, FilterFunction } from '../types.js';
 import { domEach, isCheerio } from '../utils.js';
 
 const reContextSelector = /^\s*(?:[+~]|:scope\b)/u;
+
+function toAsciiLowerCase(value: string): string {
+  return value.replace(asciiUppercase, (ch) => ch.toLowerCase());
+}
+
+/**
+ * Adapter for HTML-mode CSS selector matching. `css-select` lowercases
+ * selector tag and attribute names in HTML mode, while parse5 preserves
+ * camelCase SVG/MathML names (e.g. `clipPath`, `viewBox`).
+ */
+const htmlSelectAdapter: NonNullable<select.Options['adapter']> = {
+  ...DomUtils,
+  isTag,
+  getName(elem: Element): string {
+    return toAsciiLowerCase(elem.name);
+  },
+  hasAttrib(elem: Element, name: string): boolean {
+    if (!elem.attribs) return false;
+    if (Object.hasOwn(elem.attribs, name)) return true;
+    for (const key of Object.keys(elem.attribs)) {
+      if (toAsciiLowerCase(key) === name) return true;
+    }
+    return false;
+  },
+  getAttributeValue(elem: Element, name: string): string | undefined {
+    if (!elem.attribs) return undefined;
+    if (Object.hasOwn(elem.attribs, name)) return elem.attribs[name];
+    for (const key of Object.keys(elem.attribs)) {
+      if (toAsciiLowerCase(key) === name) return elem.attribs[key];
+    }
+    return undefined;
+  },
+};
+
+function withSelectAdapter(options: select.Options): select.Options {
+  if (options.xmlMode || options.adapter) return options;
+  return { ...options, adapter: htmlSelectAdapter };
+}
 
 /**
  * Get the descendants of each element in the current set of matched elements,
@@ -124,7 +164,9 @@ export function _findBySelector<T extends AnyNode>(
     quirksMode: this.options.quirksMode,
   };
 
-  return this._make(select.select(selector, elems, options, limit));
+  return this._make(
+    select.select(selector, elems, withSelectAdapter(options), limit),
+  );
 }
 
 /**
@@ -236,7 +278,8 @@ function _matchUntil(
     const outerMatches = matches;
     matches =
       typeof selector === 'string'
-        ? (elem: Element) => select.is(elem, selector, this.options)
+        ? (elem: Element) =>
+            select.is(elem, selector, withSelectAdapter(this.options))
         : selector
           ? getFilterFn(selector)
           : null;
@@ -377,10 +420,10 @@ export function closest<T extends AnyNode>(
     return this._make(set);
   }
 
-  const selectOpts = {
+  const selectOpts = withSelectAdapter({
     ...this.options,
     root: this._root?.[0],
-  };
+  });
 
   const selectFn =
     typeof selector === 'string'
@@ -867,11 +910,15 @@ export function filterArray<T>(
   options?: select.Options,
 ): Element[] | T[] {
   return typeof match === 'string'
-    ? select.filter(match, nodes as unknown as AnyNode[], {
-        ...options,
-        xmlMode: xmlMode ?? options?.xmlMode,
-        root: root ?? options?.root,
-      })
+    ? select.filter(
+        match,
+        nodes as unknown as AnyNode[],
+        withSelectAdapter({
+          ...options,
+          xmlMode: xmlMode ?? options?.xmlMode,
+          root: root ?? options?.root,
+        }),
+      )
     : nodes.filter(getFilterFn<T>(match));
 }
 
@@ -896,7 +943,7 @@ export function is<T>(
     ? select.some(
         (nodes as unknown as AnyNode[]).filter(isTag),
         selector,
-        this.options,
+        withSelectAdapter(this.options),
       )
     : selector
       ? nodes.some(getFilterFn<T>(selector))
@@ -942,7 +989,9 @@ export function not<T extends AnyNode>(
   let nodes = this.toArray();
 
   if (typeof match === 'string') {
-    const matches = new Set<AnyNode>(select.filter(match, nodes, this.options));
+    const matches = new Set<AnyNode>(
+      select.filter(match, nodes, withSelectAdapter(this.options)),
+    );
     nodes = nodes.filter((el) => !matches.has(el));
   } else {
     const filterFn = getFilterFn(match);
