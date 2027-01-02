@@ -197,30 +197,70 @@ const _singleMatcher = _getMatcher(
 );
 
 /**
+ * Checks that a selector or filter gives the same result for an element,
+ * wherever it is in the list. Functions receive an index, and pseudos can be
+ * positional.
+ *
+ * @param match - Selector, element, selection or function.
+ * @returns Whether the position of an element is irrelevant.
+ */
+function _ignoresPosition(match?: AcceptedFilters<Element> | null): boolean {
+  return typeof match === 'string'
+    ? !match.includes(':')
+    : typeof match !== 'function';
+}
+
+/**
  * Matcher that supports traversing until a condition is met.
  *
  * @param nextElem - Function that returns the next element.
+ * @param keepsFirst - Whether the first copy of an element decides its position
+ *   in the result, so that later copies don't have to be found.
  * @param postFns - Post processing functions.
  * @returns A function usable for `*Until` methods.
  */
 function _matchUntil(
   nextElem: (elem: AnyNode) => Element | null,
+  keepsFirst: boolean,
   ...postFns: ((elems: Element[]) => Element[])[]
 ) {
   // We use a variable here that is used from within the matcher.
   let matches: ((el: Element, i: number) => boolean) | null = null;
+  // Whether parts of a walk that an earlier walk has covered can be left out.
+  let skipsCovered = false;
 
   const innerMatcher = _getMatcher(
     (nextElem: (elem: AnyNode) => Element | null, elems) => {
       const matched: Element[] = [];
+      // Stop conditions can call this method again, so keep our own value.
+      const coverable = skipsCovered ? elems.length : 0;
+      // The next starting element, after those that the last walk has passed.
+      let upcoming = 0;
+      // The last starting element that was walked from.
+      let previous: AnyNode | null = null;
 
-      domEach(elems, (elem) => {
+      domEach(elems, (elem, start) => {
+        if (start < upcoming) return;
+        upcoming = start + 1;
+
+        let following: AnyNode | null = null;
         let i = 0;
-        for (let next; (next = nextElem(elem)); elem = next, i++) {
-          // FIXME: `matched` might still contain duplicates across starting elements.
+        for (let next = nextElem(elem); next; next = nextElem(next), i++) {
+          // `matched` can contain duplicates, which are removed at the end.
           if (matches?.(next, i)) break;
           matched.push(next);
+          // The walk from the previous starting element covers the rest.
+          if (next === previous) break;
+
+          // This walk covers the one from the following starting element.
+          if (i === 0 && upcoming < coverable) following = elems[upcoming];
+          if (next === following) {
+            upcoming++;
+            following = upcoming < coverable ? elems[upcoming] : null;
+          }
         }
+
+        if (coverable > 0) previous = elem;
       });
 
       return matched;
@@ -240,6 +280,10 @@ function _matchUntil(
         : selector
           ? getFilterFn(selector)
           : null;
+    skipsCovered =
+      keepsFirst &&
+      _ignoresPosition(selector) &&
+      _ignoresPosition(filterSelector);
 
     try {
       return innerMatcher.call(this, filterSelector);
@@ -336,6 +380,7 @@ export const parentsUntil: <T extends AnyNode>(
   filterSelector?: AcceptedFilters<Element>,
 ) => Cheerio<Element> = _matchUntil(
   ({ parent }) => (parent && !isDocument(parent) ? (parent as Element) : null),
+  false,
   uniqueSort,
   // oxlint-disable-next-line unicorn/no-array-reverse -- uniqueSort returns a fresh array, so reversing in place avoids another copy.
   (elems) => elems.reverse(),
@@ -494,6 +539,7 @@ export const nextUntil: <T extends AnyNode>(
   filterSelector?: AcceptedFilters<Element>,
 ) => Cheerio<Element> = _matchUntil(
   (el) => nextElementSibling(el),
+  true,
   _removeDuplicates,
 );
 
@@ -572,6 +618,7 @@ export const prevUntil: <T extends AnyNode>(
   filterSelector?: AcceptedFilters<Element>,
 ) => Cheerio<Element> = _matchUntil(
   (el) => prevElementSibling(el),
+  true,
   _removeDuplicates,
 );
 

@@ -19,6 +19,11 @@ function names(elements: Cheerio<AnyNode>) {
     .join(' ');
 }
 
+// The numeric ID of each element
+function ids(elements: Cheerio<Element>) {
+  return elements.toArray().map((el) => Number(el.attribs['id']));
+}
+
 describe('$(...)', () => {
   let $: CheerioAPI;
 
@@ -388,6 +393,122 @@ describe('$(...)', () => {
       expect(elems).toHaveLength(2);
       expect(elems[0].attribs).toHaveProperty('class', 'orange');
       expect(elems[1].attribs).toHaveProperty('class', 'sweetcorn');
+    });
+  });
+
+  describe('.nextUntil and .prevUntil with many elements', () => {
+    const N = 200;
+
+    it('(selector, selector) : should find what single walks find', () => {
+      const list = Array.from(
+        { length: N },
+        (_, i) => `<p id="${i}" class="${i % 9 ? 'x' : 'stop'}"></p>`,
+      );
+      const $lists = load(
+        `<div>${list.slice(0, N / 2).join('text')}</div><div>${list.slice(N / 2).join('')}</div>`,
+      );
+      const all = $lists('p').toArray();
+      const selections = [
+        all,
+        // In reverse
+        all.map((_, i) => all[N - 1 - i]),
+        // Unsorted. 11 and the number of elements have no common factor.
+        all.map((_, i) => all[(i * 11) % N]),
+        // From the two lists in turn
+        all.slice(N / 2).flatMap((el, i) => [all[i], el]),
+        // Repeated
+        all.flatMap((el) => [el, el]),
+        // With text
+        $lists('div').contents().toArray(),
+        // A text before an element
+        [all[0].nextSibling!, all[7]],
+      ];
+
+      for (const starts of selections) {
+        for (const method of ['nextUntil', 'prevUntil'] as const) {
+          for (const stop of ['.stop', $lists('.stop'), undefined]) {
+            for (const filter of ['.x', undefined]) {
+              const single = starts.flatMap((el) =>
+                ids($lists(el)[method](stop, filter)),
+              );
+              expect(ids($lists(starts)[method](stop, filter))).toEqual([
+                ...new Set(single),
+              ]);
+            }
+          }
+        }
+      }
+
+      // Single walks from a text find its siblings as well.
+      const next = $lists([all[0].nextSibling!, all[7]]).nextUntil('.stop');
+      expect(ids(next)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+      const prev = $lists([all[8].nextSibling!, all[1]]).prevUntil('.stop');
+      expect(ids(prev)).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
+    });
+
+    it.each(['nextUntil', 'prevUntil'] as const)(
+      '(positional selector and fn) : %s should test the elements of every walk',
+      (method) => {
+        const onTest = vi.fn<() => void>();
+        const pseudos: Record<string, () => boolean> = {
+          probe() {
+            onTest();
+            return false;
+          },
+        };
+        const $p = load(
+          Array.from({ length: N }, (_, i) => `<p id="${i}"></p>`).join(''),
+          { pseudos },
+        )('p');
+        const count = (N * (N - 1)) / 2;
+        const last = method === 'nextUntil' ? N - 1 : 0;
+
+        expect(ids($p[method](null, `:eq(${count - 1})`))).toEqual([last]);
+        expect(ids($p[method](null, (i) => i === count - 1))).toEqual([last]);
+
+        $p[method](':probe');
+        expect(onTest).toHaveBeenCalledTimes(count);
+
+        onTest.mockClear();
+        $p[method](() => {
+          onTest();
+          $p.first()[method]('p');
+          return false;
+        });
+        expect(onTest).toHaveBeenCalledTimes(count);
+      },
+    );
+
+    it.each([
+      ['nextUntil', 'next'],
+      ['prevUntil', 'prev'],
+    ] as const)('(selector) : %s should not repeat walks', (method, link) => {
+      const list = Array.from({ length: 2 * N }, (_, i) => `<p id="${i}"/>`);
+      const $lists = load(
+        `<div>${list.slice(0, N).join('')}</div><div>${list.slice(N).join('')}</div>`,
+        { xml: true },
+      );
+      const onRead = vi.fn<() => void>();
+      $lists('p').each((_, el) => {
+        const value = el[link];
+        Object.defineProperty(el, link, {
+          get() {
+            onRead();
+            return value;
+          },
+        });
+      });
+
+      const rest = Array.from({ length: N - 1 }, (_, i) =>
+        method === 'nextUntil' ? i + 1 : i,
+      );
+      for (const filter of ['p', undefined]) {
+        onRead.mockClear();
+        const found = $lists('p')[method]('.stop', filter);
+        // One for each element. Repeating the walks takes about N * N reads.
+        expect(onRead).toHaveBeenCalledTimes(2 * N);
+        expect(ids(found)).toEqual([...rest, ...rest.map((id) => id + N)]);
+      }
     });
   });
 
