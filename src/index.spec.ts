@@ -46,6 +46,13 @@ describe('loadBuffer', () => {
       `<html><head></head><body>${TEST_HTML}</body></html>`,
     );
   });
+
+  it('should honor a <meta charset> beyond the first 1024 bytes', () => {
+    const html = `<!--${'x'.repeat(1024)}--><meta charset="utf-8"><p>café</p>`;
+    const $ = cheerio.loadBuffer(Buffer.from(html));
+
+    expect($('p').text()).toBe('café');
+  });
 });
 
 describe('stringStream', () => {

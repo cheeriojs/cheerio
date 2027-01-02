@@ -67,6 +67,9 @@ export function loadBuffer(
   const opts = flattenOptions(options);
   const str = decodeBuffer(buffer, {
     defaultEncoding: opts.xmlMode ? 'utf8' : 'windows-1252',
+    // Sniff the whole buffer by default, so a <meta charset> beyond the
+    // first 1024 bytes is still honored (see #6006).
+    maxBytes: buffer.length,
     ...options.encoding,
   });
 
