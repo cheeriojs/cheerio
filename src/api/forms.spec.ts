@@ -388,6 +388,24 @@ describe('$(...)', () => {
         },
       ]);
     });
+
+    it('() : should climb the shared ancestors of many forms once', () => {
+      const $ = cheerio.load(
+        `<main>${'<div>'.repeat(100)}${'<form><input name="a"></form>'.repeat(100)}`,
+      );
+      const [main] = $('main');
+      const { parent } = main;
+      let reads = 0;
+      Object.defineProperty(main, 'parent', {
+        get() {
+          reads++;
+          return parent;
+        },
+      });
+
+      expect($('form').serializeArray()).toHaveLength(100);
+      expect(reads).toBeLessThan(10);
+    });
   });
 
   describe('.serialize', () => {
