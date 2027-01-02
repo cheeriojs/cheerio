@@ -6,6 +6,8 @@ import {
 } from '@codesandbox/sandpack-react';
 import { useCallback } from 'react';
 
+import { editorTheme } from '../lib/code-theme';
+
 interface SandpackEditorProps {
   code: string;
   onClose: () => void;
@@ -83,7 +85,7 @@ export default function SandpackEditor({ code, onClose }: SandpackEditorProps) {
   const source = `import * as cheerio from 'cheerio';\n\n${code}`;
 
   /*
-   * Forced dark rather than `auto`: the site's static code blocks are dark in
+   * Always dark rather than `auto`: the site's static code blocks are dark in
    * both colour schemes, so an auto-themed editor would flip the block from
    * dark to light the moment a reader opened it.
    */
@@ -91,7 +93,7 @@ export default function SandpackEditor({ code, onClose }: SandpackEditorProps) {
     <div className="not-prose my-4 overflow-hidden rounded-lg border border-slate-700">
       <SandpackProvider
         template="vanilla"
-        theme="dark"
+        theme={editorTheme}
         files={{ '/index.js': source }}
         customSetup={{
           // Pinned to the version this site documents, not whatever is latest.

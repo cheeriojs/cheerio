@@ -19,25 +19,22 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent"></div>
 
     <div class="relative z-10 mx-auto max-w-3xl px-6 text-center">
-      <h2 class="animate-fade-up font-display text-4xl text-white md:text-5xl">
+      <h2 class="animate-fade-up text-4xl text-white md:text-5xl">
         Ready to get started?
       </h2>
-      <p class="animate-fade-up animation-delay-100 mt-6 text-lg leading-relaxed text-slate-400">
-        Join thousands of developers who use Cheerio to parse, manipulate, and
-        render HTML with ease.
-      </p>
-      <div class="animate-fade-up animation-delay-200 mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
+      <div class="animate-fade-up animation-delay-100 mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
         <a
           href="/docs/intro/"
           class="group inline-flex items-center gap-2 rounded-xl bg-primary px-8 py-3.5 font-semibold text-slate-950 transition-all duration-300 hover:bg-primary-dark hover:shadow-lg hover:shadow-primary/25"
         >
-          Read the docs
+          Get started
           <svg
             class="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
             stroke-width="2.5"
+            aria-hidden="true"
           >
             <path
               stroke-linecap="round"
@@ -47,12 +44,10 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
           </svg>
         </a>
         <a
-          href="https://github.com/cheeriojs/cheerio"
-          target="_blank"
-          rel="noopener noreferrer"
+          href="/docs/api/"
           class="inline-flex items-center gap-2 rounded-xl border border-slate-700 px-8 py-3.5 font-semibold text-slate-300 transition-all duration-300 hover:border-slate-500 hover:text-white hover:bg-slate-800/50"
         >
-          Star on GitHub
+          Browse the API
         </a>
       </div>
     </div>
