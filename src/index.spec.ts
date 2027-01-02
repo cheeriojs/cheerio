@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
-import { Writable } from 'node:stream';
+import { pipeline, Readable, Writable } from 'node:stream';
 
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -19,6 +19,22 @@ function getPromise() {
   });
 
   return { promise, cb };
+}
+
+// Returns a stream that fails after its first chunk
+function getFailingStream(chunk: string | Buffer) {
+  let isFirst = true;
+  return new Readable({
+    encoding: typeof chunk === 'string' ? 'utf8' : undefined,
+    read() {
+      if (isFirst) {
+        isFirst = false;
+        this.push(chunk);
+      } else {
+        this.destroy(new Error('Source failed'));
+      }
+    },
+  });
 }
 
 const TEST_HTML = '<h1>Hello World</h1><a href="link">Example</a>';
@@ -85,6 +101,21 @@ describe('stringStream', () => {
 
     expect($.html()).toBe(TEST_HTML);
   });
+
+  it.each([{}, { xml: true }])(
+    'should pass an error of the source to the callback (%o)',
+    async (options) => {
+      const { promise, cb } = getPromise();
+
+      pipeline(
+        getFailingStream(TEST_HTML),
+        cheerio.stringStream(options, cb),
+        noop,
+      );
+
+      await expect(promise).rejects.toThrow('Source failed');
+    },
+  );
 });
 
 describe('decodeStream', () => {
@@ -116,6 +147,21 @@ describe('decodeStream', () => {
 
     expect($.html()).toBe(TEST_HTML);
   });
+
+  it.each([{}, { xml: true }])(
+    'should pass an error of the source to the callback (%o)',
+    async (options) => {
+      const { promise, cb } = getPromise();
+
+      pipeline(
+        getFailingStream(Buffer.from(TEST_HTML)),
+        cheerio.decodeStream(options, cb),
+        noop,
+      );
+
+      await expect(promise).rejects.toThrow('Source failed');
+    },
+  );
 });
 
 async function createTestServer(
@@ -168,6 +214,18 @@ describe('fromURL', () => {
     const port = await createTestServer('text/plain', TEST_HTML);
     await expect(cheerio.fromURL(`http://localhost:${port}`)).rejects.toThrow(
       'The content-type "text/plain" is neither HTML nor XML.',
+    );
+  });
+
+  it('should reject once when the response breaks off', async () => {
+    const port = await createTestServer('text/html', '', (_, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.write(TEST_HTML, () => res.destroy());
+    });
+
+    // Vitest also fails on an unhandled rejection of the other promise.
+    await expect(cheerio.fromURL(`http://localhost:${port}`)).rejects.toThrow(
+      'other side closed',
     );
   });
 
