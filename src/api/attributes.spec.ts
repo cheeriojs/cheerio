@@ -930,6 +930,23 @@ describe('$(...)', () => {
       expect($('form').serialize()).toBe('c=on');
     });
 
+    it('(values): on multiple select should accept any iterable', () => {
+      const $select = load(
+        '<select multiple><option value="undefined">a</option><option value="b">b</option></select>',
+      )('select');
+      // A hole in an array counts as `undefined`.
+      const values: string[] = [];
+      values[1] = 'b';
+      $select.val(values);
+      expect($select.find('[selected]')).toHaveLength(2);
+
+      $select.val(new Set(['b']) as never);
+      expect($select.find('[selected]').text()).toBe('b');
+
+      const record = { 0: 'b', length: 1 };
+      expect(() => $select.val(record as never)).toThrow(TypeError);
+    });
+
     it('(value): on select should match numbers against option values', () => {
       const $select = load(
         '<select><option value="1">a</option><option value="2">b</option></select>',

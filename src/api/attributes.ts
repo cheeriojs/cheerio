@@ -1114,12 +1114,13 @@ export function val<T extends AnyNode>(
           return this;
         }
 
-        const options = this.find('option');
-        options.removeAttr('selected');
+        const options = this.find('option').removeAttr('selected');
 
         // Coerce to strings, so numbers passed from JavaScript still match.
-        const values =
-          typeof value === 'object' ? value.map(String) : [String(value)];
+        const list = typeof value === 'object' ? value : [value];
+        // Iteration visits each hole, so it can match an explicit value of 'undefined'.
+        const values = new Set<string>();
+        for (const item of list) values.add(String(item));
         for (const el of options) {
           /*
            * Resolve an option's value the same way the getter does: the
@@ -1128,7 +1129,7 @@ export function val<T extends AnyNode>(
            * characters such as `"` or `\` are matched literally.
            */
           const optionValue = el.attribs['value'] ?? text(el.children);
-          if (values.includes(optionValue)) {
+          if (values.has(optionValue)) {
             el.attribs['selected'] = '';
           }
         }
