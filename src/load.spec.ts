@@ -1,8 +1,15 @@
+import { parseDocument } from 'htmlparser2';
 import { describe, expect, it } from 'vitest';
 
 import { load } from './index.js';
 
 describe('.load', () => {
+  it('preserves the name of a doctype from an htmlparser2 document', () => {
+    const $ = load(parseDocument('<!DOCTYPE html><html></html>', {}));
+
+    expect($.html()).toBe('<!DOCTYPE html><html></html>');
+  });
+
   it('(nodes) : should reuse a document supplied in an array', () => {
     const previous = load(
       '<html><head></head><body><p id="probe">Hello</p></body></html>',

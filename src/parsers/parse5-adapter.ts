@@ -1,6 +1,7 @@
 import {
   type AnyNode,
   type Document,
+  isDirective,
   isDocument,
   type ParentNode,
 } from 'domhandler';
@@ -36,6 +37,21 @@ export function parseWithParse5(
 }
 
 const renderOpts = { treeAdapter: htmlparser2Adapter };
+const doctypeName = /^!doctype\s+([^\s]+)/i;
+
+function serializeNode(node: AnyNode): string {
+  if (isDirective(node) && node.name === '!doctype' && !node['x-name']) {
+    const match = doctypeName.exec(node.data);
+    if (match) {
+      node['x-name'] = match[1];
+      const result = serializeOuter(node, renderOpts);
+      delete node['x-name'];
+      return result;
+    }
+  }
+
+  return serializeOuter(node, renderOpts);
+}
 
 /**
  * Renders the given DOM tree with `parse5` and returns the result as a string.
@@ -58,12 +74,12 @@ export function renderWithParse5(dom: AnyNode | ArrayLike<AnyNode>): string {
             stack.push(children[child]);
           }
         } else {
-          result += serializeOuter(next, renderOpts);
+          result += serializeNode(next);
         }
       }
       continue;
     }
-    result += serializeOuter(node, renderOpts);
+    result += serializeNode(node);
   }
 
   return result;
