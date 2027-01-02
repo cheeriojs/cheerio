@@ -62,4 +62,13 @@ describe('.val(value) on mixed form controls', () => {
     expect($('input').val()).toBe('new');
     expect($('textarea').val()).toBe('new');
   });
+
+  it('returns the Cheerio instance when setting a value on a non-control element', () => {
+    const $ = load('<div>hello</div>');
+    const $div = $('div');
+    expect($div.val('ignored')).toBe($div);
+    expect($div.val(['a', 'b'])).toBe($div);
+    expect($div.val()).toBeUndefined();
+    expect($div.attr('value')).toBeUndefined();
+  });
 });

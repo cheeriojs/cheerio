@@ -1185,7 +1185,7 @@ export function val<T extends AnyNode>(
     }
   }
 
-  return;
+  return querying ? undefined : this;
 }
 
 /**
