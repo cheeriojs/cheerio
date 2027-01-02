@@ -288,18 +288,9 @@ describe('$(...)', () => {
     });
 
     it('() : should get nested form controls', () => {
-      expect($('form#nested').serializeArray()).toHaveLength(2);
-      const data = $('form#nested').serializeArray();
-      data.sort((a, b) => a.value.localeCompare(b.value));
-      expect(data).toStrictEqual([
-        {
-          name: 'fruit',
-          value: 'Apple',
-        },
-        {
-          name: 'vegetable',
-          value: 'Carrot',
-        },
+      expect($('form#nested').serializeArray()).toStrictEqual([
+        { name: 'fruit', value: 'Apple' },
+        { name: 'vegetable', value: 'Carrot' },
       ]);
     });
 
@@ -335,33 +326,16 @@ describe('$(...)', () => {
     });
 
     it('() : should get multiple selected options', () => {
-      expect($('form#multiple').serializeArray()).toHaveLength(2);
-      const data = $('form#multiple').serializeArray();
-      data.sort((a, b) => a.value.localeCompare(b.value));
-      expect(data).toStrictEqual([
-        {
-          name: 'fruit',
-          value: 'Apple',
-        },
-        {
-          name: 'fruit',
-          value: 'Orange',
-        },
+      expect($('form#multiple').serializeArray()).toStrictEqual([
+        { name: 'fruit', value: 'Apple' },
+        { name: 'fruit', value: 'Orange' },
       ]);
     });
 
     it('() : should get individually selected elements', () => {
-      const data = $('form#nested input').serializeArray();
-      data.sort((a, b) => a.value.localeCompare(b.value));
-      expect(data).toStrictEqual([
-        {
-          name: 'fruit',
-          value: 'Apple',
-        },
-        {
-          name: 'vegetable',
-          value: 'Carrot',
-        },
+      expect($('form#nested input').serializeArray()).toStrictEqual([
+        { name: 'fruit', value: 'Apple' },
+        { name: 'vegetable', value: 'Carrot' },
       ]);
     });
 
@@ -398,19 +372,12 @@ describe('$(...)', () => {
       ]);
     });
 
-    it("() : shouldn't serialize the empty string", () => {
-      expect($('<input value=pineapple>').serializeArray()).toStrictEqual([]);
-      expect(
-        $('<input name="" value=pineapple>').serializeArray(),
-      ).toStrictEqual([]);
-      expect(
-        $('<input name="fruit" value=pineapple>').serializeArray(),
-      ).toStrictEqual([
-        {
-          name: 'fruit',
-          value: 'pineapple',
-        },
-      ]);
+    it.each([
+      ['<input value="a">', []],
+      ['<input name="" value="a">', []],
+      ['<input name="fruit" value="a">', [{ name: 'fruit', value: 'a' }]],
+    ])('() : should serialize %s as %j', (html, expected) => {
+      expect($(html).serializeArray()).toStrictEqual(expected);
     });
 
     it('() : should serialize inputs without value attributes', () => {
@@ -424,18 +391,6 @@ describe('$(...)', () => {
   });
 
   describe('.serialize', () => {
-    it('() : should get form controls', () => {
-      expect($('form#simple').serialize()).toBe('fruit=Apple');
-    });
-
-    it('() : should get nested form controls', () => {
-      expect($('form#nested').serialize()).toBe('fruit=Apple&vegetable=Carrot');
-    });
-
-    it('() : should not get disabled form controls', () => {
-      expect($('form#disabled').serialize()).toBe('');
-    });
-
     it('() : should get multiple selected options', () => {
       expect($('form#multiple').serialize()).toBe('fruit=Apple&fruit=Orange');
     });

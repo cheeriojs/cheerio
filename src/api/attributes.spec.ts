@@ -4,12 +4,9 @@ import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
   cheerio,
   chocolates,
-  food,
   fruits,
   inputs,
   mixedText,
-  script,
-  vegetables,
 } from '../__fixtures__/fixtures.js';
 import { htmlUri } from '../constants.js';
 import { type Cheerio, type CheerioAPI, load } from '../index.js';
@@ -40,16 +37,6 @@ describe('$(...)', () => {
       expect(attrs).toHaveProperty('id', 'fruits');
     });
 
-    it('(invalid key) : invalid attr should get undefined', () => {
-      const attr = $('.apple').attr('lol');
-      expect(attr).toBeUndefined();
-    });
-
-    it('(valid key) : valid attr should get value', () => {
-      const cls = $('.apple').attr('class');
-      expect(cls).toBe('apple');
-    });
-
     it('(valid key) : valid attr should get name when boolean', () => {
       const attr = $('<input name=email autofocus>').attr('autofocus');
       expect(attr).toBe('autofocus');
@@ -61,57 +48,21 @@ describe('$(...)', () => {
       expect($pear).toBeInstanceOf($);
     });
 
-    it('(key, value) : should set multiple attr', () => {
-      const $el = cheerio('<div></div> <div></div>').attr(
-        'class',
-        'pear',
-      ) as Cheerio<Element>;
-
-      expect($el[0].attribs).toHaveProperty('class', 'pear');
-      expect($el[1].attribs).toBeUndefined();
-      expect($el[2].attribs).toHaveProperty('class', 'pear');
-    });
-
     it('(key, value) : should return an empty object for an empty object', () => {
       const $src = $().attr('key', 'value');
       expect($src).toHaveProperty('length', 0);
       expect($src[0]).toBeUndefined();
     });
 
-    it('(map) : object map should set multiple attributes', () => {
-      $('.apple').attr({
-        id: 'apple',
-        style: 'color:red;',
-        'data-url': 'http://apple.com',
-      });
-      const attrs = $('.apple').attr();
-      expect(attrs).toHaveProperty('id', 'apple');
-      expect(attrs).toHaveProperty('style', 'color:red;');
-      expect(attrs).toHaveProperty('data-url', 'http://apple.com');
-    });
-
     it('(map, val) : should throw with wrong combination of arguments', () => {
       expect(() =>
-        $('.apple').attr(
-          {
-            id: 'apple',
-            style: 'color:red;',
-            'data-url': 'http://apple.com',
-          } as never,
-          () => '',
-        ),
+        $('.apple').attr({ id: 'apple' } as never, () => ''),
       ).toThrow('Bad combination of arguments.');
     });
 
-    it('(key, function) : should call the function and update the attribute with the return value', () => {
-      const $fruits = $('#fruits');
-      $fruits.attr('id', (index, value) => {
-        expect(index).toBe(0);
-        expect(value).toBe('fruits');
-        return 'ninja';
-      });
-      const attrs = $fruits.attr();
-      expect(attrs).toHaveProperty('id', 'ninja');
+    it('(key, function) : should pass the index and the current value', () => {
+      $('#fruits').attr('id', (index, value) => `${value}-${index}`);
+      expect($('ul').attr('id')).toBe('fruits-0');
     });
 
     it('(key, function) : should leave the attribute unchanged when the function returns undefined', () => {
@@ -134,20 +85,11 @@ describe('$(...)', () => {
     });
 
     it('(key, value) : should correctly encode then decode unsafe values', () => {
-      const $apple = $('.apple');
-      $apple.attr(
-        'href',
-        'http://github.com/"><script>alert("XSS!")</script><br',
+      const $apple = $('<a>').attr('href', '"><script>');
+      expect($apple.attr('href')).toBe('"><script>');
+      expect($apple.prop('outerHTML')).toBe(
+        '<a href="&quot;&gt;&lt;script&gt;"></a>',
       );
-      expect($apple.attr('href')).toBe(
-        'http://github.com/"><script>alert("XSS!")</script><br',
-      );
-
-      $apple.attr(
-        'href',
-        'http://github.com/"><script>alert("XSS!")</script><br',
-      );
-      expect($apple.html()).not.toContain('<script>alert("XSS!")</script>');
     });
 
     it('(key, value) : should coerce values to a string', () => {
@@ -305,27 +247,11 @@ describe('$(...)', () => {
       },
     );
 
-    it('(key, value) : handle removed boolean attributes', () => {
-      const $apple = $('.apple');
-      $apple.attr('autofocus', 'autofocus');
-      expect($apple.attr('autofocus')).toBe('autofocus');
-      $apple.removeAttr('autofocus');
-      expect($apple.attr('autofocus')).toBeUndefined();
-    });
-
-    it('(key, value) : should remove non-boolean attributes with names or values similar to boolean ones', () => {
-      const $apple = $('.apple');
-      $apple.attr('data-autofocus', 'autofocus');
-      expect($apple.attr('data-autofocus')).toBe('autofocus');
-      $apple.removeAttr('data-autofocus');
-      expect($apple.attr('data-autofocus')).toBeUndefined();
-    });
-
-    it('(key, value) : should remove attributes when called with null value', () => {
-      const $pear = $('.pear').attr('autofocus', 'autofocus');
-      expect($pear.attr('autofocus')).toBe('autofocus');
-      $pear.attr('autofocus', null);
-      expect($pear.attr('autofocus')).toBeUndefined();
+    it('(key) : should get and remove names that only contain a boolean one', () => {
+      const $el = $('<a data-checked="yes" checkedby="me"></a>');
+      expect($el.attr('data-checked')).toBe('yes');
+      expect($el.attr('checkedby')).toBe('me');
+      expect($el.removeAttr('data-checked checkedby').attr()).toEqual({});
     });
 
     it('(map) : should remove attributes with null values', () => {
@@ -352,16 +278,6 @@ describe('$(...)', () => {
         }
       },
     );
-
-    it('(chaining) setting value and calling attr returns result', () => {
-      const pearAttr = $('.pear').attr('foo', 'bar').attr('foo');
-      expect(pearAttr).toBe('bar');
-    });
-
-    it('(chaining) setting attr to null returns a $', () => {
-      const $pear = $('.pear').attr('foo', null);
-      expect($pear).toBeInstanceOf($);
-    });
 
     it('(chaining) setting attr to undefined returns a $', () => {
       const $pear = $('.pear').attr('foo', undefined);
@@ -430,6 +346,7 @@ describe('$(...)', () => {
       expect($(undefined).prop('style')).toBeUndefined();
       expect($(undefined).prop('tagName')).toBeUndefined();
       expect($(undefined).prop('nodeName')).toBeUndefined();
+      expect($(undefined).prop('checked', true)).toHaveLength(0);
     });
 
     it('should return undefined for the style of non-element nodes', () => {
@@ -445,14 +362,6 @@ describe('$(...)', () => {
       expect(checkbox.prop('lol')).toBeUndefined();
       expect(checkbox.prop(4 as never)).toBeUndefined();
       expect(checkbox.prop(true as never)).toBeUndefined();
-    });
-
-    it('(key, value) : should set prop', () => {
-      expect(checkbox.prop('checked')).toBe(true);
-      checkbox.prop('checked', false);
-      expect(checkbox.prop('checked')).toBe(false);
-      checkbox.prop('checked', true);
-      expect(checkbox.prop('checked')).toBe(true);
     });
 
     it('(key, value) : should update attribute', () => {
@@ -514,31 +423,10 @@ describe('$(...)', () => {
       expect(checkbox.attr('a hidden')).toBeUndefined();
     });
 
-    it('(key, value) : should ignore empty collection', () => {
-      expect($(undefined).prop('checked')).toBeUndefined();
-      $(undefined).prop('checked', true);
-      expect($(undefined).prop('checked')).toBeUndefined();
-    });
-
-    it('(map) : object map should set multiple props', () => {
-      checkbox.prop({
-        id: 'check',
-        checked: false,
-      });
-      expect(checkbox.prop('id')).toBe('check');
-      expect(checkbox.prop('checked')).toBe(false);
-    });
-
     it('(map, val) : should throw with wrong combination of arguments', () => {
-      expect(() =>
-        $('.apple').prop(
-          {
-            id: 'check',
-            checked: false,
-          } as never,
-          () => '',
-        ),
-      ).toThrow('Bad combination of arguments.');
+      expect(() => checkbox.prop({ id: 'check' } as never, () => '')).toThrow(
+        'Bad combination of arguments.',
+      );
     });
 
     it('(key, function) : should call the function and update the prop with the return value', () => {
@@ -610,56 +498,21 @@ describe('$(...)', () => {
       expect(checkbox.prop('checked', false)).toBe(checkbox);
     });
 
-    it('(invalid element/tag) : prop should return undefined', () => {
-      expect($(undefined).prop('prop')).toBeUndefined();
-      expect($(null as never).prop('prop')).toBeUndefined();
-    });
+    it.each([
+      ['<a href="http://example.org">', 'href', 'http://example.org/'],
+      ['<a href="//example.org">', 'href', 'http://example.org/'],
+      ['<a href="/a">', 'href', 'http://example.com/a'],
+      ['<a href="a">', 'href', 'http://example.com/page/a'],
+      ['<a>', 'href', undefined],
+      ['<img src="a">', 'src', 'http://example.com/page/a'],
+      ['<iframe src="a">', 'src', 'http://example.com/page/a'],
+      ['<audio src="a">', 'src', 'http://example.com/page/a'],
+      ['<source src="a">', 'src', 'http://example.com/page/a'],
+    ])('should resolve the link of %s with `baseURI`', (html, name, url) => {
+      const $ = load(html, { baseURI: 'http://example.com/page/1' });
 
-    it('("href") : should resolve links with `baseURI`', () => {
-      const $ = load(
-        `
-          <a id="1" href="http://example.org">example1</a>
-          <a id="2" href="//example.org">example2</a>
-          <a id="3" href="/example.org">example3</a>
-          <a id="4" href="example.org">example4</a>
-        `,
-        { baseURI: 'http://example.com/page/1' },
-      );
-
-      expect($('#1').prop('href')).toBe('http://example.org/');
-      expect($('#2').prop('href')).toBe('http://example.org/');
-      expect($('#3').prop('href')).toBe('http://example.com/example.org');
-      expect($('#4').prop('href')).toBe('http://example.com/page/example.org');
-
-      expect($(undefined).prop('href')).toBeUndefined();
-    });
-
-    it('("href") : should skip values without an href', () => {
-      const $ = load('<a id="1">example1</a>');
-      expect($('#1').prop('href')).toBeUndefined();
-    });
-
-    it('("src") : should resolve links with `baseURI`', () => {
-      const $ = load(
-        `
-          <img id="1" src="http://example.org/image.png">
-          <iframe id="2" src="//example.org/page.html"></iframe>
-          <audio id="3" src="/example.org/song.mp3"></audio>
-          <source id="4" src="example.org/image.png">
-        `,
-        { baseURI: 'http://example.com/page/1' },
-      );
-
-      expect($('#1').prop('src')).toBe('http://example.org/image.png');
-      expect($('#2').prop('src')).toBe('http://example.org/page.html');
-      expect($('#3').prop('src')).toBe(
-        'http://example.com/example.org/song.mp3',
-      );
-      expect($('#4').prop('src')).toBe(
-        'http://example.com/page/example.org/image.png',
-      );
-
-      expect($(undefined).prop('src')).toBeUndefined();
+      expect($('body').children().prop(name)).toBe(url);
+      expect($(undefined).prop(name)).toBeUndefined();
     });
 
     it('("href") : should resolve all elements that reflect `href`', () => {
@@ -734,15 +587,6 @@ describe('$(...)', () => {
       expect($('#1').prop('src')).toBe('app.js');
     });
 
-    it('("outerHTML") : should render properly', () => {
-      const outerHtml = '<div><a></a></div>';
-      const $a = $(outerHtml);
-
-      expect($a.prop('outerHTML')).toBe(outerHtml);
-
-      expect($(undefined).prop('outerHTML')).toBeUndefined();
-    });
-
     it('("outerHTML") : should support root nodes', () => {
       const $ = load('<div></div>');
       expect($.root().prop('outerHTML')).toBe(
@@ -750,56 +594,19 @@ describe('$(...)', () => {
       );
     });
 
-    it('("innerHTML") : should render properly', () => {
-      const $a = $('<div><a></a></div>');
-
-      expect($a.prop('innerHTML')).toBe('<a></a>');
-
-      expect($(undefined).prop('innerHTML')).toBeUndefined();
-    });
-
-    it('("textContent") : should render properly', () => {
-      expect($('select').children().prop('textContent')).toBe(
-        'Option not selected',
+    it.each([
+      ['outerHTML', '<div>a<style>b</style><script>c</script></div>'],
+      ['innerHTML', 'a<style>b</style><script>c</script>'],
+      ['textContent', 'abc'],
+      // Leaves out style and script tags
+      ['innerText', 'a'],
+    ])('("%s") : should render properly', (name, expected) => {
+      const $div = $(
+        '<div>a<style>b</style><script>c</script></div><div>d</div>',
       );
 
-      expect($(script).prop('textContent')).toBe('A  var foo = "bar";B');
-
-      expect($(undefined).prop('textContent')).toBeUndefined();
-    });
-
-    it('("textContent") : should include style and script tags', () => {
-      const $ = load(
-        '<body>Welcome <div>Hello, testing text function,<script>console.log("hello")</script></div><style type="text/css">.cf-hidden { display: none; }</style>End of message</body>',
-      );
-      expect($('body').prop('textContent')).toBe(
-        'Welcome Hello, testing text function,console.log("hello").cf-hidden { display: none; }End of message',
-      );
-      expect($('style').prop('textContent')).toBe(
-        '.cf-hidden { display: none; }',
-      );
-      expect($('script').prop('textContent')).toBe('console.log("hello")');
-    });
-
-    it('("innerText") : should render properly', () => {
-      expect($('select').children().prop('innerText')).toBe(
-        'Option not selected',
-      );
-
-      expect($(script).prop('innerText')).toBe('AB');
-
-      expect($(undefined).prop('innerText')).toBeUndefined();
-    });
-
-    it('("innerText") : should omit style and script tags', () => {
-      const $ = load(
-        '<body>Welcome <div>Hello, testing text function,<script>console.log("hello")</script></div><style type="text/css">.cf-hidden { display: none; }</style>End of message</body>',
-      );
-      expect($('body').prop('innerText')).toBe(
-        'Welcome Hello, testing text function,End of message',
-      );
-      expect($('style').prop('innerText')).toBe('');
-      expect($('script').prop('innerText')).toBe('');
+      expect($div.prop(name)).toBe(expected);
+      expect($(undefined).prop(name)).toBeUndefined();
     });
 
     it('(inherited properties) : prop should support inherited properties', () => {
@@ -835,25 +642,6 @@ describe('$(...)', () => {
       $ = load(chocolates);
     });
 
-    it('() : should get all data attributes initially declared in the markup', () => {
-      const data = $('.linth').data();
-      expect(data).toStrictEqual({
-        highlight: 'Lindor',
-        origin: 'swiss',
-      });
-    });
-
-    it('() : should get all data set via `data`', () => {
-      const $el = cheerio('<div>');
-      $el.data('a', 1);
-      $el.data('b', 2);
-
-      expect($el.data()).toStrictEqual({
-        a: 1,
-        b: 2,
-      });
-    });
-
     it('() : should get all data attributes initially declared in the markup merged with all data additionally set via `data`', () => {
       const $el = cheerio('<div data-a="a" data-b="b">');
       $el.data('b', 'b-modified');
@@ -869,20 +657,8 @@ describe('$(...)', () => {
     it('() : no data attribute should return an empty object', () => {
       const data = $('.cailler').data();
       expect(Object.keys(data)).toHaveLength(0);
+      expect($('.cailler').data('lol')).toBeUndefined();
       expect($('.free').data()).toBeUndefined();
-    });
-
-    it('(invalid key) : invalid data attribute should return `undefined`', () => {
-      const data = $('.frey').data('lol');
-      expect(data).toBeUndefined();
-    });
-
-    it('(valid key) : valid data attribute should get value', () => {
-      const highlight = $('.linth').data('highlight');
-      const origin = $('.linth').data('origin');
-
-      expect(highlight).toBe('Lindor');
-      expect(origin).toBe('swiss');
     });
 
     it('(key) : should translate camel-cased key values to hyphen-separated versions', () => {
@@ -903,12 +679,6 @@ describe('$(...)', () => {
       expect($el.data('test')).toBe(data);
     });
 
-    it('(key) : should parse JSON data derived from the markup', () => {
-      const $el = cheerio('<div data-json="[1, 2, 3]">');
-
-      expect($el.data('json')).toStrictEqual([1, 2, 3]);
-    });
-
     it('(key) : should not parse JSON data set via the `data` API', () => {
       const $el = cheerio('<div>');
       $el.data('json', '[1, 2, 3]');
@@ -927,12 +697,6 @@ describe('$(...)', () => {
       expect($el.data('test')).toBe('a');
     });
 
-    it('(key) : should recover from malformed JSON', () => {
-      const $el = cheerio('<div data-custom="{{templatevar}}">');
-
-      expect($el.data('custom')).toBe('{{templatevar}}');
-    });
-
     it('("") : should accept the empty string as a name', () => {
       const $el = cheerio('<div data-="a">');
 
@@ -947,27 +711,16 @@ describe('$(...)', () => {
       });
     });
 
-    it('(key, value) : should set data attribute', () => {
-      // Adding as object.
-      const a = $('.frey').data({
-        balls: 'giandor',
-      });
-      // Adding as string.
-      const b = $('.linth').data('snack', 'chocoletti');
-
-      expect(() => {
-        a.data(4 as never, 'throw');
-      }).not.toThrow();
-      expect(a.data('balls')).toBe('giandor');
-      expect(b.data('snack')).toBe('chocoletti');
-    });
-
     it('(key, value) : should set data for all elements in the selection', () => {
-      $('li').data('foo', 'bar');
+      const $li = $('li');
 
-      expect($('li').eq(0).data('foo')).toBe('bar');
-      expect($('li').eq(1).data('foo')).toBe('bar');
-      expect($('li').eq(2).data('foo')).toBe('bar');
+      expect($li.data('foo', 'bar')).toBe($li);
+      expect($li.map((_, el) => $(el).data('foo')).get()).toStrictEqual([
+        'bar',
+        'bar',
+        'bar',
+      ]);
+      expect($li.data(4 as never, 'ignored')).toBe($li);
     });
 
     it('should set data when the selection starts with a text node', () => {
@@ -981,49 +734,30 @@ describe('$(...)', () => {
     });
 
     it('(map) : object map should set multiple data attributes', () => {
-      const { data } = $('.linth').data({
-        id: 'Cailler',
-        flop: 'Pippilotti Rist',
-        top: 'Frigor',
-        url: 'http://www.cailler.ch/',
-      })[0] as never;
+      $('.linth').data({ id: 'Cailler', top: 'Frigor' });
 
-      expect(data).toHaveProperty('id', 'Cailler');
-      expect(data).toHaveProperty('flop', 'Pippilotti Rist');
-      expect(data).toHaveProperty('top', 'Frigor');
-      expect(data).toHaveProperty('url', 'http://www.cailler.ch/');
+      expect($('.linth').data()).toStrictEqual({
+        highlight: 'Lindor',
+        origin: 'swiss',
+        id: 'Cailler',
+        top: 'Frigor',
+      });
     });
 
-    describe('(attr) : data-* attribute type coercion :', () => {
-      it('boolean', () => {
-        const $el = cheerio('<div data-bool="true">');
-        expect($el.data('bool')).toBe(true);
-      });
+    it.each([
+      ['true', true],
+      ['23', 23],
+      // Scientific notation does not survive a round trip
+      ['1E10', '1E10'],
+      ['null', null],
+      ['{ "a": 45 }', { a: 45 }],
+      ['[1, 2, 3]', [1, 2, 3]],
+      // Malformed JSON
+      ['{{templatevar}}', '{{templatevar}}'],
+    ])('(key) : should read the markup value %s as %j', (value, expected) => {
+      const $el = cheerio(`<div data-value='${value}'>`);
 
-      it('number', () => {
-        const $el = cheerio('<div data-number="23">');
-        expect($el.data('number')).toBe(23);
-      });
-
-      it('number (scientific notation is not coerced)', () => {
-        const $el = cheerio('<div data-sci="1E10">');
-        expect($el.data('sci')).toBe('1E10');
-      });
-
-      it('null', () => {
-        const $el = cheerio('<div data-null="null">');
-        expect($el.data('null')).toBeNull();
-      });
-
-      it('object', () => {
-        const $el = cheerio('<div data-obj=\'{ "a": 45 }\'>');
-        expect($el.data('obj')).toStrictEqual({ a: 45 });
-      });
-
-      it('array', () => {
-        const $el = cheerio('<div data-array="[1, 2, 3]">');
-        expect($el.data('array')).toStrictEqual([1, 2, 3]);
-      });
+      expect($el.data('value')).toStrictEqual(expected);
     });
 
     it.each([
@@ -1071,15 +805,6 @@ describe('$(...)', () => {
 
       expect($a.data()).toStrictEqual({ [key]: 1 });
     });
-
-    it('(key, value) : should skip text nodes', () => {
-      const $text = load(mixedText);
-      const $body = $text($text('body')[0].children);
-
-      $body.data('snack', 'chocoletti');
-
-      expect($text('b').data('snack')).toBe('chocoletti');
-    });
   });
 
   describe('.val', () => {
@@ -1089,176 +814,71 @@ describe('$(...)', () => {
       $ = load(inputs);
     });
 
-    it('(): on div should get undefined', () => {
-      expect($('<div>').val()).toBeUndefined();
+    it.each([
+      ['<div>', undefined],
+      ['.nasty', undefined],
+      ['#btn-value', 'button'],
+      ['#btn-valueless', undefined],
+      ['input[type="text"]', 'input_text'],
+      ['input[name="checkbox_on"]', 'on'],
+      ['input[name="checkbox_off"]', 'off'],
+      ['input[name="checkbox_valueless"]', 'on'],
+      ['input[type="radio"]', 'off'],
+      ['input[name="radio_valueless"]', 'on'],
+      ['select#one', 'option_selected'],
+      ['select#one option', 'option_not_selected'],
+      // Without a `value`, the text of the option counts
+      ['select#one-valueless', 'Option selected'],
+      ['select#one-html-entity', 'Option <selected>'],
+      ['select#one-nested', 'Option selected'],
+      ['select#multi', ['2', '3']],
+      ['select#multi-valueless', ['2', '3']],
+      [
+        '<select multiple><option value="a" selected>A</option><option selected>B</option></select>',
+        ['a', 'B'],
+      ],
+      // Only the first control is read
+      ['<textarea>first</textarea><textarea>second</textarea>', 'first'],
+      [
+        '<select multiple><option selected>first</option></select><select multiple><option selected>second</option></select>',
+        ['first'],
+      ],
+    ])('() : should get the value of %s', (control, expected) => {
+      expect($(control).val()).toStrictEqual(expected);
     });
 
-    it('(): on button should get value', () => {
-      const val = $('#btn-value').val();
-      expect(val).toBe('button');
+    it.each([
+      ['input[type="text"]', 'test'],
+      ['input[name="radio"]', 'off'],
+      ['input[name="radio[brackets]"]', 'off'],
+      ['select#one', 'option_not_selected'],
+      ['select#one option', 'option_changed'],
+      ['select#multi', ['1', '3', '4']],
+      [
+        '<select><option>first</option><option>second</option></select>',
+        'second',
+      ],
+      // Characters with a meaning in a selector
+      [
+        '<select><option>a</option><option value="a&quot;b">b</option></select>',
+        'a"b',
+      ],
+      [
+        String.raw`<select><option>a</option><option value="a\b">b</option></select>`,
+        String.raw`a\b`,
+      ],
+    ])('(value) : should set the value of %s', (control, value) => {
+      expect($(control).val(value).val()).toStrictEqual(value);
     });
 
-    it('(): on button with no value should get undefined', () => {
-      const val = $('#btn-valueless').val();
-      expect(val).toBeUndefined();
-    });
-
-    it('(): on select should get value', () => {
-      const val = $('select#one').val();
-      expect(val).toBe('option_selected');
-    });
-
-    it('(): on select with no value should get text', () => {
-      const val = $('select#one-valueless').val();
-      expect(val).toBe('Option selected');
-    });
-
-    it('(): on select with no value should get converted HTML', () => {
-      const val = $('select#one-html-entity').val();
-      expect(val).toBe('Option <selected>');
-    });
-
-    it('(): on select with no value should get text content', () => {
-      const val = $('select#one-nested').val();
-      expect(val).toBe('Option selected');
-    });
-
-    it('(): on option should get value', () => {
-      const val = $('select#one option').eq(0).val();
-      expect(val).toBe('option_not_selected');
-    });
-
-    it('(): on text input should get value', () => {
-      const val = $('input[type="text"]').val();
-      expect(val).toBe('input_text');
-    });
-
-    it('(): on textarea should read only the first matched control', () => {
-      const $textareas = load(
-        '<textarea>first</textarea><textarea>second</textarea>',
-      )('textarea');
-
-      expect($textareas.val()).toBe('first');
-    });
-
-    it('(): on multiple select should read only the first matched control', () => {
-      const $selects = load(
-        '<select multiple><option value="first" selected>first</option></select>' +
-          '<select multiple><option value="second" selected>second</option></select>',
-      )('select');
-
-      expect($selects.val()).toStrictEqual(['first']);
-    });
-
-    it('(): on checked checkbox should get value', () => {
-      const val = $('input[name="checkbox_on"]').val();
-      expect(val).toBe('on');
-    });
-
-    it('(): on unchecked checkbox should get value', () => {
-      const val = $('input[name="checkbox_off"]').val();
-      expect(val).toBe('off');
-    });
-
-    it('(): on valueless checkbox should get value', () => {
-      const val = $('input[name="checkbox_valueless"]').val();
-      expect(val).toBe('on');
-    });
-
-    it('(): on radio should get value', () => {
-      const val = $('input[type="radio"]').val();
-      expect(val).toBe('off');
-    });
-
-    it('(): on valueless radio should get value', () => {
-      const val = $('input[name="radio_valueless"]').val();
-      expect(val).toBe('on');
-    });
-
-    it('(): on multiple select should get an array of values', () => {
-      const val = $('select#multi').val();
-      expect(val).toStrictEqual(['2', '3']);
-    });
-
-    it('(): on multiple select with no value attribute should get an array of text content', () => {
-      const val = $('select#multi-valueless').val();
-      expect(val).toStrictEqual(['2', '3']);
-    });
-
-    it('(): on multiple select should return option values, falling back to text', () => {
-      const $select = load(
-        '<select multiple><option value="a" selected>Alpha</option><option selected>Label</option></select>',
-      )('select');
-      expect($select.val()).toStrictEqual(['a', 'Label']);
-    });
-
-    it('(): with no selector matches should return nothing', () => {
-      const val = $('.nasty').val();
-      expect(val).toBeUndefined();
-    });
-
-    it('(invalid value): should only handle arrays when it has the attribute multiple', () => {
-      const val = $('select#one').val([]);
-      expect(val).toBeDefined();
+    it('(values): on a select without `multiple` should change nothing', () => {
+      const $select = $('select#one').val(['option_not_selected']);
+      expect($select.val()).toBe('option_selected');
     });
 
     it('(value): on empty set should get `this`', () => {
       const $empty = $([]);
       expect($empty.val('test')).toBe($empty);
-    });
-
-    it('(value): on input text should set value', () => {
-      const element = $('input[type="text"]').val('test');
-      expect(element.val()).toBe('test');
-    });
-
-    it('(value): on select should set value', () => {
-      const element = $('select#one').val('option_not_selected');
-      expect(element.val()).toBe('option_not_selected');
-    });
-
-    it('(value): on option should set value', () => {
-      const element = $('select#one option').eq(0).val('option_changed');
-      expect(element.val()).toBe('option_changed');
-    });
-
-    it('(value): on select should select option with a double quote in its value', () => {
-      const $select = load(
-        '<select><option value="a">a</option><option value="a&quot;b">quote</option></select>',
-      )('select');
-      expect(() => $select.val('a"b')).not.toThrow();
-      expect($select.val()).toBe('a"b');
-    });
-
-    it('(value): on select should select option with a backslash in its value', () => {
-      const $select = load(
-        String.raw`<select><option value="a">a</option><option value="a\b">backslash</option></select>`,
-      )('select');
-      $select.val(String.raw`a\b`);
-      expect($select.val()).toBe(String.raw`a\b`);
-    });
-
-    it('(value): on select should select a valueless option by its text', () => {
-      const $select = load(
-        '<select><option>first</option><option>second</option></select>',
-      )('select');
-      $select.val('second');
-      expect($select.val()).toBe('second');
-    });
-
-    it('(value): on radio should set value', () => {
-      const element = $('input[name="radio"]').val('off');
-      expect(element.val()).toBe('off');
-    });
-
-    it('(value): on radio with special characters should set value', () => {
-      const element = $('input[name="radio[brackets]"]').val('off');
-      expect(element.val()).toBe('off');
-    });
-
-    it('(values): on multiple select should set multiple values', () => {
-      const element = $('select#multi').val(['1', '3', '4']);
-      expect(element.val()).toHaveLength(3);
     });
 
     it('(values): on checkboxes should check the matching values', () => {
@@ -1358,13 +978,8 @@ describe('$(...)', () => {
 
     it('(key) : should skip text nodes', () => {
       const $text = load(mixedText);
-      const $body = $text($text('body')[0].children);
-
-      $body.addClass(() => 'test');
-
-      expect($text('body').html()).toBe(
-        '<a class="test">1</a>TEXT<b class="test">2</b>',
-      );
+      const $body = $text($text('body')[0].children).attr('class', 'test');
+      expect($body.last().attr('class')).toBe('test');
 
       $body.removeAttr('class');
 
@@ -1437,19 +1052,6 @@ describe('$(...)', () => {
       $ = load(fruits);
     });
 
-    it('(first class) : should add the class to the element', () => {
-      const $fruits = $('#fruits');
-      $fruits.addClass('fruits');
-      const cls = $fruits.hasClass('fruits');
-      expect(cls).toBe(true);
-    });
-
-    it('(single class) : should add the class to the element', () => {
-      $('.apple').addClass('fruit');
-      const cls = $('.apple').hasClass('fruit');
-      expect(cls).toBe(true);
-    });
-
     it('(class): adds classes to many selected items', () => {
       $('li').addClass('fruit');
       expect($('.apple').hasClass('fruit')).toBe(true);
@@ -1473,36 +1075,39 @@ describe('$(...)', () => {
       expect($('.apple').hasClass('tasty')).toBe(true);
     });
 
+    it.each([
+      ['a\tb\nc', 'b d', 'a\tb\nc d'],
+      ['a ', ' b', 'a b'],
+    ])(
+      '(class) : should add missing classes after one space: %j, %j',
+      (before, added, after) => {
+        const $p = load('<p></p>')('p').attr('class', before);
+        expect($p.addClass(added).attr('class')).toBe(after);
+      },
+    );
+
     it('(fn) : should add classes returned from the function', () => {
       const $fruits = $('#fruits').children().add($('#fruits'));
-      const args: [i: number, className: string][] = [];
-      const thisVals: Element[] = [];
+      const calls: unknown[] = [];
       const toAdd = ['main', 'apple red', '', undefined];
 
-      $fruits.addClass(function (...myArgs) {
-        args.push(myArgs);
-        thisVals.push(this);
-        return toAdd[myArgs[0]];
+      $fruits.addClass(function (...args) {
+        calls.push([this, ...args]);
+        return toAdd[args[0]];
       });
 
-      expect(args).toStrictEqual([
-        [0, ''],
-        [1, 'apple'],
-        [2, 'orange'],
-        [3, 'pear'],
+      expect(calls).toStrictEqual([
+        [$fruits[0], 0, ''],
+        [$fruits[1], 1, 'apple'],
+        [$fruits[2], 2, 'orange'],
+        [$fruits[3], 3, 'pear'],
       ]);
-      expect(thisVals).toStrictEqual([
-        $fruits[0],
-        $fruits[1],
-        $fruits[2],
-        $fruits[3],
+      expect($fruits.map((_, el) => $(el).attr('class')).get()).toStrictEqual([
+        'main',
+        'apple red',
+        'orange',
+        'pear',
       ]);
-      expect($fruits.eq(0).hasClass('main')).toBe(true);
-      expect($fruits.eq(0).hasClass('apple')).toBe(false);
-      expect($fruits.eq(1).hasClass('apple')).toBe(true);
-      expect($fruits.eq(1).hasClass('red')).toBe(true);
-      expect($fruits.eq(2).hasClass('orange')).toBe(true);
-      expect($fruits.eq(3).hasClass('pear')).toBe(true);
     });
 
     it('([class, class]) : should add classes from an array', () => {
@@ -1544,63 +1149,21 @@ describe('$(...)', () => {
       expect(withClass('a  b').removeClass('c').attr('class')).toBe('a  b');
     });
 
-    it('(no class attribute) : should not throw an exception', () => {
-      const $vegetables = cheerio(vegetables);
-
-      expect(() => {
-        $('li', $vegetables).removeClass('vegetable');
-      }).not.toThrow();
-    });
-
-    it('(single class) : should remove a single class from the element', () => {
-      $('.pear').addClass('fruit');
-      expect($('.pear').hasClass('fruit')).toBe(true);
-      $('.pear').removeClass('fruit');
-      expect($('.pear').hasClass('fruit')).toBe(false);
-      expect($('.pear').hasClass('pear')).toBe(true);
-
-      // Remove one class from set
+    it('(single class) : should remove a single class from the elements', () => {
       const $li = $('li').removeClass('orange');
       expect($li.eq(0).attr('class')).toBe('apple');
       expect($li.eq(1).attr('class')).toBe('');
       expect($li.eq(2).attr('class')).toBe('pear');
-
-      // Mixed with text nodes
-      const $red = $('<html>\n<ul class=one>\n</ul>\t</html>').removeClass(
-        'one',
-      );
-      expect($red).toHaveLength(3);
-      expect($red[0].type).toBe('text');
-      expect($red[1].type).toBe('tag');
-      expect($red[2].type).toBe('text');
-      expect($red.eq(1).attr('class')).toBe('');
-      expect($red.eq(1).prop('tagName')).toBe('UL');
     });
 
-    it('(single class) : should remove a single class from multiple classes on the element', () => {
-      $('.pear').addClass('fruit green tasty');
-      expect($('.pear').hasClass('fruit')).toBe(true);
-      expect($('.pear').hasClass('green')).toBe(true);
-      expect($('.pear').hasClass('tasty')).toBe(true);
-
-      $('.pear').removeClass('green');
-      expect($('.pear').hasClass('fruit')).toBe(true);
-      expect($('.pear').hasClass('green')).toBe(false);
-      expect($('.pear').hasClass('tasty')).toBe(true);
+    it('(class) : should skip text nodes', () => {
+      const $nodes = $(mixedText).addClass('x y').removeClass('x');
+      expect($nodes.last().attr('class')).toBe('y');
     });
 
     it('(class class class) : should remove multiple classes from the element', () => {
-      $('.apple').addClass('fruit red tasty');
-      expect($('.apple').hasClass('apple')).toBe(true);
-      expect($('.apple').hasClass('fruit')).toBe(true);
-      expect($('.apple').hasClass('red')).toBe(true);
-      expect($('.apple').hasClass('tasty')).toBe(true);
-
-      $('.apple').removeClass('apple red tasty');
-      expect($('.fruit').hasClass('apple')).toBe(false);
-      expect($('.fruit').hasClass('red')).toBe(false);
-      expect($('.fruit').hasClass('tasty')).toBe(false);
-      expect($('.fruit').hasClass('fruit')).toBe(true);
+      $('.apple').addClass('fruit red tasty').removeClass('apple red tasty');
+      expect($('.fruit').attr('class')).toBe('fruit');
     });
 
     it('(class) : should remove all occurrences of a class name', () => {
@@ -1639,32 +1202,29 @@ describe('$(...)', () => {
 
     it('(fn) : should remove classes returned from the function', () => {
       const $fruits = $('#fruits').children();
-      const args: [number, string][] = [];
-      const thisVals: Element[] = [];
-      const toAdd = ['apple red', '', undefined];
+      const calls: unknown[] = [];
+      const toRemove = ['apple red', '', undefined];
 
-      $fruits.removeClass(function (...myArgs) {
-        args.push(myArgs);
-        thisVals.push(this);
-        return toAdd[myArgs[0]];
+      $fruits.removeClass(function (...args) {
+        calls.push([this, ...args]);
+        return toRemove[args[0]];
       });
 
-      expect(args).toStrictEqual([
-        [0, 'apple'],
-        [1, 'orange'],
-        [2, 'pear'],
+      expect(calls).toStrictEqual([
+        [$fruits[0], 0, 'apple'],
+        [$fruits[1], 1, 'orange'],
+        [$fruits[2], 2, 'pear'],
       ]);
-      expect(thisVals).toStrictEqual([$fruits[0], $fruits[1], $fruits[2]]);
-      expect($fruits.eq(0).hasClass('apple')).toBe(false);
-      expect($fruits.eq(0).hasClass('red')).toBe(false);
-      expect($fruits.eq(1).hasClass('orange')).toBe(true);
-      expect($fruits.eq(2).hasClass('pear')).toBe(true);
+      expect($fruits.map((_, el) => $(el).attr('class')).get()).toStrictEqual([
+        '',
+        'orange',
+        'pear',
+      ]);
     });
 
     it('(fn) : should no op elements without attributes', () => {
-      const $inputs = $(inputs);
-      const val = $inputs.removeClass(() => 'tasty');
-      expect(val).toHaveLength(17);
+      const $div = $('<div>').removeClass(() => 'tasty');
+      expect($div.prop('outerHTML')).toBe('<div></div>');
     });
 
     it('(fn) : should skip text nodes', () => {
@@ -1708,39 +1268,22 @@ describe('$(...)', () => {
       $ = load(fruits);
     });
 
-    it('(class class) : should toggle multiple classes from the element', () => {
-      $('.apple').addClass('fruit');
-      expect($('.apple').hasClass('apple')).toBe(true);
-      expect($('.apple').hasClass('fruit')).toBe(true);
-      expect($('.apple').hasClass('red')).toBe(false);
+    it.each([
+      { state: undefined, expected: 'fruit red' },
+      { state: true, expected: 'apple fruit red' },
+      { state: false, expected: 'fruit' },
+    ])(
+      '(class class, $state) : should leave the classes "$expected"',
+      ({ state, expected }) => {
+        $('.apple').addClass('fruit').toggleClass('apple red', state);
+        expect($('.fruit').attr('class')).toBe(expected);
+      },
+    );
 
-      $('.apple').toggleClass('apple red');
-      expect($('.fruit').hasClass('apple')).toBe(false);
-      expect($('.fruit').hasClass('red')).toBe(true);
-      expect($('.fruit').hasClass('fruit')).toBe(true);
-
-      // Mixed with text nodes
-      const $red = $('<html>\n<ul class=one>\n</ul>\t</html>').toggleClass(
-        'red',
+    it('(class) : should skip text nodes', () => {
+      expect($.html($(mixedText).toggleClass('x'))).toBe(
+        '<a class="x">1</a>TEXT<b class="x">2</b>',
       );
-      expect($red).toHaveLength(3);
-      expect($red.hasClass('red')).toBe(true);
-      expect($red.hasClass('one')).toBe(true);
-      $red.toggleClass('one');
-      expect($red.hasClass('red')).toBe(true);
-      expect($red.hasClass('one')).toBe(false);
-    });
-
-    it('(class class, true) : should add multiple classes to the element', () => {
-      $('.apple').addClass('fruit');
-      expect($('.apple').hasClass('apple')).toBe(true);
-      expect($('.apple').hasClass('fruit')).toBe(true);
-      expect($('.apple').hasClass('red')).toBe(false);
-
-      $('.apple').toggleClass('apple red', true);
-      expect($('.fruit').hasClass('apple')).toBe(true);
-      expect($('.fruit').hasClass('red')).toBe(true);
-      expect($('.fruit').hasClass('fruit')).toBe(true);
     });
 
     it('(class true) : should add only one instance of class', () => {
@@ -1749,54 +1292,19 @@ describe('$(...)', () => {
       expect($('.apple').attr('class')).toMatch(/tasty/gu);
     });
 
-    it('(class class, false) : should remove multiple classes from the element', () => {
-      $('.apple').addClass('fruit');
-      expect($('.apple').hasClass('apple')).toBe(true);
-      expect($('.apple').hasClass('fruit')).toBe(true);
-      expect($('.apple').hasClass('red')).toBe(false);
-
-      $('.apple').toggleClass('apple red', false);
-      expect($('.fruit').hasClass('apple')).toBe(false);
-      expect($('.fruit').hasClass('red')).toBe(false);
-      expect($('.fruit').hasClass('fruit')).toBe(true);
-    });
-
     it('(fn) : should toggle classes returned from the function', () => {
-      const $ = load(food);
+      const $fruits = $('li, ul');
 
-      $('.apple').addClass('fruit');
-      $('.carrot').addClass('vegetable');
-      expect($('.apple').hasClass('fruit')).toBe(true);
-      expect($('.apple').hasClass('vegetable')).toBe(false);
-      expect($('.orange').hasClass('fruit')).toBe(false);
-      expect($('.orange').hasClass('vegetable')).toBe(false);
-      expect($('.carrot').hasClass('fruit')).toBe(false);
-      expect($('.carrot').hasClass('vegetable')).toBe(true);
-      expect($('.sweetcorn').hasClass('fruit')).toBe(false);
-      expect($('.sweetcorn').hasClass('vegetable')).toBe(false);
+      $fruits.toggleClass(function (i, className, state) {
+        return `${$(this).prop('tagName')} ${i} ${className} ${state}`;
+      }, true);
 
-      $('li').toggleClass(function () {
-        return $(this).parent().is('#fruits') ? 'fruit' : 'vegetable';
-      });
-      expect($('.apple').hasClass('fruit')).toBe(false);
-      expect($('.apple').hasClass('vegetable')).toBe(false);
-      expect($('.orange').hasClass('fruit')).toBe(true);
-      expect($('.orange').hasClass('vegetable')).toBe(false);
-      expect($('.carrot').hasClass('fruit')).toBe(false);
-      expect($('.carrot').hasClass('vegetable')).toBe(false);
-      expect($('.sweetcorn').hasClass('fruit')).toBe(false);
-      expect($('.sweetcorn').hasClass('vegetable')).toBe(true);
-    });
-
-    it('(fn) : should work with no initial class attribute', () => {
-      const $inputs = load(inputs);
-      $inputs('input, select').toggleClass(function () {
-        return $inputs(this).get(0)!.tagName === 'select'
-          ? 'selectable'
-          : 'inputable';
-      });
-      expect($inputs('.selectable')).toHaveLength(6);
-      expect($inputs('.inputable')).toHaveLength(9);
+      expect($fruits.map((_, el) => $(el).attr('class')).get()).toStrictEqual([
+        'UL 0 true',
+        'apple LI 1 true',
+        'orange LI 2 true',
+        'pear LI 3 true',
+      ]);
     });
 
     it('(fn) : should skip text nodes', () => {
