@@ -426,6 +426,8 @@ function setProp(
   isValidName: boolean,
   lower?: string,
 ) {
+  // As in jQuery, `undefined` leaves the property unchanged.
+  if (value === undefined) return;
   if (name === 'tagName' || name === 'nodeName') return;
   if (name in el && name !== 'name' && name !== 'type') {
     // @ts-expect-error Overriding value
@@ -594,7 +596,11 @@ export function prop<T extends AnyNode>(
     | string
     | boolean
     | null
-    | ((this: Element, i: number, prop: string) => string | boolean),
+    | ((
+        this: Element,
+        i: number,
+        prop: string,
+      ) => string | boolean | undefined),
 ): Cheerio<T>;
 /**
  * Get a property of an element.
