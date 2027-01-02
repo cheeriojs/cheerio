@@ -1247,4 +1247,30 @@ describe('$(...)', () => {
       expect($li.is(() => false)).toBe(false);
     });
   });
+
+  describe('camelCase SVG tag and attribute selectors', () => {
+    const svgHtml =
+      '<svg viewBox="0 0 100 100"><defs><clipPath id="c"><rect /></clipPath></defs></svg>';
+
+    it('matches camelCase SVG tag and attribute names in HTML mode', () => {
+      const $ = load(svgHtml);
+      expect($('clipPath')).toHaveLength(1);
+      expect($('clippath')).toHaveLength(1);
+      expect($('svg[viewBox]')).toHaveLength(1);
+      expect($('svg[viewbox]')).toHaveLength(1);
+      expect($('svg[viewBox="0 0 100 100"]')).toHaveLength(1);
+      expect($('clipPath').is('clipPath')).toBe(true);
+      expect($('rect').closest('clipPath')).toHaveLength(1);
+      expect($('svg').filter('[viewBox]')).toHaveLength(1);
+      expect($('clipPath').not('clipPath')).toHaveLength(0);
+    });
+
+    it('keeps tag and attribute selectors case-sensitive in XML mode', () => {
+      const $ = load(svgHtml, { xml: true });
+      expect($('clipPath')).toHaveLength(1);
+      expect($('clippath')).toHaveLength(0);
+      expect($('svg[viewBox]')).toHaveLength(1);
+      expect($('svg[viewbox]')).toHaveLength(0);
+    });
+  });
 });
