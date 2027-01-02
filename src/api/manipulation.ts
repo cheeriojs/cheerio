@@ -77,12 +77,33 @@ export function _makeDomArray<T extends AnyNode>(
   return [clone ? cloneNode(elem, true) : elem];
 }
 
+/**
+ * Drop content nodes that jQuery's `buildFragment` ignores: nodes that are
+ * part of the target collection (jQuery trac-4087).
+ *
+ * @private
+ * @param nodes - The content nodes to insert.
+ * @param selection - The nodes that make up the target collection.
+ * @returns The content nodes that should be inserted.
+ */
+function omitSelectionNodes(
+  nodes: AnyNode[],
+  selection: Set<AnyNode>,
+): AnyNode[] {
+  return nodes.filter((node) => !selection.has(node));
+}
+
+function cloneAll(nodes: AnyNode[]): AnyNode[] {
+  return nodes.map((node) => cloneNode(node, true));
+}
+
 function _insert(
   concatenator: (
     dom: AnyNode[],
     children: AnyNode[],
     parent: ParentNode,
   ) => void,
+  skipSelectionNodes: boolean,
 ) {
   return function <T extends AnyNode>(
     this: Cheerio<T>,
@@ -97,6 +118,15 @@ function _insert(
       | BasicAcceptedElems<AnyNode>[]
   ) {
     const lastIdx = this.length - 1;
+    const valueIsFunction = typeof elems[0] === 'function';
+    /*
+     * Callbacks are evaluated per target and may return nodes from the
+     * collection, so only non-callback content is filtered here.
+     */
+    const selection =
+      skipSelectionNodes && !valueIsFunction
+        ? new Set<AnyNode>(this.toArray())
+        : null;
 
     return domEach(this, (el, i) => {
       if (!hasChildren(el)) return;
@@ -106,7 +136,13 @@ function _insert(
           ? elems[0].call(el, i, this._render(el.children))
           : (elems as BasicAcceptedElems<AnyNode>[]);
 
-      const dom = this._makeDomArray(domSrc, i < lastIdx);
+      let dom = this._makeDomArray(domSrc, false);
+      if (skipSelectionNodes && !valueIsFunction) {
+        dom = omitSelectionNodes(dom, selection ?? new Set<AnyNode>([el]));
+      }
+      if (i < lastIdx) {
+        dom = cloneAll(dom);
+      }
       concatenator(dom, el.children, el);
     });
   };
@@ -395,7 +431,7 @@ export function appendTo<T extends AnyNode>(
 ): Cheerio<T> {
   const appendTarget = isCheerio<T>(target) ? target : this._make(target);
 
-  appendTarget.append(this);
+  appendNodes.call(appendTarget, this);
 
   return this;
 }
@@ -428,7 +464,7 @@ export function prependTo<T extends AnyNode>(
 ): Cheerio<T> {
   const prependTarget = isCheerio<T>(target) ? target : this._make(target);
 
-  prependTarget.prepend(this);
+  prependNodes.call(prependTarget, this);
 
   return this;
 }
@@ -459,7 +495,11 @@ export const append: <T extends AnyNode>(
     | BasicAcceptedElems<AnyNode>[]
 ) => Cheerio<T> = _insert((dom, children, parent) => {
   uniqueSplice(children, children.length, 0, dom, parent);
-});
+}, true);
+
+const appendNodes = _insert((dom, children, parent) => {
+  uniqueSplice(children, children.length, 0, dom, parent);
+}, false);
 
 /**
  * Inserts content as the _first_ child of each of the selected elements.
@@ -487,7 +527,11 @@ export const prepend: <T extends AnyNode>(
     | BasicAcceptedElems<AnyNode>[]
 ) => Cheerio<T> = _insert((dom, children, parent) => {
   uniqueSplice(children, 0, 0, dom, parent);
-});
+}, true);
+
+const prependNodes = _insert((dom, children, parent) => {
+  uniqueSplice(children, 0, 0, dom, parent);
+}, false);
 
 /**
  * Move nodes to the end of the innermost element of a wrapper.
@@ -849,13 +893,20 @@ export function after<T extends AnyNode>(
     /* istanbul ignore next */
     if (index === -1) return;
 
+    const valueIsFunction = typeof elems[0] === 'function';
     const domSrc =
       typeof elems[0] === 'function'
         ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
           elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
-    const dom = this._makeDomArray(domSrc, i < lastIdx);
+    let dom = this._makeDomArray(domSrc, false);
+    if (!valueIsFunction) {
+      dom = omitSelectionNodes(dom, new Set<AnyNode>(this.toArray()));
+    }
+    if (i < lastIdx) {
+      dom = cloneAll(dom);
+    }
 
     // Add element after `this` element
     uniqueSplice(siblings, index + 1, 0, dom, el.parent);
@@ -967,13 +1018,20 @@ export function before<T extends AnyNode>(
     /* istanbul ignore next */
     if (index === -1) return;
 
+    const valueIsFunction = typeof elems[0] === 'function';
     const domSrc =
       typeof elems[0] === 'function'
         ? // TODO(next major): pass `undefined` for nodes without children, as jQuery does.
           elems[0].call(el, i, hasChildren(el) ? this._render(el.children) : '')
         : (elems as BasicAcceptedElems<AnyNode>[]);
 
-    const dom = this._makeDomArray(domSrc, i < lastIdx);
+    let dom = this._makeDomArray(domSrc, false);
+    if (!valueIsFunction) {
+      dom = omitSelectionNodes(dom, new Set<AnyNode>(this.toArray()));
+    }
+    if (i < lastIdx) {
+      dom = cloneAll(dom);
+    }
 
     // Add element before `el` element
     uniqueSplice(siblings, index, 0, dom, el.parent);
