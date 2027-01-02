@@ -1136,7 +1136,10 @@ export function val<T extends AnyNode>(
         return this;
       }
 
-      const option = this._make(element).find('option:selected');
+      // Not `:enabled`, as the `pseudos` option can redefine it.
+      const option = this._make(element).find(
+        'option:selected:not([disabled], optgroup[disabled] > option)',
+      );
 
       return this.attr('multiple')
         ? option

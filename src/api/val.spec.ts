@@ -2,6 +2,27 @@ import { describe, expect, it } from 'vitest';
 
 import { load } from '../index.js';
 
+describe('.val() on a select with disabled options', () => {
+  it.each([
+    ['<select name="s"><option selected disabled value="">', undefined],
+    [
+      '<select name="s"><optgroup disabled><option selected value="a">',
+      undefined,
+    ],
+    [
+      '<select name="s" multiple><option selected disabled value="a"><option selected value="b">',
+      ['b'],
+    ],
+  ])('leaves them out of %s', (select, value) => {
+    // A redefined `:enabled` has no effect.
+    const $ = load(select, { pseudos: { enabled: '*' } });
+    expect($('select').val()).toStrictEqual(value);
+    expect($('select').serializeArray()).toStrictEqual(
+      (value ?? []).map((item) => ({ name: 's', value: item })),
+    );
+  });
+});
+
 describe('.val(value) on mixed form controls', () => {
   it('sets values according to each form control type in a mixed selection', () => {
     const $ = load(
