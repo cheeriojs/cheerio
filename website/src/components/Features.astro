@@ -1,32 +1,41 @@
 ---
-import { CodeXml, Globe, Zap } from '@lucide/astro';
+import { CodeXml, FileCode, Globe, Zap } from '@lucide/astro';
 
 const features = [
   {
-    title: 'Proven syntax',
+    title: 'Selectors you already know',
     description:
-      'Cheerio implements a subset of core jQuery. Cheerio removes all the DOM inconsistencies and browser cruft from the jQuery library, revealing its truly gorgeous API.',
+      'Find elements with familiar CSS selectors such as h2.title, then read or change them with a jQuery-style API: text(), attr(), addClass() and more.',
     accent: 'from-rose-500/10 to-pink-500/10',
     border: 'hover:border-rose-500/30',
     iconColor: 'text-rose-500',
     Icon: CodeXml,
   },
   {
-    title: 'Blazingly fast',
+    title: "Fast, because there's no browser",
     description:
-      'Cheerio works with a very simple, consistent DOM model. As a result parsing, manipulating, and rendering are incredibly efficient.',
+      'Cheerio parses markup and works on the resulting tree. No rendering engine, no CSS to resolve, no scripts to run. It never starts a browser, so it never pays for one.',
     accent: 'from-amber-500/10 to-yellow-500/10',
     border: 'hover:border-amber-500/30',
     iconColor: 'text-amber-500',
     Icon: Zap,
   },
   {
-    title: 'Incredibly flexible',
+    title: 'Handles real-world markup',
     description:
-      'Cheerio can parse nearly any HTML or XML document. Cheerio works in both browser and server environments.',
+      'A spec-compliant HTML parser for pages as browsers see them, a fast and forgiving one for everything else, and XML support. All of it behind the same API.',
     accent: 'from-blue-500/10 to-cyan-500/10',
     border: 'hover:border-blue-500/30',
     iconColor: 'text-blue-500',
+    Icon: FileCode,
+  },
+  {
+    title: 'Runs where JavaScript runs',
+    description:
+      'Parse a string of markup in Node.js, Deno, Bun or a browser. Loading from a URL, a buffer or a stream relies on Node.js APIs, so the browser build leaves it out.',
+    accent: 'from-emerald-500/10 to-teal-500/10',
+    border: 'hover:border-emerald-500/30',
+    iconColor: 'text-emerald-500',
     Icon: Globe,
   },
 ];
@@ -38,15 +47,15 @@ const features = [
 
   <div class="mx-auto max-w-6xl px-6">
     <div class="animate-fade-up mb-16 text-center">
-      <p class="mb-3 text-sm font-semibold uppercase tracking-widest text-primary">
+      <p class="mb-3 text-sm font-semibold uppercase tracking-widest text-amber-700 dark:text-primary">
         Why Cheerio?
       </p>
-      <h2 class="font-display text-4xl text-slate-900 md:text-5xl dark:text-white">
+      <h2 class="text-4xl text-slate-900 md:text-5xl dark:text-white">
         Built for developers who ship
       </h2>
     </div>
 
-    <div class="grid grid-cols-1 gap-8 md:grid-cols-3">
+    <div class="grid grid-cols-1 gap-8 md:grid-cols-2">
       {features.map((feature, i) => (
         <div
           class:list={[

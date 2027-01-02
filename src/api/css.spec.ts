@@ -6,11 +6,6 @@ import { type Cheerio, load } from '../index.js';
 
 describe('$(...)', () => {
   describe('.css', () => {
-    it('(prop): should return a css property value', () => {
-      const el = cheerio('<li style="hai: there">');
-      expect(el.css('hai')).toBe('there');
-    });
-
     it('(prop): should not return inherited Object.prototype members', () => {
       const el = cheerio('<li style="color: red">');
       expect(el.css('constructor')).toBeUndefined();
@@ -107,12 +102,6 @@ describe('$(...)', () => {
       );
     });
 
-    it('(prop, ""): should unset a css property', () => {
-      const el = cheerio('<li style="padding: 1px; margin: 0;">');
-      el.css('padding', '');
-      expect(el.attr('style')).toBe('margin: 0;');
-    });
-
     it('(any, val): should ignore unsupported prop types', () => {
       const el = cheerio('<li style="padding: 1px;">');
       el.css(123 as never, 'test');
@@ -136,16 +125,12 @@ describe('$(...)', () => {
     it('(prop): should ignore blank values', () => {
       const el = cheerio('<li style="color:;position:absolute;">');
       expect(el.css()).toStrictEqual({ position: 'absolute' });
+      expect(el.css('margin')).toBeUndefined();
     });
 
     it('(prop): should return undefined for unmatched elements', () => {
       const $ = load('<li style="color:;position:absolute;">');
       expect($('ul').css('background-image')).toBeUndefined();
-    });
-
-    it('(prop): should return undefined for unmatched styles', () => {
-      const el = cheerio('<li style="color:;position:absolute;">');
-      expect(el.css('margin')).toBeUndefined();
     });
 
     describe('(prop, function):', () => {

@@ -18,10 +18,10 @@ const headliners = (sponsorsData.headliner as Sponsor[]).map((sponsor) => ({
 
   <div class="relative mx-auto max-w-5xl px-6">
     <div class="animate-fade-up mb-12 text-center">
-      <p class="mb-3 text-sm font-semibold uppercase tracking-widest text-primary">
+      <p class="mb-3 text-sm font-semibold uppercase tracking-widest text-amber-700 dark:text-primary">
         Trusted by the best
       </p>
-      <h2 class="font-display text-4xl text-slate-900 dark:text-white">
+      <h2 class="text-4xl text-slate-900 dark:text-white">
         Supported and Backed by
       </h2>
     </div>
@@ -67,14 +67,14 @@ const headliners = (sponsorsData.headliner as Sponsor[]).map((sponsor) => ({
         href="https://github.com/sponsors/cheeriojs"
         target="_blank"
         rel="noopener noreferrer"
-        class="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-6 py-2.5 text-sm font-medium text-primary transition-all duration-300 hover:bg-primary/10 hover:border-primary/50 dark:text-primary-light"
+        class="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-6 py-2.5 text-sm font-medium text-amber-800 transition-all duration-300 hover:bg-primary/10 hover:border-primary/50 dark:text-primary-light"
       >
         <Heart class="h-5 w-5" fill="currentColor" stroke-width={0} />
         Become a sponsor
       </a>
       <a
         href="/sponsors/"
-        class="text-sm font-medium text-slate-600 transition-colors hover:text-primary dark:text-slate-400"
+        class="text-sm font-medium text-slate-600 transition-colors hover:text-amber-700 dark:text-slate-400 dark:hover:text-primary"
       >
         See all sponsors
       </a>
