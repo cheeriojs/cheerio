@@ -1194,14 +1194,26 @@ describe('$(...)', () => {
       expect($p.html()).toBe('<p>0true</p>');
     });
 
-    it('should insert nothing for false', () => {
-      const $p = load('<p>x</p>', null, false);
-      $p('p')
-        .append(false as never)
-        .prepend([false, '<b>y</b>'] as never)
-        .before(false as never)
-        .after(() => false as never);
-      expect($p.html()).toBe('<p><b>y</b>x</p>');
+    // `0n` needs a newer compile target than ES2019.
+    it.each([false, Number.NaN, ...[0].map(BigInt)])(
+      'should insert nothing for %s',
+      (content) => {
+        const $p = load('<p>x</p>', null, false);
+        $p('p')
+          .append(content as never)
+          .prepend([content, '<b>y</b>'] as never)
+          .before(content as never)
+          .after(() => content as never);
+        expect($p.html()).toBe('<p><b>y</b>x</p>');
+      },
+    );
+
+    it('.insertAfter() : should keep the selection if the target is a number', () => {
+      const $p = load('<p>x</p><a></a>', null, false);
+      for (const target of [5, [5], [5, 6], [$p('a')[0], Number.NaN]]) {
+        expect(() => $p('p').insertAfter(target as never)).toThrow(TypeError);
+        expect($p.html()).toBe('<p>x</p><a></a>');
+      }
     });
 
     it('should still insert nothing for functions in an array', () => {
