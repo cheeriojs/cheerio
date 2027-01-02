@@ -93,3 +93,35 @@ describe('moving and removing many nodes', () => {
     },
   );
 });
+
+describe('inserting 150,000 nodes', () => {
+  const nodes = '<x></x>'.repeat(150_000);
+
+  it('append() should take them with other content', () => {
+    const $ = load(`<div></div><section>${nodes}</section><i></i>`);
+    $('div').append($('x'), $('i'));
+    expect($('div').children()).toHaveLength(150_001);
+    expect($('section').children()).toHaveLength(0);
+    expect($('div')[0].lastChild).toBe($('i')[0]);
+  });
+
+  it('replaceWith() should put them in the place of the element', () => {
+    const $ = load(`<div></div><section>${nodes}</section><i></i>`);
+    $('section').replaceWith($('section').contents());
+    expect($('body').children()).toHaveLength(150_002);
+    expect($('body > x')).toHaveLength(150_000);
+    expect($('body')[0].lastChild).toBe($('i')[0]);
+  });
+
+  it.each(['insertAfter', 'insertBefore'] as const)(
+    '%s() should return them',
+    (method) => {
+      const $ = load(`<div></div><section>${nodes}</section>`);
+      const inserted = $('x')[method]('div');
+      expect(inserted).toHaveLength(150_000);
+      expect($('body > x')).toHaveLength(150_000);
+      expect($('section').children()).toHaveLength(0);
+      expect($('body')[0].lastChild).toBe($('section')[0]);
+    },
+  );
+});
