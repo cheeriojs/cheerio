@@ -317,6 +317,14 @@ const config: OxlintConfig = defineConfig({
         'no-restricted-imports': [
           'error',
           {
+            paths: [
+              {
+                name: 'undici',
+                allowTypeImports: true,
+                message:
+                  'Bun has a built-in module of this name. Import `undici/index.js`.',
+              },
+            ],
             patterns: [
               {
                 regex: String.raw`^\.\.?/(?:(?:.*/)?(?:__fixtures__|__tests__)(?:/|$)|.*\.spec\.[cm]?[jt]sx?$)`,

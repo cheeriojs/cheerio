@@ -8,6 +8,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import remarkDirective from 'remark-directive';
 
+import { codeHighlighting } from './src/lib/code-theme.ts';
 import { rehypeExternalLinks } from './src/plugins/rehype-external-links.ts';
 import { remarkAdmonitions } from './src/plugins/remark-admonitions.ts';
 import { remarkInternalLinks } from './src/plugins/remark-internal-links.ts';
@@ -44,6 +45,7 @@ export default defineConfig({
     },
   },
   markdown: {
+    shikiConfig: codeHighlighting,
     processor: unified({
       remarkPlugins: [
         // Runs first, so it sees the document before anything rewrites it.
