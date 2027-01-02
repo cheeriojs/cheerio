@@ -3,7 +3,7 @@
  *   convenience methods for loading documents from various sources.
  */
 
-import { finished, Writable } from 'node:stream';
+import { finished, pipeline, Writable } from 'node:stream';
 
 import {
   decodeBuffer,
@@ -78,12 +78,13 @@ function _stringStream(
   cb: (err: Error | null | undefined, $: CheerioAPI) => void,
 ): Writable {
   if (options._useHtmlParser2) {
-    const parser = htmlparser2.createDocumentStream(
-      (err, document) => cb(err, load(document, options)),
+    const handler = new htmlparser2.DomHandler(
+      (err) => cb(err, load(handler.root, options)),
       options,
     );
+    const parser = new htmlparser2.Parser(handler, options);
 
-    return new Writable({
+    const stream = new Writable({
       decodeStrings: false,
       write(chunk, _encoding, callback) {
         if (typeof chunk !== 'string') {
@@ -98,6 +99,14 @@ function _stringStream(
         callback();
       },
     });
+
+    // The handler only reports the end of the document, not a destroyed stream.
+    finished(stream, (err) => {
+      if (!err) return;
+      cb(err, load(handler.root, options));
+    });
+
+    return stream;
   }
 
   options.treeAdapter ??= htmlparser2Adapter;
@@ -180,7 +189,10 @@ export function decodeStream(
   const decodeStream = new DecodeStream(encoding);
   const loadStream = _stringStream(opts, cb);
 
-  decodeStream.pipe(loadStream);
+  // Unlike `pipe()`, this passes errors on, so `cb` is called if the source fails.
+  pipeline(decodeStream, loadStream, () => {
+    // `cb` gets the error from `loadStream`.
+  });
 
   return decodeStream;
 }
@@ -307,8 +319,9 @@ export async function fromURL(
 
   try {
     // Let's make sure the request is completed before returning the promise.
-    await undiciStream;
-    return await promise;
+    // If the response breaks off, both promises reject, so wait for them together.
+    const [$] = await Promise.all([promise, undiciStream]);
+    return $;
   } finally {
     await agent.close();
   }
