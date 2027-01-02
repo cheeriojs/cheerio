@@ -846,8 +846,8 @@ describe('$(...)', () => {
       expect(result[0]).toBe(rows[511]);
       expect(result[1]).toBe(first);
       expect(result.get(-1)).toBe(first);
-      // Four scans, then once for the index.
-      expect(reads).toBe(5);
+      // 32 scans, then once for the index.
+      expect(reads).toBe(33);
     });
 
     it("(fn) : should reduce the set of matched elements to those that pass the function's test", () => {
@@ -1211,8 +1211,8 @@ describe('$(...)', () => {
 
   describe('.is', () => {
     it('should stop indexing the selection at the first match', () => {
-      const rows = load('<li></li>'.repeat(6))('li');
-      const matches = rows.slice(4);
+      const rows = load('<li></li>'.repeat(34))('li');
+      const matches = rows.slice(32);
       const last = matches[1];
       let reads = 0;
       Object.defineProperty(matches, 1, {
@@ -1222,9 +1222,9 @@ describe('$(...)', () => {
         },
       });
 
-      expect(rows.slice(0, 5).is(matches)).toBe(true);
-      // The four misses read the last item. The fifth lookup matches the first.
-      expect(reads).toBe(4);
+      expect(rows.slice(0, 33).is(matches)).toBe(true);
+      // The 32 misses read the last item. The next lookup matches the first.
+      expect(reads).toBe(32);
     });
 
     it('() : should return false', () => {

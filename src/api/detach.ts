@@ -16,14 +16,15 @@ export function detach(
   parent?: ParentNode,
   index = 0,
 ): number {
-  // Nodes leave one at a time. A removal is slow if it searches more than 512
-  // children. After 32 slow ones from a parent, its other nodes get `marker` as
-  // their parent, and the parent drops them in one pass. The pass can take as
-  // long as many slow removals, so it doesn't pay off for fewer nodes.
+  // Nodes leave one at a time. A removal is slow if it searches or shifts more
+  // than 512 children. After 32 slow ones from a parent, its other nodes get
+  // `marker` as their parent, and the parent drops them in one pass. The pass
+  // can take as long as many slow removals, so it doesn't pay off for fewer
+  // nodes.
   let marker: Document | undefined;
   // Number of slow removals from each parent.
   let parents: Map<ParentNode, number> | undefined;
-  // Backwards, as nodes at the end of their parent are found first.
+  // Backwards, as a removal finds nodes at the end of their parent first.
   for (let i = nodes.length - 1; i >= 0; i--) {
     const node = nodes[i];
     const old = node.parent;
@@ -39,8 +40,13 @@ export function detach(
       continue;
     }
     const { children } = old;
-    const at = children.lastIndexOf(node);
-    if (children.length - at > 512) (parents ??= new Map()).set(old, slow + 1);
+    // Nodes are often moved from the start of their parent, one call for each.
+    // The last two are checked first, as whitespace often follows the last one.
+    const fromStart = parent && !children.includes(node, -2);
+    const at = fromStart ? children.indexOf(node) : children.lastIndexOf(node);
+    if (children.length - (fromStart ? 0 : at) > 512) {
+      (parents ??= new Map()).set(old, slow + 1);
+    }
     if (at === -1) continue;
     children.splice(at, 1);
     // A node that leaves from before `index` moves it back by one.
