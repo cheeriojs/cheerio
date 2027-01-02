@@ -768,6 +768,60 @@ describe('$(...)', () => {
     });
   });
 
+  describe('wrapper strings returned by callbacks', () => {
+    it.each([
+      ['<_frame/>', '<_frame><p>x</p></_frame>'],
+      ['\n<_frame/>', '<p>x</p>'],
+    ])('should parse %j as XML markup', (markup, expected) => {
+      const doc = load('<root><p>x</p></root>', { xml: true });
+      doc('p').wrap(() => markup);
+      expect(doc('root').html()).toBe(expected);
+    });
+
+    it('should reuse the first match when a callback repeats a selector', () => {
+      const doc = load(
+        '<main><p>One</p><p>Two</p></main><section data-label="<w>"><b>Label</b></section>',
+      );
+      const source = doc('section')[0];
+      doc('p').wrap(() => '[data-label="<w>"]');
+
+      expect(
+        doc('main > section > b')
+          .map((_, el) => doc(el).html())
+          .get(),
+      ).toEqual(['Label<p>One</p>', 'Label<p>Two</p>']);
+      expect(doc('body > section')[0]).toBe(source);
+      expect(doc(source).html()).toBe('<b>Label</b>');
+    });
+
+    it('should not search again for a selector without a match', () => {
+      const doc = load('<main><p>One</p><p>Two</p></main>');
+      doc('p').wrap((i) => {
+        if (i === 1) doc('body').append('<section></section>');
+        return 'section';
+      });
+
+      expect(doc('main').html()).toBe('<p>One</p><p>Two</p>');
+    });
+
+    it('should look up each selector for removed elements', () => {
+      const doc = load(
+        '<p>One</p><p>Two</p><section id="a"></section><aside id="b"></aside>',
+      );
+      const removed = doc('p').remove();
+      doc
+        .root()
+        .add(removed)
+        .wrapInner((_, el) => (el === removed[1] ? '#b' : '#a'));
+
+      expect(removed.eq(0).html()).toBe('<section id="a">One</section>');
+      expect(removed.eq(1).html()).toBe('<aside id="b">Two</aside>');
+      expect(doc.html()).toBe(
+        '<html><head></head><body><section id="a"></section><aside id="b"></aside></body></html>',
+      );
+    });
+  });
+
   describe('.wrapAll', () => {
     let doc: CheerioAPI;
     let $inner: Cheerio<Element>;

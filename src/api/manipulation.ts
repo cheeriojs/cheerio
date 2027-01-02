@@ -528,7 +528,7 @@ function _wrap(
     const isSelector = typeof wrapper === 'string' && !isHtml(wrapper);
     // Removed elements use the loaded document. A document target has no fallback.
     const context: Cheerio<AnyNode> | null =
-      isSelector &&
+      (isSelector || typeof wrapper === 'function') &&
       lastParent.length === 0 &&
       this.is((_, el) => !isDocument(el))
         ? this._root
@@ -538,13 +538,27 @@ function _wrap(
       : undefined;
     if (isSelector && !template?.length) return this;
 
+    // The first result for each selector that a callback returns.
+    const matches = new Map<string, Cheerio<AnyNode> | undefined>();
+    function resolve(result: BasicAcceptedElems<AnyNode>, el: AnyNode) {
+      // After leading whitespace, `<` marks a callback's string as markup.
+      if (typeof result !== 'string' || result.trimStart().startsWith('<')) {
+        return result;
+      }
+      if (lastParent.length === 0 && isDocument(el)) return;
+      const match =
+        matches.get(result) ?? context?.find(result).first().clone();
+      matches.set(result, match);
+      return match;
+    }
+
     for (let i = 0; i < this.length; i++) {
       const el = this[i];
       if (template && lastParent.length === 0 && isDocument(el)) continue;
 
       const wrap =
         typeof wrapper === 'function'
-          ? wrapper.call(el, i, el)
+          ? resolve(wrapper.call(el, i, el), el)
           : (template ?? wrapper);
 
       const [wrapperDom] = this._makeDomArray(wrap, i < lastIdx);
