@@ -1118,8 +1118,9 @@ export function val<T extends AnyNode>(
         options.removeAttr('selected');
 
         // Coerce to strings, so numbers passed from JavaScript still match.
-        const values =
-          typeof value === 'object' ? value.map(String) : [String(value)];
+        // `map` alone would skip holes, and a `Set` lacks it.
+        const list = typeof value === 'object' ? value : [value];
+        const values = new Set([...list].map(String));
         for (const el of options) {
           /*
            * Resolve an option's value the same way the getter does: the
@@ -1128,7 +1129,7 @@ export function val<T extends AnyNode>(
            * characters such as `"` or `\` are matched literally.
            */
           const optionValue = el.attribs['value'] ?? text(el.children);
-          if (values.includes(optionValue)) {
+          if (values.has(optionValue)) {
             el.attribs['selected'] = '';
           }
         }
