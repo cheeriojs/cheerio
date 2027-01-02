@@ -849,6 +849,56 @@ describe('$(...)', () => {
     });
   });
 
+  describe('content that is neither a string nor a node', () => {
+    it.each([
+      ['append', '<p>x5</p>'],
+      ['prepend', '<p>5x</p>'],
+      ['before', '5<p>x</p>'],
+      ['after', '<p>x</p>5'],
+      ['replaceWith', '5'],
+    ] as const)('.%s() : should insert numbers as text', (method, expected) => {
+      for (const content of [5, [5], () => 5]) {
+        const $p = load('<p>x</p>', null, false);
+        $p('p')[method](content as never);
+        expect($p.html()).toBe(expected);
+      }
+    });
+
+    it('should insert 0 and true as text', () => {
+      const $p = load('<p></p>', null, false);
+      $p('p').append(0 as never, true as never);
+      expect($p.html()).toBe('<p>0true</p>');
+    });
+
+    // `0n` needs a newer compile target than ES2019.
+    it.each([false, Number.NaN, ...[0].map(BigInt)])(
+      'should insert nothing for %s',
+      (content) => {
+        const $p = load('<p>x</p>', null, false);
+        $p('p')
+          .append(content as never)
+          .prepend([content, '<b>y</b>'] as never)
+          .before(content as never)
+          .after(() => content as never);
+        expect($p.html()).toBe('<p><b>y</b>x</p>');
+      },
+    );
+
+    it('.insertAfter() : should keep the selection if the target is a number', () => {
+      const $p = load('<p>x</p><a></a>', null, false);
+      for (const target of [5, [5], [5, 6], [$p('a')[0], Number.NaN]]) {
+        expect(() => $p('p').insertAfter(target as never)).toThrow(TypeError);
+        expect($p.html()).toBe('<p>x</p><a></a>');
+      }
+    });
+
+    it('should still insert nothing for functions in an array', () => {
+      const $p = load('<p>x</p>', null, false);
+      $p('p').append([() => '<b>y</b>', (i: number) => i] as never);
+      expect($p.html()).toBe('<p>x</p>');
+    });
+  });
+
   describe('.append', () => {
     it.each([
       { name: 'markup', append: () => $fruits.append('<b></b><i></i>') },

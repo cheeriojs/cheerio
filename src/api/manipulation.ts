@@ -32,24 +32,33 @@ import { detach } from './detach.js';
  * @category Manipulation
  * @param elem - Elements to make an array of.
  * @param clone - Optionally clone nodes.
+ * @param isTarget - Whether to resolve an `insertAfter()` target, where only
+ *   strings can be parsed.
  * @returns The array of nodes.
  */
 export function _makeDomArray<T extends AnyNode>(
   this: Cheerio<T>,
   elem?: BasicAcceptedElems<AnyNode> | BasicAcceptedElems<AnyNode>[],
   clone?: boolean,
+  isTarget?: boolean,
 ): AnyNode[] {
   if (elem == null) {
     return [];
   }
 
-  if (typeof elem === 'string') {
-    return [...this._parse(elem, this.options, false, null).children];
+  // Numbers and other primitives are inserted as text, like in jQuery.
+  if (typeof elem !== 'object' && typeof elem !== 'function') {
+    if (isTarget && typeof elem !== 'string') {
+      throw new TypeError('Unexpected type of target');
+    }
+    // Like jQuery, insert nothing for falsy values such as `false` and `NaN`, except 0.
+    if (!elem && (elem as unknown) !== 0) return [];
+    return [...this._parse(`${elem}`, this.options, false, null).children];
   }
 
   if ('length' in elem) {
     if (elem.length === 1) {
-      return this._makeDomArray(elem[0], clone);
+      return this._makeDomArray(elem[0], clone, isTarget);
     }
 
     const result: AnyNode[] = [];
@@ -68,7 +77,7 @@ export function _makeDomArray<T extends AnyNode>(
         }
       }
 
-      result.push(...this._makeDomArray(el, clone));
+      result.push(...this._makeDomArray(el, clone, isTarget));
     }
 
     return result;
@@ -893,7 +902,9 @@ export function insertAfter<T extends AnyNode>(
 
   // Skip targets inside the selection: they would be removed with it.
   const contains = containsCheck(this.toArray());
-  const targets = this._makeDomArray(target).filter((el) => !contains(el));
+  const targets = this._makeDomArray(target, false, true).filter(
+    (el) => !contains(el),
+  );
   if (targets.length === 0) return this._make([]);
 
   this.remove();
